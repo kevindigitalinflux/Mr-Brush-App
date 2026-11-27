@@ -132,3 +132,10 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Ranking uses station coordinates first, area coordinates second, and a neutral distance score with a location-missing flag otherwise. The ranked response excludes raw coordinates.
 - The 44-row station seed includes all requested stations, Cambridge Heath for F0003, and Charing Cross and Hammersmith as example stations for F0001 and F0002. Facility assignments are made in the app.
 - TypeScript, 10 existing tests, the production build, and targeted ESLint passed. Synthetic browser checks covered pool and worker location forms, paired coordinates, single-name entry, and the location-missing flag. SQL execution and live ranking remain pending review.
+
+## Update 2026-11-27 — Cover ranking review fixes
+
+- Build commit: `30c48f77162096aa7ac36e35a5a5e4241fab4842`. Both contact forms and both save RPCs normalize spaced UK phone formats to +44. Errors and logs omit phone values.
+- Assigned supervisors can change or clear a facility station from a cover request. A successful save refreshes the ranking. The request shows excluded pool contacts and their reasons. Linked pool records control eligibility for the linked cleaner.
+- TypeScript, 10 tests, production build, targeted ESLint, and synthetic desktop and mobile checks passed. Repo-wide ESLint reports 61 errors in untouched files.
+- Database execution and live role checks remain pending. The migration rollback covers the new functions.
