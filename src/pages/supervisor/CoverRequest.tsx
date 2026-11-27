@@ -2,52 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CoverCandidateCard } from '../../components/cover/CoverCandidateCard'
 import { CoverLayout } from '../../components/cover/CoverLayout'
+import { CoverRequestSummary } from '../../components/cover/CoverRequestSummary'
 import { coverError, coverPanel, coverSecondary } from '../../components/cover/coverStyles'
-import { candidateKey, loadCoverRequest, logCoverError, saveCandidateChoice, type Candidate, type CoverRequestDetail } from '../../lib/cover'
+import { candidateKey, loadCoverRequest, logCoverError, saveCandidateChoice, saveFacilityStation, type Candidate, type ExcludedPoolContact } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
-
-function RequestSummary({ detail }: { detail: CoverRequestDetail }) {
-  const t = useTranslation()
-  const { request, facility_name, facility_station, absent_name, jobs, zones } = detail
-  const jobDates = new Map(jobs.map((job) => [job.id, job.scheduled_date]))
-  const dates = new Map<string, (typeof zones)[number][]>()
-  for (const zone of zones) {
-    const date = jobDates.get(zone.job_id)
-    if (!date) continue
-    const grouped = dates.get(date) ?? []
-    grouped.push(zone)
-    dates.set(date, grouped)
-  }
-
-  return (
-    <div className="grid items-start gap-4 lg:grid-cols-2">
-      <section className={`${coverPanel} space-y-2`}>
-        <h2 className="break-words text-xl font-bold">{absent_name} · {facility_name}</h2>
-        <p>{request.start_date}{request.end_date !== request.start_date && ` – ${request.end_date}`}</p>
-        <p className="text-sm text-[#434B4D]">{t(`cover_status_${request.status}`)} · {t(`cover_reason_${request.reason_code}`)}</p>
-        {request.reason_note && <p className="whitespace-pre-wrap break-words text-sm">{request.reason_note}</p>}
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-          <dt className="font-semibold">{t('cover_facility_station')}</dt><dd>{facility_station ?? t('cover_not_recorded')}</dd>
-          <dt className="font-semibold">{t('cover_paid_hours')}</dt><dd>{request.paid_hours ?? t('cover_not_recorded')}</dd>
-          <dt className="font-semibold">{t('cover_hourly_rate')}</dt><dd>{request.hourly_rate === null
-            ? t('cover_not_recorded') : `£${request.hourly_rate.toFixed(2)}`}</dd>
-        </dl>
-      </section>
-      <section className={`${coverPanel} space-y-2`}>
-        <h2 className="text-lg font-bold">{t('cover_zones')}</h2>
-        {dates.size === 0 ? <p className="text-sm">{t('cover_zones_empty')}</p> :
-          [...dates].sort(([a], [b]) => a.localeCompare(b)).map(([date, group]) => (
-            <div key={date} className="border-t border-[#D5D5CF] pt-2">
-              <h3 className="text-sm font-semibold">{date}</h3>
-              <ul className="list-disc space-y-1 pl-5 text-sm">
-                {group.map((zone) => <li className="break-words" key={zone.id}>{zone.zone_name}</li>)}
-              </ul>
-            </div>
-          ))}
-      </section>
-    </div>
-  )
-}
 
 /** Loads the cover request by route ID so navigation resets its pending choices. */
 export function CoverRequest() {
@@ -61,6 +19,8 @@ function RequestContent({ id }: { id: string }) {
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
   const [pending, setPending] = useState<Record<string, 'saving' | 'failed'>>({})
+  const [savingStation, setSavingStation] = useState(false)
+  const selectionBusy = Object.values(pending).includes('saving')
 
   useEffect(() => {
     let active = true
@@ -91,13 +51,31 @@ function RequestContent({ id }: { id: string }) {
     }
   }
 
+  function reload() {
+    setData(null)
+    setError(false)
+    setPending({})
+    setRetry((value) => value + 1)
+  }
+
+  async function changeStation(facilityId: string, stationId: string | null) {
+    setSavingStation(true)
+    try {
+      await saveFacilityStation(facilityId, stationId)
+      reload()
+    } finally {
+      setSavingStation(false)
+    }
+  }
+
   return (
     <CoverLayout title={t('cover_request')} back={t('cover_back')}>
       {error ? <div className={`${coverPanel} space-y-3`}>
         <p className={coverError} role="alert">{t('cover_request_error')}</p>
-        <button className={coverSecondary} type="button" onClick={() => { setError(false); setRetry((value) => value + 1) }}>{t('cover_retry')}</button>
+        <button className={coverSecondary} type="button" onClick={reload}>{t('cover_retry')}</button>
       </div> : !data ? <p role="status">{t('cover_loading')}</p> : <>
-        <RequestSummary detail={data.detail} />
+        <CoverRequestSummary detail={data.detail} stations={data.stations} savingStation={savingStation}
+          selectionBusy={selectionBusy} onSaveStation={changeStation} />
         <section className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="space-y-1">
@@ -114,11 +92,35 @@ function RequestContent({ id }: { id: string }) {
               {data.candidates.map((candidate) => {
                 const key = candidateKey(candidate)
                 return <CoverCandidateCard key={key} candidate={candidate} saving={pending[key] === 'saving'}
-                  failed={pending[key] === 'failed'} onChange={(included) => void choose(candidate, included)} />
+                  disabled={savingStation} failed={pending[key] === 'failed'} onChange={(included) => void choose(candidate, included)} />
               })}
             </ol>}
         </section>
+        {data.detail.excluded_pool.length > 0 && <ExcludedPool contacts={data.detail.excluded_pool} />}
       </>}
     </CoverLayout>
+  )
+}
+
+function ExcludedPool({ contacts }: { contacts: ExcludedPoolContact[] }) {
+  const t = useTranslation()
+  return (
+    <section className="space-y-3" aria-labelledby="cover-excluded">
+      <h2 id="cover-excluded" className="text-xl font-bold">{t('cover_not_in_list')}</h2>
+      <ul className="grid gap-3 lg:grid-cols-2">
+        {contacts.map((contact) => (
+          <li key={contact.pool_id} className={`${coverPanel} space-y-2`}>
+            <h3 className="break-words font-semibold">{contact.display_name}</h3>
+            <ul className="flex flex-wrap gap-2">
+              {contact.reasons.map((reason) => (
+                <li key={reason} className="rounded-full bg-[#F4F4EE] px-2.5 py-1 text-xs font-semibold text-[#434B4D]">
+                  {t(`cover_excluded_${reason}`)}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

@@ -69,6 +69,12 @@ export type Candidate = Availability & {
 
 type RequestStatus = 'reported' | 'drafting' | 'offering' | 'cover_chosen' | 'covered' | 'no_cover' | 'cancelled'
 
+export type ExcludedPoolContact = {
+  pool_id: string
+  display_name: string
+  reasons: string[]
+}
+
 export type RequestListItem = {
   id: string
   facility_id: string
@@ -82,6 +88,8 @@ export type CoverRequestDetail = {
   request: RequestListItem & { reason_code: Reason; reason_note: string | null; paid_hours: number | null; hourly_rate: number | null }
   facility_name: string
   facility_station: string | null
+  facility_station_id: string | null
+  excluded_pool: ExcludedPoolContact[]
   absent_name: string
   jobs: { id: string; scheduled_date: string }[]
   zones: { id: string; job_id: string; zone_name: string }[]
@@ -147,12 +155,20 @@ export function createCoverRequest(input: NewRequest) {
 
 /** Loads the scoped request and its ranked candidates. */
 export async function loadCoverRequest(requestId: string) {
-  const [detail, candidates] = await Promise.all([
+  const [detail, candidates, stations] = await Promise.all([
     coverRpc<CoverRequestDetail | null>('supervisor_cover_request_detail', { p_request_id: requestId }),
     coverRpc<Candidate[]>('rank_cover_candidates', { p_request_id: requestId }),
+    loadCoverStations(),
   ])
   if (!detail) throw new Error('Cover request detail returned no row')
-  return { detail, candidates }
+  return { detail, candidates, stations }
+}
+
+/** Updates the station used to rank cover for this facility. */
+export function saveFacilityStation(facilityId: string, stationId: string | null) {
+  return coverRpc<null>('supervisor_set_facility_station', {
+    p_facility_id: facilityId, p_nearest_station_id: stationId,
+  })
 }
 
 /** Uses the app profile as the stable identity of a linked pool member. */
@@ -179,6 +195,15 @@ export function loadCoverContacts(pool: boolean) {
 export function saveCoverContact(pool: boolean, id: string | null, input: ContactInput) {
   const name = pool ? 'save_cover_pool_member' : 'supervisor_set_worker_details'
   return coverRpc<string | null>(name, { p_id: id, p_data: input })
+}
+
+/** Returns a normalized UK number, null for blank input, or undefined for invalid input. */
+export function normalizeCoverPhone(input: string | null) {
+  const number = (input ?? '').replace(/\s+/gu, '')
+  if (!number) return null
+  if (/^07[0-9]{9}$/.test(number)) return `+44${number.slice(1)}`
+  if (/^0044[0-9]{10}$/.test(number)) return `+${number.slice(2)}`
+  if (/^\+44[0-9]{10}$/.test(number)) return number
 }
 
 /** Logs diagnostic codes only. Database detail can contain rejected personal data. */

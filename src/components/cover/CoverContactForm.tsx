@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { logCoverError, saveCoverContact, type Contact, type ContactInput, type Station } from '../../lib/cover'
+import { logCoverError, normalizeCoverPhone, saveCoverContact, type Contact, type ContactInput, type Station } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
 import { AvailabilityFields } from './AvailabilityFields'
 import { CoverLocationFields } from './CoverLocationFields'
@@ -44,20 +44,22 @@ export function CoverContactForm({ contact, pool, workers, stations, onClose, on
   const t = useTranslation()
   const [value, setValue] = useState(() => contactInput(contact, pool))
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<'phone' | 'save' | null>(null)
   const update = (fields: Partial<ContactInput>) => setValue((previous) => ({ ...previous, ...fields }))
   const linked = pool && value.profile_id !== null
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    const phone = normalizeCoverPhone(value.phone_input)
+    if (phone === undefined) { setError('phone'); return }
     setSaving(true)
-    setError(false)
+    setError(null)
     try {
-      await saveCoverContact(pool, contact?.id ?? null, value)
+      await saveCoverContact(pool, contact?.id ?? null, { ...value, phone_input: phone })
       onSaved()
     } catch (err) {
       logCoverError('save cover contact', err)
-      setError(true)
+      setError('save')
     } finally {
       setSaving(false)
     }
@@ -82,10 +84,15 @@ export function CoverContactForm({ contact, pool, workers, stations, onClose, on
           </label>}
           {linked ? <p className="self-end text-sm">{t('cover_linked_phone')} {contact?.phone_masked ?? ''}</p> :
             <label className={coverField}>{t('cover_phone')}
-              <input className={coverInput} type="tel" autoComplete="off" pattern="[+]44[0-9]{10}" value={value.phone_input ?? ''}
-                placeholder={contact?.phone_masked ?? undefined} aria-describedby="cover-phone-hint"
-                onChange={(event) => update({ phone_input: event.target.value || null })} />
+              <input className={coverInput} type="tel" autoComplete="off" value={value.phone_input ?? ''}
+                placeholder={contact?.phone_masked ?? undefined} aria-invalid={error === 'phone'}
+                aria-describedby={error === 'phone' ? 'cover-phone-hint cover-phone-error' : 'cover-phone-hint'}
+                onChange={(event) => {
+                  update({ phone_input: event.target.value || null })
+                  if (error === 'phone') setError(null)
+                }} />
               <span id="cover-phone-hint" className="font-normal text-[#434B4D]">{t('cover_phone_hint')}</span>
+              {error === 'phone' && <span id="cover-phone-error" role="alert" className={coverError}>{t('cover_phone_invalid')}</span>}
             </label>}
           <ScaleField label={t('cover_english')} value={value.english_level} onChange={(english_level) => update({ english_level })} />
           {pool && <>
@@ -107,7 +114,7 @@ export function CoverContactForm({ contact, pool, workers, stations, onClose, on
             onChange={(event) => update({ active: event.target.checked })} />
           {t(pool ? 'cover_active' : 'cover_available_for_cover')}
         </label>
-        {error && <p role="alert" className={coverError}>{t('cover_contact_error')}</p>}
+        {error === 'save' && <p role="alert" className={coverError}>{t('cover_contact_error')}</p>}
         <div className="flex flex-wrap gap-2">
           <button className={coverPrimary} type="submit">{t(saving ? 'cover_saving' : 'cover_save')}</button>
           <button className={coverSecondary} type="button" onClick={onClose}>{t('cover_cancel')}</button>

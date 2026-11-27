@@ -3,8 +3,8 @@ import { useTranslation } from '../../lib/useTranslation'
 import { coverError, coverPanel } from './coverStyles'
 
 /** Shows the inputs to the score and the candidate's saved inclusion choice. */
-export function CoverCandidateCard({ candidate, saving, failed, onChange }: {
-  candidate: Candidate; saving: boolean; failed: boolean; onChange: (included: boolean) => void
+export function CoverCandidateCard({ candidate, saving, disabled, failed, onChange }: {
+  candidate: Candidate; saving: boolean; disabled: boolean; failed: boolean; onChange: (included: boolean) => void
 }) {
   const t = useTranslation()
   const days = candidate.availability_days
@@ -61,7 +61,7 @@ export function CoverCandidateCard({ candidate, saving, failed, onChange }: {
         ))}
       </ul>}
       <label className="flex min-h-11 items-center gap-2 border-t border-[#D5D5CF] text-sm font-semibold">
-        <input type="checkbox" className="h-4 w-4 accent-[#2F4A3D]" checked={candidate.included} disabled={saving}
+        <input type="checkbox" className="h-4 w-4 accent-[#2F4A3D]" checked={candidate.included} disabled={saving || disabled}
           aria-label={`${t('cover_include')} · ${candidate.display_name}`} onChange={(event) => onChange(event.target.checked)} />
         {t(saving ? 'cover_saving' : 'cover_include')}
       </label>

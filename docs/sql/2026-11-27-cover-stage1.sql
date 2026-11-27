@@ -264,6 +264,23 @@ begin
 end;
 $$;
 
+create function public.supervisor_set_facility_station(p_facility_id uuid, p_nearest_station_id text)
+returns void
+language plpgsql security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if not public.cover_supervises_facility(p_facility_id) then
+    raise exception using errcode = '42501', message = 'Supervisor facility assignment required';
+  end if;
+
+  update public.facilities f set nearest_station_id = p_nearest_station_id
+    where f.id = p_facility_id and f.company_id = public.get_my_company_id()
+      and public.cover_supervises_facility(f.id)
+      and f.nearest_station_id is distinct from p_nearest_station_id;
+end;
+$$;
+
 create function public.cover_request_for_supervisor(p_request_id uuid)
 returns public.absence_requests
 language plpgsql stable security definer
@@ -278,6 +295,41 @@ begin
     raise exception using errcode = '42501', message = 'Cover request unavailable';
   end if;
   return v_request;
+end;
+$$;
+
+create function public.cover_pool_exclusions(p_request_id uuid)
+returns table (pool_id uuid, display_name text, reasons text[])
+language plpgsql stable security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_request public.absence_requests := public.cover_request_for_supervisor(p_request_id);
+begin
+  return query
+  select cp.id, cp.full_name, eligibility.flags
+  from public.cover_pool cp
+  left join public.profiles p on p.id = cp.profile_id and p.company_id = v_request.company_id
+  left join public.worker_details wd on wd.profile_id = p.id and wd.company_id = v_request.company_id
+  cross join lateral (
+    select array_remove(array[
+      case when not cp.active then 'inactive' end,
+      case when cp.consent_at is null or cp.consent_at > now() then 'no_consent' end,
+      case when coalesce(cp.phone_e164, wd.phone_e164) is null then 'no_phone' end,
+      case when cp.sms_opt_out_at is not null or wd.sms_opt_out_at is not null then 'opted_out' end,
+      case when cp.profile_id is not null and (p.role is distinct from 'cleaner' or p.is_active is not true)
+        then 'profile_unavailable' end,
+      case when wd.available_for_cover is false then 'worker_unavailable' end,
+      case when cp.profile_id = v_request.absent_profile_id then 'absent_cleaner' end,
+      case when exists (
+        select 1 from public.job_zones z join public.jobs j on j.id = z.job_id
+        where z.cleaner_id = p.id and z.status is distinct from 'deleted'
+          and j.company_id = v_request.company_id and j.facility_id is distinct from v_request.facility_id
+          and j.scheduled_date between v_request.start_date and v_request.end_date
+      ) then 'offsite_shift' end
+    ], null) as flags
+  ) eligibility
+  where cp.company_id = v_request.company_id and cardinality(eligibility.flags) > 0;
 end;
 $$;
 
@@ -304,6 +356,9 @@ begin
       'zones', coalesce((select jsonb_agg(z order by z.zone_name, z.id) from zones z), '[]'::jsonb),
       'facility_name', f.name,
       'facility_station', s.name,
+      'facility_station_id', f.nearest_station_id,
+      'excluded_pool', coalesce((select jsonb_agg(x order by x.display_name, x.pool_id)
+        from public.cover_pool_exclusions(v_request.id) x), '[]'::jsonb),
       'absent_name', coalesce(p.full_name, p.display_id)
     )
     from public.facilities f
@@ -357,6 +412,27 @@ begin
 end;
 $$;
 
+create function public.cover_normalize_phone(p_input text)
+returns text
+language plpgsql immutable
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  v_number text := regexp_replace(translate(coalesce(p_input, ''), chr(160) || chr(8239), ''), '[[:space:]]+', '', 'g');
+begin
+  if v_number = '' then
+    return null;
+  elsif v_number ~ '^07[0-9]{9}$' then
+    return '+44' || substr(v_number, 2);
+  elsif v_number ~ '^0044[0-9]{10}$' then
+    return '+' || substr(v_number, 3);
+  elsif v_number ~ '^\+44[0-9]{10}$' then
+    return v_number;
+  end if;
+  raise exception using errcode = '22023', message = 'Invalid UK phone format';
+end;
+$$;
+
 create function public.save_cover_pool_member(p_id uuid, p_data jsonb)
 returns uuid
 language plpgsql security definer
@@ -390,7 +466,7 @@ begin
     raise exception using errcode = '22023', message = 'Select an active cleaner from this company';
   end if;
   v_phone := case when v_data.profile_id is null then
-    coalesce(nullif(btrim(v_data.phone_input), ''), v_existing.phone_e164) end;
+    coalesce(public.cover_normalize_phone(v_data.phone_input), v_existing.phone_e164) end;
   insert into public.cover_pool (
     id, company_id, profile_id, full_name, phone_e164, nearest_station_id,
     area_label, area_latitude, area_longitude, english_level, manual_rating,
@@ -453,7 +529,7 @@ begin
     preferred_sms_language, availability_days, available_from, available_to, availability_note,
     right_to_work_checked_at, right_to_work_checked_by
   ) values (
-    p_id, v_company, nullif(btrim(v_data.phone_input), ''), v_data.nearest_station_id,
+    p_id, v_company, public.cover_normalize_phone(v_data.phone_input), v_data.nearest_station_id,
     nullif(btrim(v_data.area_label), ''), v_data.area_latitude, v_data.area_longitude, v_data.english_level,
     coalesce(v_data.active, true), coalesce(v_data.preferred_sms_language, 'en'), v_data.availability_days,
     v_data.available_from, v_data.available_to, nullif(btrim(v_data.availability_note), ''),
@@ -504,6 +580,8 @@ begin
     from public.job_zones z join public.jobs j on j.id = z.job_id
     where j.company_id = v_request.company_id and z.status is distinct from 'deleted'
       and j.scheduled_date between v_request.start_date and v_request.end_date
+  ), pool_exclusions as (
+    select x.pool_id from public.cover_pool_exclusions(v_request.id) x
   ), staff as (
     select p.id, coalesce(p.full_name, p.display_id) as label, wd.nearest_station_id, wd.english_level,
       wd.area_label, wd.area_latitude, wd.area_longitude,
@@ -512,8 +590,6 @@ begin
     where p.company_id = v_request.company_id and p.role = 'cleaner' and p.is_active
       and p.id <> v_request.absent_profile_id and wd.available_for_cover
       and wd.phone_e164 is not null and wd.sms_opt_out_at is null
-      and not exists (select 1 from public.cover_pool cp where cp.profile_id = p.id
-        and cp.company_id = v_request.company_id and cp.sms_opt_out_at is not null)
       and not exists (select 1 from shifts s where s.cleaner_id = p.id
         and s.facility_id is distinct from v_request.facility_id)
   ), pool as (
@@ -532,9 +608,9 @@ begin
       coalesce(cp.availability_note, sw.availability_note) as note,
       coalesce(cp.right_to_work_checked_at, sw.right_to_work_checked_at) as checked_at
     from public.cover_pool cp left join staff sw on sw.id = cp.profile_id
-    where cp.company_id = v_request.company_id and cp.active and cp.consent_at is not null
-      and cp.sms_opt_out_at is null and cp.consent_at <= now()
-      and ((cp.profile_id is null and cp.phone_e164 is not null) or sw.id is not null)
+    where cp.company_id = v_request.company_id
+      and not exists (select 1 from pool_exclusions x where x.pool_id = cp.id)
+      and (cp.profile_id is null or sw.id is not null)
   ), candidates as (
     select 'pool'::text as kind, x.id as pool_key, x.profile_id as profile_key, x.label,
       x.station, x.area_label, x.area_latitude, x.area_longitude, x.english, x.manual,
@@ -542,11 +618,12 @@ begin
     from pool x
     union all
     select 'cleaner', null, s.id, s.label, s.nearest_station_id, s.area_label, s.area_latitude, s.area_longitude,
-      s.english_level, cp.manual_rating,
+      s.english_level, null::smallint,
       s.availability_days, s.available_from, s.available_to, s.availability_note, s.right_to_work_checked_at
     from staff s
-    left join public.cover_pool cp on cp.profile_id = s.id and cp.company_id = v_request.company_id
-    where not exists (select 1 from pool x where x.profile_id = s.id)
+    -- A linked pool entry owns the candidate's eligibility, even when excluded.
+    where not exists (select 1 from public.cover_pool cp
+      where cp.profile_id = s.id and cp.company_id = v_request.company_id)
   ), features as (
     select c.*, coalesce(rating.average, c.manual, 3) as rating,
       case when rating.average is not null then 'recent' when c.manual is not null then 'manual' else 'neutral' end as rating_type,
@@ -643,13 +720,15 @@ $$;
 
 revoke all on function public.cover_supervises_facility(uuid), public.cover_supervisor_company(),
   public.supervisor_create_absence_request(uuid, uuid, date, date, text, text, text),
-  public.cover_request_for_supervisor(uuid), public.supervisor_cover_request_detail(uuid),
-  public.supervisor_cover_contacts(boolean), public.save_cover_pool_member(uuid, jsonb),
+  public.supervisor_set_facility_station(uuid, text), public.cover_request_for_supervisor(uuid),
+  public.cover_pool_exclusions(uuid), public.supervisor_cover_request_detail(uuid),
+  public.supervisor_cover_contacts(boolean), public.cover_normalize_phone(text), public.save_cover_pool_member(uuid, jsonb),
   public.supervisor_set_worker_details(uuid, jsonb), public.rank_cover_candidates(uuid),
   public.set_cover_candidate_choice(uuid, uuid, uuid, boolean) from public, anon, authenticated;
 
 grant execute on function public.cover_supervises_facility(uuid),
   public.supervisor_create_absence_request(uuid, uuid, date, date, text, text, text),
+  public.supervisor_set_facility_station(uuid, text),
   public.supervisor_cover_request_detail(uuid), public.supervisor_cover_contacts(boolean),
   public.save_cover_pool_member(uuid, jsonb), public.supervisor_set_worker_details(uuid, jsonb),
   public.rank_cover_candidates(uuid), public.set_cover_candidate_choice(uuid, uuid, uuid, boolean)
@@ -663,9 +742,12 @@ commit;
 -- drop function public.rank_cover_candidates(uuid);
 -- drop function public.supervisor_set_worker_details(uuid, jsonb);
 -- drop function public.save_cover_pool_member(uuid, jsonb);
+-- drop function public.cover_normalize_phone(text);
 -- drop function public.supervisor_cover_contacts(boolean);
 -- drop function public.supervisor_cover_request_detail(uuid);
+-- drop function public.cover_pool_exclusions(uuid);
 -- drop function public.cover_request_for_supervisor(uuid);
+-- drop function public.supervisor_set_facility_station(uuid, text);
 -- drop function public.supervisor_create_absence_request(uuid, uuid, date, date, text, text, text);
 -- drop table public.cover_candidate_choices;
 -- drop table public.absence_requests;
