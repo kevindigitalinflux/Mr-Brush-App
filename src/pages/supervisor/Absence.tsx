@@ -1,3 +1,4 @@
+import { CoverActions } from '../../components/cover/CoverActions'
 import { todayString } from '../../lib/dateRange'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -365,6 +366,8 @@ function AbsenceContent() {
           </button>
         </div>
       </div>
+
+      <CoverActions />
 
       {loading ? (
         <div className="space-y-3">
