@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { logCoverError, saveCoverContact, type Contact, type ContactInput, type Station } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
 import { AvailabilityFields } from './AvailabilityFields'
-import { StationPicker } from './StationPicker'
+import { CoverLocationFields } from './CoverLocationFields'
 import { coverError, coverField, coverFields, coverInput, coverPanel, coverPrimary, coverSecondary } from './coverStyles'
 
 function contactInput(contact: Contact | null, pool: boolean): ContactInput {
@@ -13,6 +13,8 @@ function contactInput(contact: Contact | null, pool: boolean): ContactInput {
     profile_id: contact?.profile_id ?? null, full_name: contact?.full_name ?? '',
     phone_input: null, active: contact?.active ?? true,
     nearest_station_id: contact?.nearest_station_id ?? null, english_level: contact?.english_level ?? null,
+    area_label: contact?.area_label ?? null, area_latitude: contact?.area_latitude ?? null,
+    area_longitude: contact?.area_longitude ?? null,
     manual_rating: contact?.manual_rating ?? null, consent_date: consentDate || null,
     consent_source: contact?.consent_source ?? null,
     preferred_sms_language: contact?.preferred_sms_language ?? (pool ? 'es' : 'en'),
@@ -85,8 +87,6 @@ export function CoverContactForm({ contact, pool, workers, stations, onClose, on
                 onChange={(event) => update({ phone_input: event.target.value || null })} />
               <span id="cover-phone-hint" className="font-normal text-[#434B4D]">{t('cover_phone_hint')}</span>
             </label>}
-          <StationPicker label={t('cover_nearest_station')} stations={stations} value={value.nearest_station_id}
-            onChange={(id) => update({ nearest_station_id: id })} />
           <ScaleField label={t('cover_english')} value={value.english_level} onChange={(english_level) => update({ english_level })} />
           {pool && <>
             <ScaleField label={t('cover_manual_rating')} value={value.manual_rating} onChange={(manual_rating) => update({ manual_rating })} />
@@ -100,6 +100,7 @@ export function CoverContactForm({ contact, pool, workers, stations, onClose, on
             </label>
           </>}
         </div>
+        <CoverLocationFields value={value} stations={stations} onChange={update} />
         <AvailabilityFields value={value} onChange={update} />
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={value.active} className="h-4 w-4 accent-[#2F4A3D]"

@@ -60,7 +60,10 @@ export function CoverPool() {
                 <div className="min-w-0 space-y-1">
                   <p className="break-words font-semibold">{contact.full_name}</p>
                   <p className="text-sm text-[#434B4D]">{contact.phone_masked ?? t('cover_no_phone')}</p>
-                  <p className="text-sm text-[#434B4D]">{stations.get(contact.nearest_station_id ?? '') ?? t('cover_flag_no_station')}</p>
+                  <p className="break-words text-sm text-[#434B4D]">
+                    {stations.get(contact.nearest_station_id ?? '') ?? contact.area_label
+                      ?? t(contact.area_latitude === null ? 'cover_flag_location_missing' : 'cover_approximate_area')}
+                  </p>
                   {!contact.active && <p className="text-sm font-semibold">{t('cover_inactive')}</p>}
                 </div>
                 <button className={coverSecondary} type="button" aria-label={`${t('cover_edit')} ${contact.full_name}`}

@@ -15,12 +15,18 @@ export type Availability = {
   availability_note: string | null
 }
 
-export type Contact = Availability & {
+export type CoverLocation = {
+  nearest_station_id: string | null
+  area_label: string | null
+  area_latitude: number | null
+  area_longitude: number | null
+}
+
+export type Contact = Availability & CoverLocation & {
   id: string
   profile_id: string | null
   full_name: string
   phone_masked: string | null
-  nearest_station_id: string | null
   english_level: number | null
   preferred_sms_language: SmsLanguage
   right_to_work_checked_at: string | null
@@ -30,11 +36,10 @@ export type Contact = Availability & {
   consent_source?: string | null
 }
 
-export type ContactInput = Availability & {
+export type ContactInput = Availability & CoverLocation & {
   profile_id: string | null
   full_name: string
   phone_input: string | null
-  nearest_station_id: string | null
   english_level: number | null
   active: boolean
   manual_rating: number | null
@@ -56,6 +61,8 @@ export type Candidate = Availability & {
   english_level: number | null
   flags: string[]
   score_parts: { rating: number; distance: number; english: number }
+  location_label: string | null
+  location_source: 'station' | 'area' | 'missing'
   on_site_dates: string[]
   included: boolean
 }

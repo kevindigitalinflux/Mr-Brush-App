@@ -26,6 +26,10 @@ export function CoverCandidateCard({ candidate, saving, failed, onChange }: {
         <div className="min-w-0">
           <h3 className="break-words text-lg font-bold">{candidate.display_name}</h3>
           <p className="text-sm text-[#434B4D]">{t(`cover_kind_${candidate.candidate_kind}`)}</p>
+          {(candidate.location_label || candidate.location_source === 'area') &&
+            <p className="break-words text-sm text-[#434B4D]">
+              {candidate.location_label ?? t('cover_approximate_area')}
+            </p>}
         </div>
         <p className="shrink-0 rounded-[8px] bg-[#F4F4EE] px-3 py-2 text-right text-sm font-bold text-[#2F4A3D]">
           <span className="block text-xs font-normal">{t('cover_score')}</span>{candidate.score}/100

@@ -19,6 +19,9 @@ create table if not exists public.worker_details (
   phone_e164 text check (phone_e164 ~ '^\+44[0-9]{10}$'),
   phone_confirmed_at timestamptz,
   nearest_station_id text references public.london_stations(id),
+  area_label text,
+  area_latitude double precision check (area_latitude between -90 and 90),
+  area_longitude double precision check (area_longitude between -180 and 180),
   english_level smallint check (english_level between 1 and 5),
   photo_path text,
   sms_opt_out_at timestamptz,
@@ -35,6 +38,7 @@ create table if not exists public.worker_details (
   right_to_work_checked_by uuid references public.profiles(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  check ((area_latitude is null) = (area_longitude is null)),
   check ((available_from is null) = (available_to is null)),
   check ((right_to_work_checked_at is null) = (right_to_work_checked_by is null))
 );
@@ -46,6 +50,9 @@ create table public.cover_pool (
   full_name text not null check (btrim(full_name) <> ''),
   phone_e164 text check (phone_e164 ~ '^\+44[0-9]{10}$'),
   nearest_station_id text references public.london_stations(id),
+  area_label text,
+  area_latitude double precision check (area_latitude between -90 and 90),
+  area_longitude double precision check (area_longitude between -180 and 180),
   english_level smallint check (english_level between 1 and 5),
   manual_rating smallint check (manual_rating between 1 and 5),
   consent_at timestamptz,
@@ -67,6 +74,7 @@ create table public.cover_pool (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (profile_id is null or phone_e164 is null),
+  check ((area_latitude is null) = (area_longitude is null)),
   check ((consent_at is null) = (consent_source is null)),
   check ((available_from is null) = (available_to is null)),
   check ((right_to_work_checked_at is null) = (right_to_work_checked_by is null))
@@ -125,11 +133,11 @@ alter table public.cover_candidate_choices enable row level security;
 revoke all on public.london_stations, public.worker_details, public.cover_pool, public.absence_requests,
   public.cover_candidate_choices from public, anon, authenticated;
 grant select on public.london_stations to authenticated;
-grant select (profile_id, company_id, phone_confirmed_at, nearest_station_id, english_level, photo_path,
+grant select (profile_id, company_id, phone_confirmed_at, nearest_station_id, area_label, english_level, photo_path,
   sms_opt_out_at, available_for_cover, preferred_sms_language, availability_days, available_from, available_to,
   availability_note, right_to_work_checked_at, right_to_work_checked_by, created_at, updated_at)
   on public.worker_details to authenticated;
-grant select (id, company_id, profile_id, full_name, nearest_station_id, english_level, manual_rating,
+grant select (id, company_id, profile_id, full_name, nearest_station_id, area_label, english_level, manual_rating,
   consent_at, consent_source, sms_opt_out_at, active, notes, created_by, preferred_sms_language,
   availability_days, available_from, available_to, availability_note, right_to_work_checked_at,
   right_to_work_checked_by, created_at, updated_at) on public.cover_pool to authenticated;
@@ -319,6 +327,7 @@ begin
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', cp.id, 'profile_id', cp.profile_id, 'full_name', cp.full_name, 'active', cp.active,
         'nearest_station_id', cp.nearest_station_id, 'english_level', cp.english_level,
+        'area_label', cp.area_label, 'area_latitude', cp.area_latitude, 'area_longitude', cp.area_longitude,
         'manual_rating', cp.manual_rating, 'consent_at', cp.consent_at, 'consent_source', cp.consent_source,
         'preferred_sms_language', cp.preferred_sms_language, 'availability_days', cp.availability_days,
         'available_from', cp.available_from, 'available_to', cp.available_to,
@@ -335,6 +344,7 @@ begin
       'id', p.id, 'profile_id', p.id, 'full_name', coalesce(p.full_name, p.display_id),
       'active', coalesce(wd.available_for_cover, true),
       'nearest_station_id', wd.nearest_station_id, 'english_level', wd.english_level,
+      'area_label', wd.area_label, 'area_latitude', wd.area_latitude, 'area_longitude', wd.area_longitude,
       'preferred_sms_language', coalesce(wd.preferred_sms_language, p.language_preference, 'en'),
       'availability_days', wd.availability_days, 'available_from', wd.available_from, 'available_to', wd.available_to,
       'availability_note', wd.availability_note, 'right_to_work_checked_at', wd.right_to_work_checked_at,
@@ -361,6 +371,7 @@ declare
 begin
   select * into v_data from jsonb_to_record(p_data) as d(
     profile_id uuid, full_name text, phone_input text, nearest_station_id text, english_level smallint,
+    area_label text, area_latitude double precision, area_longitude double precision,
     manual_rating smallint, consent_date date, consent_source text, active boolean,
     preferred_sms_language text, availability_days smallint[], available_from time, available_to time,
     availability_note text, right_to_work_checked boolean
@@ -381,12 +392,14 @@ begin
   v_phone := case when v_data.profile_id is null then
     coalesce(nullif(btrim(v_data.phone_input), ''), v_existing.phone_e164) end;
   insert into public.cover_pool (
-    id, company_id, profile_id, full_name, phone_e164, nearest_station_id, english_level, manual_rating,
+    id, company_id, profile_id, full_name, phone_e164, nearest_station_id,
+    area_label, area_latitude, area_longitude, english_level, manual_rating,
     consent_at, consent_source, active, created_by, preferred_sms_language, availability_days,
     available_from, available_to, availability_note, right_to_work_checked_at, right_to_work_checked_by
   ) values (
     coalesce(p_id, gen_random_uuid()), v_company, v_data.profile_id, btrim(v_data.full_name), v_phone,
-    v_data.nearest_station_id, v_data.english_level, v_data.manual_rating,
+    v_data.nearest_station_id, nullif(btrim(v_data.area_label), ''), v_data.area_latitude, v_data.area_longitude,
+    v_data.english_level, v_data.manual_rating,
     case when v_data.consent_date is not null then v_data.consent_date::timestamp at time zone 'Europe/London' end,
     nullif(btrim(v_data.consent_source), ''), coalesce(v_data.active, true), auth.uid(),
     coalesce(v_data.preferred_sms_language, 'es'), v_data.availability_days, v_data.available_from, v_data.available_to,
@@ -396,7 +409,8 @@ begin
   )
   on conflict (id) do update set
     profile_id = excluded.profile_id, full_name = excluded.full_name, phone_e164 = excluded.phone_e164,
-    nearest_station_id = excluded.nearest_station_id, english_level = excluded.english_level,
+    nearest_station_id = excluded.nearest_station_id, area_label = excluded.area_label,
+    area_latitude = excluded.area_latitude, area_longitude = excluded.area_longitude, english_level = excluded.english_level,
     manual_rating = excluded.manual_rating, consent_at = excluded.consent_at, consent_source = excluded.consent_source,
     active = excluded.active, preferred_sms_language = excluded.preferred_sms_language,
     availability_days = excluded.availability_days, available_from = excluded.available_from,
@@ -429,15 +443,18 @@ begin
   end if;
   select * into v_data from jsonb_to_record(p_data) as d(
     phone_input text, nearest_station_id text, english_level smallint, active boolean,
+    area_label text, area_latitude double precision, area_longitude double precision,
     preferred_sms_language text, availability_days smallint[], available_from time, available_to time,
     availability_note text, right_to_work_checked boolean
   );
   insert into public.worker_details as wd (
-    profile_id, company_id, phone_e164, nearest_station_id, english_level, available_for_cover,
+    profile_id, company_id, phone_e164, nearest_station_id, area_label, area_latitude, area_longitude,
+    english_level, available_for_cover,
     preferred_sms_language, availability_days, available_from, available_to, availability_note,
     right_to_work_checked_at, right_to_work_checked_by
   ) values (
-    p_id, v_company, nullif(btrim(v_data.phone_input), ''), v_data.nearest_station_id, v_data.english_level,
+    p_id, v_company, nullif(btrim(v_data.phone_input), ''), v_data.nearest_station_id,
+    nullif(btrim(v_data.area_label), ''), v_data.area_latitude, v_data.area_longitude, v_data.english_level,
     coalesce(v_data.active, true), coalesce(v_data.preferred_sms_language, 'en'), v_data.availability_days,
     v_data.available_from, v_data.available_to, nullif(btrim(v_data.availability_note), ''),
     case when v_data.right_to_work_checked then now() end,
@@ -446,7 +463,8 @@ begin
     phone_e164 = coalesce(excluded.phone_e164, wd.phone_e164),
     phone_confirmed_at = case when excluded.phone_e164 is null or excluded.phone_e164 = wd.phone_e164
       then wd.phone_confirmed_at end,
-    nearest_station_id = excluded.nearest_station_id, english_level = excluded.english_level,
+    nearest_station_id = excluded.nearest_station_id, area_label = excluded.area_label,
+    area_latitude = excluded.area_latitude, area_longitude = excluded.area_longitude, english_level = excluded.english_level,
     available_for_cover = excluded.available_for_cover, preferred_sms_language = excluded.preferred_sms_language,
     availability_days = excluded.availability_days, available_from = excluded.available_from,
     available_to = excluded.available_to, availability_note = excluded.availability_note,
@@ -468,7 +486,7 @@ create function public.rank_cover_candidates(p_request_id uuid)
 returns table (
   candidate_kind text, pool_id uuid, profile_id uuid, display_name text, score numeric,
   rating_used numeric, rating_source text, distance_km numeric, english_level smallint, flags text[],
-  score_parts jsonb, availability_days smallint[], available_from time, available_to time,
+  score_parts jsonb, location_label text, location_source text, availability_days smallint[], available_from time, available_to time,
   availability_note text, on_site_dates date[], included boolean
 )
 language plpgsql stable security definer
@@ -488,6 +506,7 @@ begin
       and j.scheduled_date between v_request.start_date and v_request.end_date
   ), staff as (
     select p.id, coalesce(p.full_name, p.display_id) as label, wd.nearest_station_id, wd.english_level,
+      wd.area_label, wd.area_latitude, wd.area_longitude,
       wd.availability_days, wd.available_from, wd.available_to, wd.availability_note, wd.right_to_work_checked_at
     from public.profiles p join public.worker_details wd on wd.profile_id = p.id and wd.company_id = p.company_id
     where p.company_id = v_request.company_id and p.role = 'cleaner' and p.is_active
@@ -499,6 +518,13 @@ begin
         and s.facility_id is distinct from v_request.facility_id)
   ), pool as (
     select cp.id, cp.profile_id, cp.full_name as label, coalesce(cp.nearest_station_id, sw.nearest_station_id) as station,
+      case
+        when cp.area_latitude is not null then cp.area_label
+        when sw.area_latitude is not null then sw.area_label
+        else coalesce(cp.area_label, sw.area_label)
+      end as area_label,
+      coalesce(cp.area_latitude, sw.area_latitude) as area_latitude,
+      coalesce(cp.area_longitude, sw.area_longitude) as area_longitude,
       coalesce(cp.english_level, sw.english_level) as english, cp.manual_rating as manual,
       coalesce(cp.availability_days, sw.availability_days) as days,
       case when cp.available_from is not null then cp.available_from else sw.available_from end as from_time,
@@ -511,10 +537,12 @@ begin
       and ((cp.profile_id is null and cp.phone_e164 is not null) or sw.id is not null)
   ), candidates as (
     select 'pool'::text as kind, x.id as pool_key, x.profile_id as profile_key, x.label,
-      x.station, x.english, x.manual, x.days, x.from_time, x.to_time, x.note, x.checked_at
+      x.station, x.area_label, x.area_latitude, x.area_longitude, x.english, x.manual,
+      x.days, x.from_time, x.to_time, x.note, x.checked_at
     from pool x
     union all
-    select 'cleaner', null, s.id, s.label, s.nearest_station_id, s.english_level, cp.manual_rating,
+    select 'cleaner', null, s.id, s.label, s.nearest_station_id, s.area_label, s.area_latitude, s.area_longitude,
+      s.english_level, cp.manual_rating,
       s.availability_days, s.available_from, s.available_to, s.availability_note, s.right_to_work_checked_at
     from staff s
     left join public.cover_pool cp on cp.profile_id = s.id and cp.company_id = v_request.company_id
@@ -522,11 +550,13 @@ begin
   ), features as (
     select c.*, coalesce(rating.average, c.manual, 3) as rating,
       case when rating.average is not null then 'recent' when c.manual is not null then 'manual' else 'neutral' end as rating_type,
-      case when fs.id is not null and cs.id is not null then
-        (6371 * 2 * asin(sqrt(least(1, power(sin(radians(fs.lat - cs.lat) / 2), 2)
-          + cos(radians(fs.lat)) * cos(radians(cs.lat)) * power(sin(radians(fs.lon - cs.lon) / 2), 2)))))::numeric
+      case when fs.id is not null and loc.lat is not null then
+        (6371 * 2 * asin(sqrt(least(1, power(sin(radians(fs.lat - loc.lat) / 2), 2)
+          + cos(radians(fs.lat)) * cos(radians(loc.lat)) * power(sin(radians(fs.lon - loc.lon) / 2), 2)))))::numeric
       end as distance,
-      (cs.id is null) as no_station, (fs.id is null) as no_facility_station,
+      coalesce(cs.name, c.area_label) as place,
+      case when cs.id is not null then 'station' when loc.lat is not null then 'area' else 'missing' end as place_type,
+      (fs.id is null) as no_facility_station,
       c.days is null or exists (
         select 1 from generate_series(0, least(6, v_request.end_date - v_request.start_date)) as d(day_offset)
         where extract(isodow from v_request.start_date + d.day_offset)::smallint = any(c.days)
@@ -537,6 +567,9 @@ begin
     join public.facilities f on f.id = v_request.facility_id
     left join public.london_stations fs on fs.id = f.nearest_station_id
     left join public.london_stations cs on cs.id = c.station
+    cross join lateral (
+      select coalesce(cs.lat, c.area_latitude) as lat, coalesce(cs.lon, c.area_longitude) as lon
+    ) loc
     left join lateral (
       select avg(cr.rating) as average from public.cleaner_ratings cr
       where cr.cleaner_id = c.profile_key and cr.company_id = v_request.company_id
@@ -564,7 +597,7 @@ begin
     round(x.rating, 2), x.rating_type, round(x.distance, 1), x.english,
     array_remove(array[
       case when x.rating_type = 'neutral' then 'no_rating' end,
-      case when x.no_station then 'no_station' end,
+      case when x.place_type = 'missing' then 'location_missing' end,
       case when x.no_facility_station then 'no_facility_station' end,
       case when x.english is null then 'no_english' end,
       case when x.days is null then 'no_availability' end,
@@ -573,6 +606,7 @@ begin
       case when cardinality(x.onsite) > 0 then 'already_on_site' end
     ], null),
     jsonb_build_object('rating', x.rating_part, 'distance', x.distance_part, 'english', x.english_part),
+    x.place, x.place_type,
     x.days, x.from_time, x.to_time, x.note, x.onsite,
     coalesce(choice.included, x.fits_days and x.matching_position <= 5)
   from ordered x
