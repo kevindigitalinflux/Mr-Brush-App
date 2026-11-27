@@ -125,3 +125,10 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - The proposed migration is `docs/sql/2026-11-27-cover-stage1.sql`. The separate TfL seed contains 30 public stations. Facility station IDs are set at request creation when the facility has no station. The legacy absence reporting flow retains its existing behavior.
 - Verified TypeScript, the production build, 10 existing tests, and the new flows with synthetic browser data at desktop and mobile widths. ESLint passes the new files and other changed files. The two legacy Absence errors also reproduce on the base commit.
 - Pending: independent review, SQL execution and access checks in an approved environment, confirmation of the nearest stations for all three facilities, and the real ranking sample with 3–5 pool contacts. No database, workflow, SMS, or deployment actions were run.
+
+## Update 2026-11-27 — Cover location and station seed
+
+- Build commit: `c9c3d8bb274c0a551942c3771912d59f18bfd01f`. Supervisors can save an optional nearest station, area name and paired area coordinates in pool and worker details. A single name is accepted without a surname placeholder.
+- Ranking uses station coordinates first, area coordinates second, and a neutral distance score with a location-missing flag otherwise. The ranked response excludes raw coordinates.
+- The 44-row station seed includes all requested stations, Cambridge Heath for F0003, and Charing Cross and Hammersmith as example stations for F0001 and F0002. Facility assignments are made in the app.
+- TypeScript, 10 existing tests, the production build, and targeted ESLint passed. Synthetic browser checks covered pool and worker location forms, paired coordinates, single-name entry, and the location-missing flag. SQL execution and live ranking remain pending review.
