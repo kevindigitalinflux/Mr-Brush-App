@@ -14,7 +14,7 @@ export function CoverRequestSummary({ detail, stations, savingStation, selection
   const jobDates = new Map(jobs.map((job) => [job.id, job.scheduled_date]))
   const dates = new Map<string, (typeof zones)[number][]>()
   for (const zone of zones) {
-    const date = jobDates.get(zone.job_id)
+    const date = zone.job_id === null ? zone.projected_date : jobDates.get(zone.job_id)
     if (!date) continue
     const grouped = dates.get(date) ?? []
     grouped.push(zone)
@@ -44,7 +44,16 @@ export function CoverRequestSummary({ detail, stations, savingStation, selection
             <div key={date} className="border-t border-[#D5D5CF] pt-2">
               <h3 className="text-sm font-semibold">{date}</h3>
               <ul className="list-disc space-y-1 pl-5 text-sm">
-                {group.map((zone) => <li className="break-words" key={zone.id}>{zone.zone_name}</li>)}
+                {group.map((zone) => (
+                  <li className="break-words" key={zone.id}>
+                    {zone.zone_name}
+                    {zone.job_id === null && (
+                      <span className="ml-2 inline-block rounded-full bg-[#F4F4EE] px-2 py-0.5 text-xs font-semibold text-[#434B4D]">
+                        {t('cover_zones_weekly_schedule')}
+                      </span>
+                    )}
+                  </li>
+                ))}
               </ul>
             </div>
           ))}

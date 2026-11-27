@@ -75,6 +75,11 @@ export type ExcludedPoolContact = {
   reasons: string[]
 }
 
+type AffectedZone = { id: string; zone_name: string } & (
+  | { job_id: string; projected_date: null }
+  | { job_id: null; projected_date: string }
+)
+
 export type RequestListItem = {
   id: string
   facility_id: string
@@ -92,7 +97,7 @@ export type CoverRequestDetail = {
   excluded_pool: ExcludedPoolContact[]
   absent_name: string
   jobs: { id: string; scheduled_date: string }[]
-  zones: { id: string; job_id: string; zone_name: string }[]
+  zones: AffectedZone[]
 }
 
 export type NewRequest = {

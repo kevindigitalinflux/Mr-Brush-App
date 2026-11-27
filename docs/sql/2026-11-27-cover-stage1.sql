@@ -298,6 +298,42 @@ begin
 end;
 $$;
 
+create function public.cover_scheduled_zones(p_request_id uuid)
+returns table (
+  zone_id uuid, job_id uuid, facility_id uuid, cleaner_id uuid, scheduled_date date, zone_name text
+)
+language plpgsql stable security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_request public.absence_requests := public.cover_request_for_supervisor(p_request_id);
+begin
+  return query
+  with scheduled_jobs as (
+    select j.id, j.facility_id, j.scheduled_date
+    from public.jobs j
+    where j.company_id = v_request.company_id and j.status is distinct from 'cancelled'
+      and j.scheduled_date between v_request.start_date and v_request.end_date
+  ), requested_days as (
+    select v_request.start_date + i.day_offset as shift_date
+    from generate_series(0, v_request.end_date - v_request.start_date) as i(day_offset)
+  )
+  select z.id, j.id, j.facility_id, z.cleaner_id, j.scheduled_date, z.zone_name
+  from scheduled_jobs j join public.job_zones z on z.job_id = j.id
+  where z.status is distinct from 'deleted'
+  union all
+  select r.id, null::uuid, r.facility_id, r.cleaner_id, d.shift_date, r.zone_name
+  from public.recurring_zone_rules r
+  join public.facilities f on f.id = r.facility_id and f.company_id = v_request.company_id
+  -- EXTRACT(DOW) follows the app and WF-16 convention: Sunday = 0.
+  join requested_days d on extract(dow from d.shift_date)::smallint = any(r.days_of_week)
+  where r.company_id = v_request.company_id and r.active
+    -- A persisted job is authoritative for this facility and date, even if its zones were deleted.
+    and not exists (select 1 from scheduled_jobs j
+      where j.facility_id = r.facility_id and j.scheduled_date = d.shift_date);
+end;
+$$;
+
 create function public.cover_pool_exclusions(p_request_id uuid)
 returns table (pool_id uuid, display_name text, reasons text[])
 language plpgsql stable security definer
@@ -307,6 +343,9 @@ declare
   v_request public.absence_requests := public.cover_request_for_supervisor(p_request_id);
 begin
   return query
+  with shifts as materialized (
+    select s.cleaner_id, s.facility_id from public.cover_scheduled_zones(v_request.id) s
+  )
   select cp.id, cp.full_name, eligibility.flags
   from public.cover_pool cp
   left join public.profiles p on p.id = cp.profile_id and p.company_id = v_request.company_id
@@ -322,10 +361,8 @@ begin
       case when wd.available_for_cover is false then 'worker_unavailable' end,
       case when cp.profile_id = v_request.absent_profile_id then 'absent_cleaner' end,
       case when exists (
-        select 1 from public.job_zones z join public.jobs j on j.id = z.job_id
-        where z.cleaner_id = p.id and z.status is distinct from 'deleted'
-          and j.company_id = v_request.company_id and j.facility_id is distinct from v_request.facility_id
-          and j.scheduled_date between v_request.start_date and v_request.end_date
+        select 1 from shifts s
+        where s.cleaner_id = p.id and s.facility_id is distinct from v_request.facility_id
       ) then 'offsite_shift' end
     ], null) as flags
   ) eligibility
@@ -342,18 +379,21 @@ declare
   v_request public.absence_requests := public.cover_request_for_supervisor(p_request_id);
 begin
   return (
-    with jobs as (
-      select j.id, j.scheduled_date from public.jobs j
-      where j.company_id = v_request.company_id and j.facility_id = v_request.facility_id
-        and j.scheduled_date between v_request.start_date and v_request.end_date
+    with affected as (
+      select s.zone_id, s.job_id, s.scheduled_date, s.zone_name
+      from public.cover_scheduled_zones(v_request.id) s
+      where s.facility_id = v_request.facility_id and s.cleaner_id = v_request.absent_profile_id
+    ), jobs as (
+      select distinct a.job_id as id, a.scheduled_date from affected a where a.job_id is not null
     ), zones as (
-      select z.id, z.job_id, z.zone_name from public.job_zones z join jobs j on j.id = z.job_id
-      where z.cleaner_id = v_request.absent_profile_id and z.status is distinct from 'deleted'
+      select a.zone_id as id, a.job_id, a.zone_name,
+        case when a.job_id is null then a.scheduled_date end as projected_date
+      from affected a
     )
     select jsonb_build_object(
       'request', to_jsonb(v_request),
       'jobs', coalesce((select jsonb_agg(j order by j.scheduled_date, j.id) from jobs j), '[]'::jsonb),
-      'zones', coalesce((select jsonb_agg(z order by z.zone_name, z.id) from zones z), '[]'::jsonb),
+      'zones', coalesce((select jsonb_agg(z order by z.zone_name, z.projected_date nulls first, z.id) from zones z), '[]'::jsonb),
       'facility_name', f.name,
       'facility_station', s.name,
       'facility_station_id', f.nearest_station_id,
@@ -576,10 +616,7 @@ declare
 begin
   return query
   with shifts as (
-    select z.cleaner_id, j.scheduled_date, j.facility_id
-    from public.job_zones z join public.jobs j on j.id = z.job_id
-    where j.company_id = v_request.company_id and z.status is distinct from 'deleted'
-      and j.scheduled_date between v_request.start_date and v_request.end_date
+    select s.cleaner_id, s.scheduled_date, s.facility_id from public.cover_scheduled_zones(v_request.id) s
   ), pool_exclusions as (
     select x.pool_id from public.cover_pool_exclusions(v_request.id) x
   ), staff as (
@@ -657,17 +694,18 @@ begin
   ), parts as (
     select x.*, (x.rating - 1) / 4 as rating_part,
       case when x.distance is null then 0.5 else greatest(0, 1 - x.distance / 15) end as distance_part,
-      coalesce((x.english - 1)::numeric / 4, 0.5) as english_part
+      coalesce((x.english - 1)::numeric / 4, 0.5) as english_part,
+      (x.place_type <> 'missing' and x.english is not null) as has_complete_data
     from features x
   ), scored as (
     select x.*, x.rating_part * v_rating_weight + x.distance_part * v_distance_weight
       + x.english_part * v_english_weight as total
     from parts x
   ), ordered as (
-    select x.*, count(*) filter (where x.fits_days) over ranking_order as matching_position,
+    select x.*, count(*) filter (where x.fits_days and x.has_complete_data) over ranking_order as matching_position,
       row_number() over ranking_order as position
     from scored x
-    window ranking_order as (order by x.total desc, x.rating desc, x.distance nulls last,
+    window ranking_order as (order by x.has_complete_data desc, x.total desc, x.rating desc, x.distance nulls last,
       x.label, coalesce(x.profile_key, x.pool_key), x.kind)
   )
   select x.kind, x.pool_key, x.profile_key, x.label, round(x.total * 100, 1),
@@ -685,7 +723,7 @@ begin
     jsonb_build_object('rating', x.rating_part, 'distance', x.distance_part, 'english', x.english_part),
     x.place, x.place_type,
     x.days, x.from_time, x.to_time, x.note, x.onsite,
-    coalesce(choice.included, x.fits_days and x.matching_position <= 5)
+    coalesce(choice.included, x.has_complete_data and x.fits_days and x.matching_position <= 5)
   from ordered x
   left join public.cover_candidate_choices choice on choice.request_id = v_request.id
     and choice.profile_id is not distinct from x.profile_key
@@ -721,7 +759,7 @@ $$;
 revoke all on function public.cover_supervises_facility(uuid), public.cover_supervisor_company(),
   public.supervisor_create_absence_request(uuid, uuid, date, date, text, text, text),
   public.supervisor_set_facility_station(uuid, text), public.cover_request_for_supervisor(uuid),
-  public.cover_pool_exclusions(uuid), public.supervisor_cover_request_detail(uuid),
+  public.cover_scheduled_zones(uuid), public.cover_pool_exclusions(uuid), public.supervisor_cover_request_detail(uuid),
   public.supervisor_cover_contacts(boolean), public.cover_normalize_phone(text), public.save_cover_pool_member(uuid, jsonb),
   public.supervisor_set_worker_details(uuid, jsonb), public.rank_cover_candidates(uuid),
   public.set_cover_candidate_choice(uuid, uuid, uuid, boolean) from public, anon, authenticated;
@@ -746,6 +784,7 @@ commit;
 -- drop function public.supervisor_cover_contacts(boolean);
 -- drop function public.supervisor_cover_request_detail(uuid);
 -- drop function public.cover_pool_exclusions(uuid);
+-- drop function public.cover_scheduled_zones(uuid);
 -- drop function public.cover_request_for_supervisor(uuid);
 -- drop function public.supervisor_set_facility_station(uuid, text);
 -- drop function public.supervisor_create_absence_request(uuid, uuid, date, date, text, text, text);
