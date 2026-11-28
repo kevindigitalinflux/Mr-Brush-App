@@ -139,3 +139,9 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Assigned supervisors can change or clear a facility station from a cover request. A successful save refreshes the ranking. The request shows excluded pool contacts and their reasons. Linked pool records control eligibility for the linked cleaner.
 - TypeScript, 10 tests, production build, targeted ESLint, and synthetic desktop and mobile checks passed. Repo-wide ESLint reports 61 errors in untouched files.
 - Database execution and live role checks remain pending. The migration rollback covers the new functions.
+
+## Update 2026-11-27 — Weekly schedule and ranking defaults
+
+- Build commit: `da1179fe606a9d017cdc21197685be705cbc4424`. Affected zones and clashes share a read-only schedule lookup. Existing non-cancelled jobs take precedence per facility and date. Active recurring rules supply projections for other dates, with Sunday numbered 0 as in the app and WF-16. Projected zones carry the weekly schedule label.
+- Candidates without a location or English level rank below those with both and start unticked. Saved selections still take precedence. The Stage 1 rollback drops the shared schedule function.
+- TypeScript, 10 tests, production build, targeted ESLint, static SQL checks, and synthetic desktop and mobile checks passed. Repo-wide ESLint reports 61 errors in untouched files. No SQL was applied or scheduling records created.
