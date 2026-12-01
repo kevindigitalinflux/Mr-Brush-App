@@ -158,6 +158,10 @@ export function createCoverRequest(input: NewRequest) {
   return coverRpc<string>('supervisor_create_absence_request', input)
 }
 
+export function deleteCoverRequest(requestId: string) {
+  return coverRpc<null>('supervisor_delete_absence_request', { p_request_id: requestId })
+}
+
 /** Loads the scoped request and its ranked candidates. */
 export async function loadCoverRequest(requestId: string) {
   const [detail, candidates, stations] = await Promise.all([

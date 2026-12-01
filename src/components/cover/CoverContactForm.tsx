@@ -3,7 +3,7 @@ import { logCoverError, normalizeCoverPhone, saveCoverContact, type Contact, typ
 import { useTranslation } from '../../lib/useTranslation'
 import { AvailabilityFields } from './AvailabilityFields'
 import { CoverLocationFields } from './CoverLocationFields'
-import { coverError, coverField, coverFields, coverInput, coverPanel, coverPrimary, coverSecondary } from './coverStyles'
+import { coverError, coverField, coverFields, coverHeading, coverInput, coverPanel, coverPrimary, coverSecondary } from './coverStyles'
 
 function contactInput(contact: Contact | null, pool: boolean): ContactInput {
   const consentDate = contact?.consent_at && new Intl.DateTimeFormat('en-CA', {
@@ -67,7 +67,7 @@ export function CoverContactForm({ contact, pool, workers, stations, onClose, on
 
   return (
     <form className={`${coverPanel} space-y-4`} onSubmit={save}>
-      <h2 className="text-lg font-bold">{contact ? `${t('cover_edit')} · ${contact.full_name}` : t('cover_add_contact')}</h2>
+      <h2 className={coverHeading}>{contact ? `${t('cover_edit')} · ${contact.full_name}` : t('cover_add_contact')}</h2>
       <fieldset className="space-y-4 disabled:opacity-70" disabled={saving}>
         {pool && !contact && <label className={coverField}>{t('cover_linked_worker')}
           <select className={coverInput} value={value.profile_id ?? ''} onChange={(event) => {

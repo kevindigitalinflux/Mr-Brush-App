@@ -1,7 +1,11 @@
-export const coverPanel = 'rounded-[12px] border border-[#D5D5CF] bg-white p-4 sm:p-6'
+export const coverCard = 'rounded-[12px] border border-[#D0CFCA] bg-white'
+export const coverPanel = `${coverCard} p-4 sm:p-6`
+export const coverHeading = "font-['Poppins',sans-serif] text-[17px] font-semibold text-[#1A1C19]"
 export const coverFields = 'grid grid-cols-1 gap-4 sm:grid-cols-2'
 export const coverField = 'flex min-w-0 flex-col gap-1 text-sm font-semibold text-[#1A1C19]'
 export const coverInput = 'min-h-11 w-full min-w-0 rounded-[8px] border border-[#D5D5CF] bg-white px-3 py-2 text-sm font-normal text-[#1A1C19] focus:outline-2 focus:outline-[#2F4A3D] disabled:bg-[#F4F4EE]'
-export const coverPrimary = 'inline-flex min-h-11 items-center justify-center rounded-[8px] bg-[#1A1C19] px-4 py-2 text-center text-sm font-semibold text-white disabled:opacity-50'
-export const coverSecondary = 'inline-flex min-h-11 items-center justify-center rounded-[8px] border border-[#D5D5CF] bg-white px-4 py-2 text-center text-sm font-semibold text-[#1A1C19]'
+export const coverPrimary = 'inline-flex min-h-11 items-center justify-center rounded-[8px] bg-[#1A1C19] px-4 py-2 text-center text-sm font-semibold text-white transition-colors enabled:hover:bg-[#3D3B3A] disabled:opacity-50'
+const coverOutlineButton = 'inline-flex min-h-11 items-center justify-center rounded-[8px] border border-[#D0CFCA] bg-white px-4 py-2 text-center text-sm font-semibold transition-colors hover:bg-[#F4F4EE] disabled:opacity-50'
+export const coverSecondary = `${coverOutlineButton} text-[#1A1C19] aria-pressed:border-[#2F4A3D] aria-pressed:bg-[#E4EAE3]`
+export const coverDanger = `${coverOutlineButton} text-[#BA1A1A]`
 export const coverError = 'text-sm font-semibold text-[#BA1A1A]'

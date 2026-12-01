@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CoverCandidateCard } from '../../components/cover/CoverCandidateCard'
+import { CoverDeleteRequest } from '../../components/cover/CoverDeleteRequest'
 import { CoverLayout } from '../../components/cover/CoverLayout'
 import { CoverRequestSummary } from '../../components/cover/CoverRequestSummary'
-import { coverError, coverPanel, coverSecondary } from '../../components/cover/coverStyles'
+import { coverError, coverHeading, coverPanel, coverSecondary } from '../../components/cover/coverStyles'
 import { candidateKey, loadCoverRequest, logCoverError, saveCandidateChoice, saveFacilityStation, type Candidate, type ExcludedPoolContact } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
 
@@ -18,11 +19,11 @@ function RequestContent({ id }: { id: string }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadCoverRequest>> | null>(null)
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
-  const [savingSelection, setSavingSelection] = useState<{ key: string | null } | null>(null)
+  const [selectionBusy, setSelectionBusy] = useState(false)
   const [selectionFailed, setSelectionFailed] = useState(false)
   const [savingStation, setSavingStation] = useState(false)
-  const selectionBusy = savingSelection !== null
   const selectionDisabled = selectionBusy || savingStation
+  const status = data?.detail.request.status
 
   useEffect(() => {
     let active = true
@@ -36,9 +37,8 @@ function RequestContent({ id }: { id: string }) {
   }, [id, retry])
 
   async function choose(candidates: Candidate[], included: boolean) {
-    const [first] = candidates
-    if (!first || selectionDisabled) return
-    setSavingSelection({ key: candidates.length === 1 ? candidateKey(first) : null })
+    if (!candidates.length || selectionDisabled) return
+    setSelectionBusy(true)
     setSelectionFailed(false)
     try {
       for (const candidate of candidates) {
@@ -53,7 +53,7 @@ function RequestContent({ id }: { id: string }) {
       setSelectionFailed(true)
       reload()
     } finally {
-      setSavingSelection(null)
+      setSelectionBusy(false)
     }
   }
 
@@ -74,7 +74,9 @@ function RequestContent({ id }: { id: string }) {
   }
 
   return (
-    <CoverLayout title={t('cover_request')} back={t('cover_back')}>
+    <CoverLayout title={t('cover_request')} back={t('cover_back')}
+      actions={(status === 'reported' || status === 'drafting') &&
+        <CoverDeleteRequest requestId={id} disabled={selectionDisabled} />}>
       {selectionFailed && <p className={`${coverPanel} ${coverError}`} role="alert">{t('cover_choice_error')}</p>}
       {error ? <div className={`${coverPanel} space-y-3`}>
         <p className={coverError} role="alert">{t('cover_request_error')}</p>
@@ -85,8 +87,9 @@ function RequestContent({ id }: { id: string }) {
         <section className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="space-y-1">
-              <h2 className="text-xl font-bold">{t('cover_ranking')}</h2>
+              <h2 className={coverHeading}>{t('cover_ranking')}</h2>
               <p className="max-w-xl text-sm text-[#434B4D]">{t('cover_ranking_help')}</p>
+              {data.candidates.length > 0 && <p className="text-sm text-[#434B4D]">{t('cover_ranking_weights')}</p>}
               <p className="text-sm font-semibold" aria-live="polite">
                 {t('cover_included')} · {data.candidates.filter((candidate) => candidate.included).length}/{data.candidates.length}
               </p>
@@ -95,18 +98,18 @@ function RequestContent({ id }: { id: string }) {
           </div>
           {data.candidates.length === 0 ? <p className={coverPanel}>{t('cover_candidates_empty')}</p> : <>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className={`${coverSecondary} disabled:opacity-50`} disabled={selectionDisabled}
+              <button type="button" className={coverSecondary} disabled={selectionDisabled}
                 onClick={() => void choose(data.candidates, true)}>{t('cover_tick_all')}</button>
-              <button type="button" className={`${coverSecondary} disabled:opacity-50`} disabled={selectionDisabled}
+              <button type="button" className={coverSecondary} disabled={selectionDisabled}
                 onClick={() => void choose(data.candidates, false)}>{t('cover_untick_all')}</button>
               {selectionBusy && <p role="status" className="text-sm text-[#434B4D]">{t('cover_saving')}</p>}
             </div>
-            <ol className="grid items-start gap-3 xl:grid-cols-2">
-              {data.candidates.map((candidate) => {
-                const key = candidateKey(candidate)
-                return <CoverCandidateCard key={key} candidate={candidate} saving={savingSelection?.key === key}
+            <ol className="space-y-2">
+              {data.candidates.map((candidate) => (
+                <CoverCandidateCard key={candidateKey(candidate)} candidate={candidate}
+                  facilityHasStation={data.detail.facility_station_id !== null}
                   disabled={selectionDisabled} onChange={(included) => void choose([candidate], included)} />
-              })}
+              ))}
             </ol>
           </>}
         </section>
@@ -120,8 +123,8 @@ function ExcludedPool({ contacts }: { contacts: ExcludedPoolContact[] }) {
   const t = useTranslation()
   return (
     <section className="space-y-3" aria-labelledby="cover-excluded">
-      <h2 id="cover-excluded" className="text-xl font-bold">{t('cover_not_in_list')}</h2>
-      <ul className="grid gap-3 lg:grid-cols-2">
+      <h2 id="cover-excluded" className={coverHeading}>{t('cover_not_in_list')}</h2>
+      <ul className="space-y-2">
         {contacts.map((contact) => (
           <li key={contact.pool_id} className={`${coverPanel} space-y-2`}>
             <h3 className="break-words font-semibold">{contact.display_name}</h3>
