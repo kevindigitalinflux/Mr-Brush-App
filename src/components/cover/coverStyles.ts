@@ -1,0 +1,7 @@
+export const coverPanel = 'rounded-[12px] border border-[#D5D5CF] bg-white p-4 sm:p-6'
+export const coverFields = 'grid grid-cols-1 gap-4 sm:grid-cols-2'
+export const coverField = 'flex min-w-0 flex-col gap-1 text-sm font-semibold text-[#1A1C19]'
+export const coverInput = 'min-h-11 w-full min-w-0 rounded-[8px] border border-[#D5D5CF] bg-white px-3 py-2 text-sm font-normal text-[#1A1C19] focus:outline-2 focus:outline-[#2F4A3D] disabled:bg-[#F4F4EE]'
+export const coverPrimary = 'inline-flex min-h-11 items-center justify-center rounded-[8px] bg-[#1A1C19] px-4 py-2 text-center text-sm font-semibold text-white disabled:opacity-50'
+export const coverSecondary = 'inline-flex min-h-11 items-center justify-center rounded-[8px] border border-[#D5D5CF] bg-white px-4 py-2 text-center text-sm font-semibold text-[#1A1C19]'
+export const coverError = 'text-sm font-semibold text-[#BA1A1A]'

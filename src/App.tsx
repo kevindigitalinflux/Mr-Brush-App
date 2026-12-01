@@ -32,6 +32,9 @@ import { Rates } from './pages/supervisor/Rates'
 import { PayRecords } from './pages/supervisor/PayRecords'
 import { Payslips } from './pages/supervisor/Payslips'
 import { Absence } from './pages/supervisor/Absence'
+import { CoverPool } from './pages/supervisor/CoverPool'
+import { CoverRequest } from './pages/supervisor/CoverRequest'
+import { RequireCoverSupervisor } from './components/cover/CoverLayout'
 import { Overview } from './pages/client/Overview'
 import { EvidenceFeed } from './pages/client/EvidenceFeed'
 import { Complaints } from './pages/client/Complaints'
@@ -80,6 +83,10 @@ export default function App() {
             <Route path="/supervisor/pay-records" element={<PayRecords />} />
             <Route path="/supervisor/payslips" element={<Payslips />} />
             <Route path="/supervisor/absence" element={<Absence />} />
+            <Route element={<RequireCoverSupervisor />}>
+              <Route path="/supervisor/cover-pool" element={<CoverPool />} />
+              <Route path="/supervisor/absence/:requestId" element={<CoverRequest />} />
+            </Route>
             <Route path="/supervisor/guide" element={<SupervisorGuide />} />
             {/* Client */}
             <Route path="/client/overview"          element={<Overview />}            />
