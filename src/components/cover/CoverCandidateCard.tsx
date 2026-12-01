@@ -1,10 +1,10 @@
 import { type Candidate } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
-import { coverPanel } from './coverStyles'
+import { CoverPersonRow } from './CoverPersonRow'
 
 /** Shows the inputs to the score and the candidate's saved inclusion choice. */
-export function CoverCandidateCard({ candidate, saving, disabled, onChange }: {
-  candidate: Candidate; saving: boolean; disabled: boolean; onChange: (included: boolean) => void
+export function CoverCandidateCard({ candidate, facilityHasStation, disabled, onChange }: {
+  candidate: Candidate; facilityHasStation: boolean; disabled: boolean; onChange: (included: boolean) => void
 }) {
   const t = useTranslation()
   const days = candidate.availability_days
@@ -14,35 +14,36 @@ export function CoverCandidateCard({ candidate, saving, disabled, onChange }: {
   const from = candidate.available_from?.slice(0, 5)
   const to = candidate.available_to?.slice(0, 5)
   const overnight = from && to && to < from
+  const distance = !facilityHasStation ? t('cover_facility_station_needed') : candidate.distance_km === null
+    ? t('cover_flag_location_missing')
+    : t('cover_distance_value').replace('{distance}', String(candidate.distance_km))
   const parts = [
-    { key: 'rating', measure: `${candidate.rating_used}/5 · ${t(`cover_rating_${candidate.rating_source}`)}` },
-    { key: 'distance', measure: candidate.distance_km === null ? t('cover_not_recorded') : `${candidate.distance_km} km` },
-    { key: 'english', measure: candidate.english_level === null ? t('cover_not_recorded') : `${candidate.english_level}/5` },
+    { key: 'rating', known: candidate.rating_source !== 'neutral', measure: candidate.rating_source === 'neutral'
+      ? t('cover_not_recorded') : `${candidate.rating_used}/5 · ${t(`cover_rating_${candidate.rating_source}`)}` },
+    { key: 'distance', known: facilityHasStation && candidate.distance_km !== null, measure: distance },
+    { key: 'english', known: candidate.english_level !== null, measure: candidate.english_level === null
+      ? t('cover_not_recorded') : `${candidate.english_level}/5` },
   ] as const
 
   return (
-    <li className={`${coverPanel} space-y-4`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="break-words text-lg font-bold">{candidate.display_name}</h3>
-          <p className="text-sm text-[#434B4D]">{t(`cover_kind_${candidate.candidate_kind}`)}</p>
-          {(candidate.location_label || candidate.location_source === 'area') &&
-            <p className="break-words text-sm text-[#434B4D]">
-              {candidate.location_label ?? t('cover_approximate_area')}
-            </p>}
-        </div>
-        <p className="shrink-0 rounded-[8px] bg-[#F4F4EE] px-3 py-2 text-right text-sm font-bold text-[#2F4A3D]">
-          <span className="block text-xs font-normal">{t('cover_score')}</span>{candidate.score}/100
-        </p>
-      </div>
+    <CoverPersonRow name={candidate.display_name} kind={t(`cover_kind_${candidate.candidate_kind}`)} summary={distance}
+      leading={<label className="flex min-h-14 w-11 shrink-0 cursor-pointer items-center justify-center">
+        <input type="checkbox" className="h-4 w-4 accent-[#2F4A3D]" checked={candidate.included} disabled={disabled}
+          aria-label={`${t('cover_include')} · ${candidate.display_name}`} onChange={(event) => onChange(event.target.checked)} />
+      </label>}
+      score={<span className="shrink-0 rounded-[8px] bg-[#F4F4EE] px-2 py-1 text-right text-sm font-bold text-[#2F4A3D]">
+        <span className="block text-xs font-normal">{t('cover_score')}</span>{candidate.score}/100
+      </span>}>
+      {(candidate.location_label || candidate.location_source === 'area') &&
+        <p className="break-words text-sm text-[#434B4D]">{candidate.location_label ?? t('cover_approximate_area')}</p>}
       <dl className="grid gap-2 sm:grid-cols-3">
-        {parts.map(({ key, measure }) => (
+        {parts.map(({ key, known, measure }) => (
           <div key={key} className="min-w-0 space-y-1">
             <dt className="text-sm font-semibold">{t(`cover_part_${key}`)}</dt>
             <dd className="text-sm text-[#434B4D]">
               {measure}
-              <meter className="block w-full accent-[#2F4A3D]" min={0} max={1} value={candidate.score_parts[key]}
-                aria-label={t(`cover_part_${key}`)} />
+              {known && <meter className="block w-full accent-[#2F4A3D]" min={0} max={1} value={candidate.score_parts[key]}
+                aria-label={t(`cover_part_${key}`)} />}
             </dd>
           </div>
         ))}
@@ -60,11 +61,6 @@ export function CoverCandidateCard({ candidate, saving, disabled, onChange }: {
           </li>
         ))}
       </ul>}
-      <label className="flex min-h-11 items-center gap-2 border-t border-[#D5D5CF] text-sm font-semibold">
-        <input type="checkbox" className="h-4 w-4 accent-[#2F4A3D]" checked={candidate.included} disabled={saving || disabled}
-          aria-label={`${t('cover_include')} · ${candidate.display_name}`} onChange={(event) => onChange(event.target.checked)} />
-        {t(saving ? 'cover_saving' : 'cover_include')}
-      </label>
-    </li>
+    </CoverPersonRow>
   )
 }

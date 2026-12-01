@@ -560,7 +560,7 @@ Detail and history: `docs/HANDOFF.md` (authoritative). Cover plan: `docs/COVER-A
 
 **Cover automation, stage 1 (branch `feature/cover-ranking`, reviewed to `37fdd64`)**
 - Database: APPLIED to the live project 2026-12-01 (`2026-11-27-cover-stage1.sql` and the station seed). White Hart Lane (`910GWHHRTLA`) was added live as a 45th station.
-- Screens: NOT merged, NOT deployed. Merge needs Kevin's OK.
+- Screens: MERGED and LIVE 2026-12-01 (`c6f3345`; checkpoint tag `pre-cover-stage1-20261201`). Kevin tested it; the fixes (back arrow, collapsible people, clearer distance, delete request) were released the same day (checkpoint `pre-cover-ux-20261201`). Delete-request SQL is applied.
 - "Tick all / Untick all" buttons and the White Hart Lane seed row: built by Codex (`37fdd64`), reviewed by Claude (type check, 10 tests and build pass). Not tested against live writes.
 - For stage 3: a candidate who appears after "Untick all" still gets the default tick, so sending must show and confirm the final recipient list.
 - Data loaded: 12 replacement pool contacts and cover details for the existing cleaners. Phone numbers exist only in the database.

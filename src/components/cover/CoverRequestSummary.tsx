@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { logCoverError, type CoverRequestDetail, type Station } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
 import { StationPicker } from './StationPicker'
-import { coverError, coverPanel, coverPrimary, coverSecondary } from './coverStyles'
+import { coverError, coverHeading, coverPanel, coverPrimary, coverSecondary } from './coverStyles'
 
 /** Shows the request, facility station control and affected zones by date. */
 export function CoverRequestSummary({ detail, stations, savingStation, selectionBusy, onSaveStation }: {
@@ -21,24 +21,30 @@ export function CoverRequestSummary({ detail, stations, savingStation, selection
     dates.set(date, grouped)
   }
 
-  return (
+  const stationEditor = <FacilityStationEditor stationId={facility_station_id} stations={stations} saving={savingStation}
+    selectionBusy={selectionBusy} onSave={(stationId) => onSaveStation(request.facility_id, stationId)} />
+
+  return (<>
+    {facility_station_id === null && <section className="space-y-3 rounded-[12px] border border-[#B8A77A] bg-[#F5F4EF] p-4 sm:p-6">
+      <p className="text-sm font-semibold text-[#1A1C19]">{t('cover_facility_station_needed')}</p>
+      {stationEditor}
+    </section>}
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <section className={`${coverPanel} space-y-2`}>
-        <h2 className="break-words text-xl font-bold">{absent_name} · {facility_name}</h2>
+        <h2 className={`${coverHeading} break-words`}>{absent_name} · {facility_name}</h2>
         <p>{request.start_date}{request.end_date !== request.start_date && ` – ${request.end_date}`}</p>
         <p className="text-sm text-[#434B4D]">{t(`cover_status_${request.status}`)} · {t(`cover_reason_${request.reason_code}`)}</p>
         {request.reason_note && <p className="whitespace-pre-wrap break-words text-sm">{request.reason_note}</p>}
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
-          <dt className="font-semibold">{t('cover_facility_station')}</dt><dd>{facility_station ?? t('cover_not_recorded')}</dd>
+          {facility_station_id !== null && <><dt className="font-semibold">{t('cover_facility_station')}</dt><dd>{facility_station}</dd></>}
           <dt className="font-semibold">{t('cover_paid_hours')}</dt><dd>{request.paid_hours ?? t('cover_not_recorded')}</dd>
           <dt className="font-semibold">{t('cover_hourly_rate')}</dt><dd>{request.hourly_rate === null
             ? t('cover_not_recorded') : `£${request.hourly_rate.toFixed(2)}`}</dd>
         </dl>
-        <FacilityStationEditor stationId={facility_station_id} stations={stations} saving={savingStation}
-          selectionBusy={selectionBusy} onSave={(stationId) => onSaveStation(request.facility_id, stationId)} />
+        {facility_station_id !== null && stationEditor}
       </section>
       <section className={`${coverPanel} space-y-2`}>
-        <h2 className="text-lg font-bold">{t('cover_zones')}</h2>
+        <h2 className={coverHeading}>{t('cover_zones')}</h2>
         {dates.size === 0 ? <p className="text-sm">{t('cover_zones_empty')}</p> :
           [...dates].sort(([a], [b]) => a.localeCompare(b)).map(([date, group]) => (
             <div key={date} className="border-t border-[#D5D5CF] pt-2">
@@ -59,6 +65,7 @@ export function CoverRequestSummary({ detail, stations, savingStation, selection
           ))}
       </section>
     </div>
+  </>
   )
 }
 
@@ -84,7 +91,7 @@ function FacilityStationEditor({ stationId, stations, saving, selectionBusy, onS
 
   if (!editing) return (
     <button className={coverSecondary} type="button" onClick={() => { setDraft(stationId); setEditing(true) }}>
-      {t('cover_change_facility_station')}
+      {t(stationId === null ? 'cover_set_facility_station' : 'cover_change_facility_station')}
     </button>
   )
 

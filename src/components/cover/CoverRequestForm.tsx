@@ -4,7 +4,7 @@ import { coverReasons, createCoverRequest, logCoverError, type Cleaner, type Fac
 import { todayString } from '../../lib/dateRange'
 import { useTranslation } from '../../lib/useTranslation'
 import { StationPicker } from './StationPicker'
-import { coverError, coverField, coverFields, coverInput, coverPanel, coverPrimary, coverSecondary } from './coverStyles'
+import { coverError, coverField, coverFields, coverHeading, coverInput, coverPanel, coverPrimary, coverSecondary } from './coverStyles'
 
 /** Creates a request for an active cleaner at one of the supervisor's facilities. */
 export function CoverRequestForm({ facilities, cleaners, stations, onClose }: {
@@ -42,7 +42,7 @@ export function CoverRequestForm({ facilities, cleaners, stations, onClose }: {
 
   return (
     <form id="cover-new-request" className={`${coverPanel} space-y-4`} onSubmit={save}>
-      <h2 className="text-lg font-bold">{t('cover_new_request')}</h2>
+      <h2 className={coverHeading}>{t('cover_new_request')}</h2>
       <fieldset className="space-y-4 disabled:opacity-70" disabled={saving}>
         <div className={coverFields}>
           <label className={coverField}>{t('cover_facility')}

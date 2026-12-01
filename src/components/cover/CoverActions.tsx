@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { loadCoverOptions, loadCoverRequests, logCoverError, type RequestListItem } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
 import { CoverRequestForm } from './CoverRequestForm'
-import { coverError, coverPanel, coverPrimary, coverSecondary } from './coverStyles'
+import { coverCard, coverError, coverPanel, coverPrimary, coverSecondary } from './coverStyles'
 
 type Options = Awaited<ReturnType<typeof loadCoverOptions>>
 type Mode = 'new' | 'list'
@@ -13,9 +13,10 @@ type Mode = 'new' | 'list'
 export function CoverActions() {
   const t = useTranslation()
   const { user } = useApp()
+  const { state: locationState } = useLocation()
   const userId = user?.role === 'supervisor' ? user.id : undefined
   const companyId = user?.company_id
-  const [mode, setMode] = useState<Mode | null>(null)
+  const [mode, setMode] = useState<Mode | null>(locationState?.showCoverRequests === true ? 'list' : null)
   const [state, setState] = useState<{ mode: Mode; options: Options; requests: RequestListItem[] } | null>(null)
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -64,13 +65,18 @@ function RequestLinks({ requests, options }: { requests: RequestListItem[]; opti
   const facilities = new Map(options.facilities.map((item) => [item.id, item.name]))
   if (!requests.length) return <p className={coverPanel}>{t('cover_requests_empty')}</p>
   return (
-    <ul className={`${coverPanel} divide-y divide-[#D5D5CF]`}>
+    <ul className="space-y-2">
       {requests.map((item) => (
-        <li key={item.id}>
-          <Link className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm text-[#2F4A3D]"
+        <li key={item.id} className={coverCard}>
+          <Link className="flex min-h-14 items-center gap-3 rounded-[12px] px-4 py-3 text-sm hover:bg-[#F4F4EE]"
             to={`/supervisor/absence/${item.id}`}>
-            <span className="font-semibold underline">{names.get(item.absent_profile_id) ?? t('cover_absent_cleaner')} · {facilities.get(item.facility_id) ?? t('cover_facility')}</span>
-            <span>{item.start_date}{item.end_date !== item.start_date && ` – ${item.end_date}`} · {t(`cover_status_${item.status}`)}</span>
+            <span className="min-w-0 flex-1 break-words">
+              <span className="block font-semibold">{names.get(item.absent_profile_id) ?? t('cover_absent_cleaner')} · {facilities.get(item.facility_id) ?? t('cover_facility')}</span>
+              <span className="block text-[#434B4D]">{item.start_date}{item.end_date !== item.start_date && ` – ${item.end_date}`} · {t(`cover_status_${item.status}`)}</span>
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0 text-[#434B4D]">
+              <path d="m9 6 6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </Link>
         </li>
       ))}

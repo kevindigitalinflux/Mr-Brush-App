@@ -183,3 +183,24 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Added Tick all and Untick all to the cover request. Both persist each ranked candidate through the existing choice RPC. Selection controls are disabled during saves. On failure, the page reports the error and reloads the saved choices.
 - Added White Hart Lane to the London station seed. The seed and migration were not applied during this work.
 - TypeScript, all 10 tests, production build, and ESLint on changed files passed. Synthetic browser checks confirmed that only one candidate remains selected after unticking all, selecting one, and reloading. The same checks covered a partial bulk failure.
+
+## 2026-12-01 (Claude): cover stage 1 MERGED and LIVE
+- Kevin said "create a checkpoint to revert back to here. and merge". Merge `c6f3345` pushed to main; live bundle `index-DFe4U7Nr.js` contains the new screens; home page HTTP 200.
+- Checkpoint tag (pushed): `pre-cover-stage1-20261201`. To undo the screens: `git revert -m 1 c6f3345` then push. This does not undo the database changes, which are additive.
+- Not yet tested: Kevin's walk-through on the live app, including saving ticks to the live database.
+- This entry and any CLAUDE.md state change are uncommitted; include them in the next commit.
+
+## 2026-12-01 (Codex): Cover stage 1 usability fixes
+
+- Local branch `feature/cover-ux` starts at main `c6f3345`. The request and pool pages use the supervisor back button, header spacing, and card styles. Ranked and pool rows start collapsed. Ranked checkboxes and bulk selection are independent of disclosure.
+- The request prompts for a missing facility station and opens the station picker from that notice. Saving refetches the ranking. Distance is labelled as approximate and straight-line, and unknown inputs have no meter. Ranking, eligibility and default selection were preserved.
+- The request page has an in-app deletion confirmation. The draft RPC in `docs/sql/2026-12-01-cover-delete-request.sql` checks company, facility assignment and request status. Candidate choices cascade through the existing foreign key. Successful deletion returns to the refreshed cover request list.
+- TypeScript, all 10 tests, production build, and ESLint on changed files passed. Synthetic Chromium checks covered desktop and mobile layouts, keyboard disclosure, bulk and individual selection, station reload, and deletion cancel, error and success flows. The mobile checks covered English, Spanish and Portuguese.
+- The deletion SQL was reviewed in the repository and remains unapplied. Live RPC execution, authorisation and cascade were not exercised. No deployment, push or merge was made.
+
+## 2026-12-01 (Claude): cover UX fixes released
+- Journey (F0003) nearest station set to Cambridge Heath (910GCAMHTH) after Kevin gave the facility address. The facility's address field is still empty.
+- Codex commit 5e08193 reviewed (type check, 10 tests, build, ESLint on changed files pass).
+- `2026-12-01-cover-delete-request.sql` trialled in a rolled-back transaction (supervisor can delete; other supervisor, client, cleaner, anon, direct delete and 'offering' status refused; choices cascade), then APPLIED live with Kevin's "apply and merge".
+- Merged and published. Checkpoint tag before this release: `pre-cover-ux-20261201`.
+- Open: back arrow returns to Absence with the request list closed. Kevin has not yet tested Untick all on live data.
