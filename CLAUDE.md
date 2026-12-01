@@ -378,7 +378,7 @@ Scope TBD — likely: cross-company overview, user management, company-wide repo
 **First commercial client — Journey London Office:** Deep clean ran 2026-08-17 (physical only, app not used that day). Rolling contract onboarding is 2026-08-18. Facility `F0003`, org "Journey London Office" created 2026-08-16. Accounts:
 - `CL0003` — Karis Reed (building manager)
 - `S0003` — Kevin Zamora-Saenz (2nd account, separate from his existing `C0004` cleaner account — supervises Journey remotely)
-- `C0006` — Andres Figuero (cleaner, es)
+- `C0006` — Andres Figuereo (cleaner, es)
 - `C0007` — Cristina Arichavala (cleaner, en; replaced the original seeded Myriam on 2026-09-27 — see the cleaner-swap session update below)
 
 All four are seeded directly via SQL (`crypt()` + `gen_salt('bf')` on `auth.users`, matching how earlier seed users were created) — there's no in-app account creation flow yet.
@@ -544,3 +544,45 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 ## Update 2026-11-25 (n8n connected, SMS provider chosen): Kevin ran set-n8n-keys.ps1 (with -ExecutionPolicy Bypass); Claude then verified from the Windows user variables: n8n REST API key HTTP 200 and instance MCP token HTTP 200. Live active workflows in n8n: WF-5, WF-6, WF-8, WF-10, WF-11, WF-12, WF-13 (complaint resolved), WF-14 (SLA breach alert), WF-15, WF-16, WF-LEAD-NOTIFY. Claude Code must be restarted so n8n-mcp and n8n-builder pick up the new values. DECISION (Kevin): SMS provider = The SMS Works (REST + JWT, webhooks, 4.4p ex VAT, undelivered refunded; Mr Brush not VAT registered). Kevin opens the account and creates the API token himself; nothing is stored in git or the vault. Send via ONE n8n sub-workflow so the provider can be swapped by changing one node. Next: after restart, confirm the n8n MCP connection, test sender name MrBrush, then write the cover-automation build plan (Opus or Fable review) and stop for review.
 
 ## Update 2026-11-25 (end of session): Kevin is comparing other SMS providers before committing; The SMS Works stays the working baseline. A paste-ready Gemini research prompt is saved at vault "Mr Brush & Co/SMS provider research prompt (for Gemini).md". Kevin restarted Claude Code and is uploading cover-pool contact details and cleaner/supervisor phone numbers (handle as personal data: store only in the database, never in git or the vault). On resume: (1) check n8n-mcp and n8n-builder connect; (2) bring any Gemini results back and re-verify the top two from their own pages; (3) create the The SMS Works API token via a hidden-prompt script (not in chat); (4) write the cover-automation build plan for Opus or Fable review and stop for Kevin before building.
+
+---
+
+## Current state (2026-12-01) — read this first; it supersedes "Current Status (as of 2026-08-20)"
+
+Detail and history: `docs/HANDOFF.md` (authoritative). Cover plan: `docs/COVER-AUTOMATION-PLAN.md` (stages 0-6).
+
+**Roles:** Claude architects and reviews, Codex builds (Kevin carries the prompts and reports). The Fable model is no longer available; stronger review means Codex, or Opus with the fable runbook.
+
+**Live on `main`**
+- Profile security hardening (`docs/sql/2026-11-26-profiles-hardening.sql`).
+- Evidence auto-approves when a pay record is created (trigger `approve_pending_logs_on_pay_record`; not yet seen firing on a real shift). The 113-row backlog approval has an exact undo in `docs/sql/2026-11-26-backlog-approval-undo.sql`.
+- Client portal: no future-dated tasks, History shows real zone counts (merge `7c96f9f`; rollback tag `pre-client-fixes-20261127`).
+
+**Cover automation, stage 1 (branch `feature/cover-ranking`, reviewed to `37fdd64`)**
+- Database: APPLIED to the live project 2026-12-01 (`2026-11-27-cover-stage1.sql` and the station seed). White Hart Lane (`910GWHHRTLA`) was added live as a 45th station.
+- Screens: NOT merged, NOT deployed. Merge needs Kevin's OK.
+- "Tick all / Untick all" buttons and the White Hart Lane seed row: built by Codex (`37fdd64`), reviewed by Claude (type check, 10 tests and build pass). Not tested against live writes.
+- For stage 3: a candidate who appears after "Untick all" still gets the default tick, so sending must show and confirm the final recipient list.
+- Data loaded: 12 replacement pool contacts and cover details for the existing cleaners. Phone numbers exist only in the database.
+- `C0004` (Kevin's own cleaner account) is enabled for cover for testing only. Switch it off after testing.
+- No SMS can be sent: sending is not built.
+
+**Requirements for later stages**
+- Kevin must be able to tick and untick any ranked candidate; default ticks are only a suggestion; nothing sends without approval.
+- Stage 3 must have a server-side test mode with a recipient allowlist before any real send (testing = Kevin's number only).
+- SMS provider: The SMS Works. Message limit 160 characters.
+- Later: "master accounts" above supervisors (account creation and higher-authority actions), cover approval by the facility's supervisor or Kevin, a client "Your cleaning team" screen (name and photo only), notifications.
+- Later: photo retention (clear photos older than 2 months, Storage API, dry-run list first) together with compression at upload. Two months of uploads (about 1.1 GB) exceeds the 1 GB free tier on its own.
+
+**Accounts:** `C0003` and `C0008` were deleted entirely on 2026-12-01 (replaces the 2026-09-27 note that `C0008` was banned and kept). Names, pay records, payslips and photo file paths are in `private_archive.deleted_accounts`, unreachable from the app API. Their storage files are still to be removed.
+
+**Open gates**
+- Supabase storage was over the free quota (1.59 of 1 GB); restriction starts 2026-12-12. Kevin is upgrading to Pro; not confirmed done.
+- Journey cover by `R001` starts 2026-12-07.
+- Journey client answers (sent 2026-11-24) are not recorded as received.
+
+**Gotchas learned**
+- `public.profiles` has column-level grants: every new column needs an explicit `GRANT SELECT` (and `UPDATE` if users edit it).
+- `job_zones` has two foreign keys to `profiles`; embeds must name `profiles!job_zones_cleaner_id_fkey`, or PostgREST returns PGRST201 and the screen shows nothing.
+- Storage files cannot be deleted with SQL (`protect_objects_delete`); use the Storage API.
+- Future jobs can be pre-created holding only some cleaners' zones, so schedule logic must work per cleaner, not per job.
