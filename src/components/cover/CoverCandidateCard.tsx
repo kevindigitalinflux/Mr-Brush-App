@@ -1,10 +1,10 @@
 import { type Candidate } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
-import { coverError, coverPanel } from './coverStyles'
+import { coverPanel } from './coverStyles'
 
 /** Shows the inputs to the score and the candidate's saved inclusion choice. */
-export function CoverCandidateCard({ candidate, saving, disabled, failed, onChange }: {
-  candidate: Candidate; saving: boolean; disabled: boolean; failed: boolean; onChange: (included: boolean) => void
+export function CoverCandidateCard({ candidate, saving, disabled, onChange }: {
+  candidate: Candidate; saving: boolean; disabled: boolean; onChange: (included: boolean) => void
 }) {
   const t = useTranslation()
   const days = candidate.availability_days
@@ -65,7 +65,6 @@ export function CoverCandidateCard({ candidate, saving, disabled, failed, onChan
           aria-label={`${t('cover_include')} · ${candidate.display_name}`} onChange={(event) => onChange(event.target.checked)} />
         {t(saving ? 'cover_saving' : 'cover_include')}
       </label>
-      {failed && <p role="alert" className={coverError}>{t('cover_choice_error')}</p>}
     </li>
   )
 }

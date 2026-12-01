@@ -57,6 +57,7 @@ insert into public.london_stations (id, name, lat, lon, lines) values
   ('HUBVIC', 'Victoria', 51.495812, -0.143826, 'Circle, District, Gatwick Express, Southeastern, Southern, Thameslink, Victoria'),
   ('HUBWAT', 'Waterloo', 51.504269, -0.113356, 'Bakerloo, Jubilee, Northern, South Western Railway, Waterloo & City'),
   ('HUBZWL', 'Whitechapel', 51.519498, -0.059858, 'District, Elizabeth line, Hammersmith & City, Windrush'),
+  ('910GWHHRTLA', 'White Hart Lane', 51.605037, -0.070914, 'Weaver'),
   ('940GZZLUWOG', 'Wood Green', 51.597479, -0.109886, 'Piccadilly')
 on conflict (id) do nothing;
 

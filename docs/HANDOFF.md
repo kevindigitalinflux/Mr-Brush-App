@@ -118,6 +118,10 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 
 ## Update 2026-11-27 (rule applied, backlog cleared, history 0/0 fixed locally): Kevin tested the live view (good) and approved the rule and backlog clear. APPLIED to live DB: trigger approve_pending_logs_on_pay_record on pay_records (docs/sql/2026-11-26-approve-evidence-on-shift-complete.sql); 113 pending cleaning_logs approved (25 pending remain, no pay record); exact undo in docs/sql/2026-11-26-backlog-approval-undo.sql. Trigger not yet seen firing on a real shift. Client History 0/0 zones root cause (confirmed with a REST call: PGRST201): job_zones has two FKs to profiles so the unnamed embed failed and the error was ignored; also the embed is an object, not an array. Fixed in ClientHistory.tsx on fix/client-future-shifts (names FK, excludes deleted zones, logs errors); tsc and build OK; the 1 eslint error there is the earlier set-state-in-effect pattern. Awaiting Kevin's retest, then commit and merge with his OK. Local dev server was stopped by low memory.
 
+## Update 2026-11-27 (MERGED and LIVE): fix/client-future-shifts merged to main (7c96f9f, pushed; rollback tag pre-client-fixes-20261127); live bundle on app.mrbrushandco.co.uk verified to contain the history fix. Includes client future-shift cap, history zone counts, approved state on supervisor Evidence, profiles hardening SQL and the cover automation plan. DB changes already applied separately. Still to check: auto-approve trigger firing on a real shift. Next: stage 1 (cover pool and ranking, no SMS) awaiting Kevin's choice of builder (Codex by default; role change needs his confirmation) and 3 to 5 pool contacts for the ranked-list sample.
+
+## Update 2026-11-27 (stage 1 handed to Codex; pool data received): Kevin: Codex builds stage 1 (default roles, no change); Claude gave Kevin a build prompt (plan's brief plus overrides) to take to Codex. Kevin sent pool data for 14 people (2 existing staff C0006, C0007; 12 replacements). Personal data NOT saved in git, vault or any file; NOT written to the database (tables do not exist yet); Kevin's Google Keep note is the source, and it will be loaded after the stage 1 SQL is approved and applied. Open: stations for broad areas, consent confirmation, right-to-work checks, availability fields (proposed in the brief, Kevin to confirm), R001's mobile not in the list.
+
 ## Update 2026-11-27 — Cover automation stage 1 ready for review
 
 - Branch: `feature/cover-ranking` from `main` at `7c96f9f`. Build commit: `dd34b59ed0b4fb8b0e3e7e198b5214c9d3d6e9b2`.
@@ -126,12 +130,16 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Verified TypeScript, the production build, 10 existing tests, and the new flows with synthetic browser data at desktop and mobile widths. ESLint passes the new files and other changed files. The two legacy Absence errors also reproduce on the base commit.
 - Pending: independent review, SQL execution and access checks in an approved environment, confirmation of the nearest stations for all three facilities, and the real ranking sample with 3–5 pool contacts. No database, workflow, SMS, or deployment actions were run.
 
+## Update 2026-11-27 (Kevin's pool answers): station field = "nearest station / area" (free-text area allowed; Old Kent Road accepted; Claude picks a representative station for broad areas when loading, for Kevin to check). Kevin states all pool members have papers and consented to being stored and contacted a couple of months ago; right_to_work_checked fields stay unset until he confirms he has seen documents. Missing surnames get a placeholder. R001 is in the pool (number and area given in chat, Brixton; not stored in any file). C0006 surname: live profiles.full_name reads "Andres Figueredo"; Kevin asked for "Figuereo"; NOT changed pending his confirmation of the exact spelling.
+
 ## Update 2026-11-27 — Cover location and station seed
 
 - Build commit: `c9c3d8bb274c0a551942c3771912d59f18bfd01f`. Supervisors can save an optional nearest station, area name and paired area coordinates in pool and worker details. A single name is accepted without a surname placeholder.
 - Ranking uses station coordinates first, area coordinates second, and a neutral distance score with a location-missing flag otherwise. The ranked response excludes raw coordinates.
 - The 44-row station seed includes all requested stations, Cambridge Heath for F0003, and Charing Cross and Hammersmith as example stations for F0001 and F0002. Facility assignments are made in the app.
 - TypeScript, 10 existing tests, the production build, and targeted ESLint passed. Synthetic browser checks covered pool and worker location forms, paired coordinates, single-name entry, and the location-missing flag. SQL execution and live ranking remain pending review.
+
+## Update 2026-11-27 (Claude review of stage 1, commit a93ecfa): static review of the SQL, seed, cover.ts, contact form, request page and routing; tsc, npm test 10/10, build and ESLint on new files pass; no phone numbers in the diff; every referenced live column exists; no table name collisions; PG 17.6. No access-control hole found by reading. SQL NOT executed. Fix list sent for Codex: (1) phone field accepts only +44 format, should accept 07; (2) facility station can be set only once, no way to correct; (3) deactivating a linked pool entry does not remove that cleaner from the ranking; (4) pool contacts without consent or phone vanish silently. Next gate: dry run of migration + seed + role tests inside a rolled-back transaction (needs Kevin's OK), then apply with his OK. C0006 name updated live to "Andres Figuereo"; CLAUDE.md note still to correct.
 
 ## Update 2026-11-27 — Cover ranking review fixes
 
@@ -140,13 +148,38 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - TypeScript, 10 tests, production build, targeted ESLint, and synthetic desktop and mobile checks passed. Repo-wide ESLint reports 61 errors in untouched files.
 - Database execution and live role checks remain pending. The migration rollback covers the new functions.
 
+## Update 2026-11-27 (trial run passed; two issues; quota warning): Kevin ran the rolled-back trial in the SQL Editor: all access-role checks passed, 6 phones backfilled, 44 stations, ranking/untick/masking OK; Claude confirmed no objects were left behind. NOT applied. Found: (a) future dates have no generated job_zones yet (WF-16 runs daily), so affected zones are empty and the clash rule is blind to recurring_zone_rules shifts; (b) people with no data score neutral and are ticked ahead of known candidates; (c) old accounts C0001-C0003 (last shift 2026-06-01) are active with phones and would be ticked; C0008 is banned but is_active=true. URGENT: Supabase shows "over quota, projects restricted from 12 Dec 2026"; storage measured 1.7 GB (evidence-photos 1557 MB, videos 159 MB) against the free 1 GB, growing about 0.55 GB a month; cover period starts 7 Dec. Usage page not yet checked (egress unknown). Decision pending with Kevin: upgrade to Pro and/or compress and archive.
+
 ## Update 2026-11-27 — Weekly schedule and ranking defaults
 
 - Build commit: `da1179fe606a9d017cdc21197685be705cbc4424`. Affected zones and clashes share a read-only schedule lookup. Existing non-cancelled jobs take precedence per facility and date. Active recurring rules supply projections for other dates, with Sunday numbered 0 as in the app and WF-16. Projected zones carry the weekly schedule label.
 - Candidates without a location or English level rank below those with both and start unticked. Saved selections still take precedence. The Stage 1 rollback drops the shared schedule function.
 - TypeScript, 10 tests, production build, targeted ESLint, static SQL checks, and synthetic desktop and mobile checks passed. Repo-wide ESLint reports 61 errors in untouched files. No SQL was applied or scheduling records created.
 
+## Update 2026-11-28 (usage confirmed; account requests; review of da1179f): Usage page: Storage 1.59 / 1 GB, everything else well under; grace period ends 2026-12-12, then requests may return 402. Pro upgrade decision still pending. Kevin asked to delete C0003 (Milagros) and C0008 (Christian) and keep C0001/C0002 in cover. NOT deleted: both accounts carry pay records, payslips, cleaning logs and evidence (FKs block deletion); Claude proposed removing access (ban, is_active false, clear phone), awaiting Kevin. Review of da1179f: weekly-schedule fallback is skipped when ANY job exists for facility+date; the pre-created R001 cover jobs (Dec/Jan) therefore hide Cristina's Wed/Thu rules. Fix sent to Codex: authoritative per facility+date+cleaner, project only today or later. Then new trial run, then apply with Kevin's OK.
+
 ## Update 2026-12-01 — Weekly schedule projection follows the cleaner
 
 - Fix commit: `35dcda8d1e7feff2690b22fd235fd69e1c592ff0`. Replaces the earlier facility-wide suppression rule. A weekly rule projects from today in Europe/London unless the same facility and date already has a zone row for that cleaner on a non-cancelled job. Deleted rows count for suppression but stay out of the affected-zone list.
 - Static SQL checks and synthetic desktop and mobile checks passed, including projection on a pre-created job date. TypeScript, all 10 tests, and the production build passed. Cover grouping files pass ESLint. Repo-wide ESLint reports 61 errors in untouched files. Database execution remains pending.
+
+## 2026-12-01 update (Claude)
+- Deleted accounts C0003 and C0008 entirely, at Kevin's explicit request and confirmation. Verified 0 profiles left. Names, pay records (11), payslips (2) and photo file paths (148 rows) are kept in `private_archive.deleted_accounts`, which the app API cannot reach.
+- Their storage files are NOT yet removed (SQL cannot delete them). Remove them through the Storage API, using the archived paths, as part of the photo clean-up task.
+- Codex fix 35dcda8 reviewed. Trial run passed, including 9 of 9 zones for 2026-12-09, and left no objects behind.
+- Kevin approved applying stage 1 SQL and the station seed. Script prepared for the SQL Editor; apply not yet verified. Merge not approved.
+- Pool data to load after apply: C0001 English 2, area White Hart Lane (not in the station seed); C0002 English 3, location unknown. Ask before writing.
+- Kevin plans the Supabase Pro upgrade on 2026-12-02. Storage restriction starts 2026-12-12.
+
+## 2026-12-01 later (Claude): stage 1 applied and pool loaded
+- Stage 1 SQL and station seed APPLIED (Kevin ran it; verified 44 stations). White Hart Lane (910GWHHRTLA) then added live as a 45th station; add it to the seed file.
+- Loaded with Kevin's OK: 12 pool members (consent dated 2026-09-27, marked approximate; right to work left unchecked; nationality and personal impressions left out) and cover details for C0001, C0002, C0004, C0006, C0007, R001. Numbers are only in the database.
+- C0004 (Kevin's own cleaner account) is ENABLED for cover for testing. Kevin said earlier it should be left out afterwards: set it unavailable once testing is finished.
+- Requirement from Kevin: manual select/deselect of SMS recipients. Per-request tick/untick exists. Still needed: "Untick all" button, and for stage 3 a server-side test mode with a recipient allowlist so no real candidate can be texted during testing.
+- Stage 1 screens are NOT merged. Facility station for F0003 is not set yet.
+
+## Update 2026-12-01 — Cover request bulk selection
+
+- Added Tick all and Untick all to the cover request. Both persist each ranked candidate through the existing choice RPC. Selection controls are disabled during saves. On failure, the page reports the error and reloads the saved choices.
+- Added White Hart Lane to the London station seed. The seed and migration were not applied during this work.
+- TypeScript, all 10 tests, production build, and ESLint on changed files passed. Synthetic browser checks confirmed that only one candidate remains selected after unticking all, selecting one, and reloading. The same checks covered a partial bulk failure.

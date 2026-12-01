@@ -18,9 +18,11 @@ function RequestContent({ id }: { id: string }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadCoverRequest>> | null>(null)
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
-  const [pending, setPending] = useState<Record<string, 'saving' | 'failed'>>({})
+  const [savingSelection, setSavingSelection] = useState<{ key: string | null } | null>(null)
+  const [selectionFailed, setSelectionFailed] = useState(false)
   const [savingStation, setSavingStation] = useState(false)
-  const selectionBusy = Object.values(pending).includes('saving')
+  const selectionBusy = savingSelection !== null
+  const selectionDisabled = selectionBusy || savingStation
 
   useEffect(() => {
     let active = true
@@ -33,28 +35,31 @@ function RequestContent({ id }: { id: string }) {
     return () => { active = false }
   }, [id, retry])
 
-  async function choose(candidate: Candidate, included: boolean) {
-    const key = candidateKey(candidate)
-    setPending((previous) => ({ ...previous, [key]: 'saving' }))
+  async function choose(candidates: Candidate[], included: boolean) {
+    const [first] = candidates
+    if (!first || selectionDisabled) return
+    setSavingSelection({ key: candidates.length === 1 ? candidateKey(first) : null })
+    setSelectionFailed(false)
     try {
-      await saveCandidateChoice(id, candidate, included)
+      for (const candidate of candidates) {
+        await saveCandidateChoice(id, candidate, included)
+      }
+      const savedKeys = new Set(candidates.map(candidateKey))
       setData((current) => current && ({
-        ...current, candidates: current.candidates.map((row) => candidateKey(row) === key ? { ...row, included } : row),
+        ...current, candidates: current.candidates.map((row) => savedKeys.has(candidateKey(row)) ? { ...row, included } : row),
       }))
-      setPending(({ [key]: completed, ...previous }) => {
-        void completed
-        return previous
-      })
     } catch (err) {
-      logCoverError('save cover candidate choice', err)
-      setPending((previous) => ({ ...previous, [key]: 'failed' }))
+      logCoverError('save cover candidate choices', err)
+      setSelectionFailed(true)
+      reload()
+    } finally {
+      setSavingSelection(null)
     }
   }
 
   function reload() {
     setData(null)
     setError(false)
-    setPending({})
     setRetry((value) => value + 1)
   }
 
@@ -70,6 +75,7 @@ function RequestContent({ id }: { id: string }) {
 
   return (
     <CoverLayout title={t('cover_request')} back={t('cover_back')}>
+      {selectionFailed && <p className={`${coverPanel} ${coverError}`} role="alert">{t('cover_choice_error')}</p>}
       {error ? <div className={`${coverPanel} space-y-3`}>
         <p className={coverError} role="alert">{t('cover_request_error')}</p>
         <button className={coverSecondary} type="button" onClick={reload}>{t('cover_retry')}</button>
@@ -87,14 +93,22 @@ function RequestContent({ id }: { id: string }) {
             </div>
             <Link className={coverSecondary} to="/supervisor/cover-pool">{t('cover_pool')}</Link>
           </div>
-          {data.candidates.length === 0 ? <p className={coverPanel}>{t('cover_candidates_empty')}</p> :
+          {data.candidates.length === 0 ? <p className={coverPanel}>{t('cover_candidates_empty')}</p> : <>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className={`${coverSecondary} disabled:opacity-50`} disabled={selectionDisabled}
+                onClick={() => void choose(data.candidates, true)}>{t('cover_tick_all')}</button>
+              <button type="button" className={`${coverSecondary} disabled:opacity-50`} disabled={selectionDisabled}
+                onClick={() => void choose(data.candidates, false)}>{t('cover_untick_all')}</button>
+              {selectionBusy && <p role="status" className="text-sm text-[#434B4D]">{t('cover_saving')}</p>}
+            </div>
             <ol className="grid items-start gap-3 xl:grid-cols-2">
               {data.candidates.map((candidate) => {
                 const key = candidateKey(candidate)
-                return <CoverCandidateCard key={key} candidate={candidate} saving={pending[key] === 'saving'}
-                  disabled={savingStation} failed={pending[key] === 'failed'} onChange={(included) => void choose(candidate, included)} />
+                return <CoverCandidateCard key={key} candidate={candidate} saving={savingSelection?.key === key}
+                  disabled={selectionDisabled} onChange={(included) => void choose([candidate], included)} />
               })}
-            </ol>}
+            </ol>
+          </>}
         </section>
         {data.detail.excluded_pool.length > 0 && <ExcludedPool contacts={data.detail.excluded_pool} />}
       </>}
