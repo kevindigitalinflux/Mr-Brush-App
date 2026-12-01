@@ -307,19 +307,20 @@ set search_path = public, pg_temp
 as $$
 declare
   v_request public.absence_requests := public.cover_request_for_supervisor(p_request_id);
+  v_first_projected_date date := greatest(v_request.start_date, (now() at time zone 'Europe/London')::date);
 begin
   return query
-  with scheduled_jobs as (
-    select j.id, j.facility_id, j.scheduled_date
-    from public.jobs j
+  with assigned_zones as (
+    select z.id, j.id as job_id, j.facility_id, z.cleaner_id, j.scheduled_date, z.zone_name, z.status
+    from public.jobs j join public.job_zones z on z.job_id = j.id
     where j.company_id = v_request.company_id and j.status is distinct from 'cancelled'
       and j.scheduled_date between v_request.start_date and v_request.end_date
   ), requested_days as (
-    select v_request.start_date + i.day_offset as shift_date
-    from generate_series(0, v_request.end_date - v_request.start_date) as i(day_offset)
+    select v_first_projected_date + i.day_offset as shift_date
+    from generate_series(0, v_request.end_date - v_first_projected_date) as i(day_offset)
   )
-  select z.id, j.id, j.facility_id, z.cleaner_id, j.scheduled_date, z.zone_name
-  from scheduled_jobs j join public.job_zones z on z.job_id = j.id
+  select z.id, z.job_id, z.facility_id, z.cleaner_id, z.scheduled_date, z.zone_name
+  from assigned_zones z
   where z.status is distinct from 'deleted'
   union all
   select r.id, null::uuid, r.facility_id, r.cleaner_id, d.shift_date, r.zone_name
@@ -328,9 +329,10 @@ begin
   -- EXTRACT(DOW) follows the app and WF-16 convention: Sunday = 0.
   join requested_days d on extract(dow from d.shift_date)::smallint = any(r.days_of_week)
   where r.company_id = v_request.company_id and r.active
-    -- A persisted job is authoritative for this facility and date, even if its zones were deleted.
-    and not exists (select 1 from scheduled_jobs j
-      where j.facility_id = r.facility_id and j.scheduled_date = d.shift_date);
+    -- Even a deleted zone suppresses projection for its assigned cleaner only.
+    and not exists (select 1 from assigned_zones z
+      where z.facility_id = r.facility_id and z.scheduled_date = d.shift_date
+        and z.cleaner_id = r.cleaner_id);
 end;
 $$;
 
