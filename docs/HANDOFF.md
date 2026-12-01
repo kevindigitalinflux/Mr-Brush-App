@@ -197,3 +197,10 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - The request page has an in-app deletion confirmation. The draft RPC in `docs/sql/2026-12-01-cover-delete-request.sql` checks company, facility assignment and request status. Candidate choices cascade through the existing foreign key. Successful deletion returns to the refreshed cover request list.
 - TypeScript, all 10 tests, production build, and ESLint on changed files passed. Synthetic Chromium checks covered desktop and mobile layouts, keyboard disclosure, bulk and individual selection, station reload, and deletion cancel, error and success flows. The mobile checks covered English, Spanish and Portuguese.
 - The deletion SQL was reviewed in the repository and remains unapplied. Live RPC execution, authorisation and cascade were not exercised. No deployment, push or merge was made.
+
+## 2026-12-01 (Claude): cover UX fixes released
+- Journey (F0003) nearest station set to Cambridge Heath (910GCAMHTH) after Kevin gave the facility address. The facility's address field is still empty.
+- Codex commit 5e08193 reviewed (type check, 10 tests, build, ESLint on changed files pass).
+- `2026-12-01-cover-delete-request.sql` trialled in a rolled-back transaction (supervisor can delete; other supervisor, client, cleaner, anon, direct delete and 'offering' status refused; choices cascade), then APPLIED live with Kevin's "apply and merge".
+- Merged and published. Checkpoint tag before this release: `pre-cover-ux-20261201`.
+- Open: back arrow returns to Absence with the request list closed. Kevin has not yet tested Untick all on live data.
