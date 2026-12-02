@@ -212,3 +212,12 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Supervisors already reach the guide from the Dashboard card. Client accounts: decision (Kevin): client logins at Journey see the guide INCLUDING door codes. To build: Codex brief 1 (client guide screen and access).
 - Commute time (Kevin: "it should calculate how long the commute there would be"): TfL Journey API tested keyless (Enfield Town to Cambridge Heath arriving 06:30 on 2026-12-07 = 26 min). To build: Codex brief 2. Cached table, ranking uses minutes, falls back to straight-line distance. Claude fills the cache for Journey by running the public TfL queries; an automatic refresh (edge function plus pg_cron) is a later task.
 - Open questions to Lauren, not blocking: none after Kevin's answers.
+
+## 2026-12-02 (Codex): Read-only client site guide
+
+- Branch `feature/client-guide`, based on main `46d9052`. The client Overview shows the Site guide card when its RLS-filtered lookup returns a section. The guide uses the client sidebar or bottom navigation, with a back arrow to Overview.
+- The client guide opens in English with the existing English and Spanish controls. Clients see the full guide, but do not get daily checkboxes, progress counts or saved checklist state. Cleaner and supervisor checklist behaviour is unchanged.
+- `docs/sql/2026-12-02-client-guide-access.sql` replaces only the existing access function. For a client, it checks current membership in the organisation that owns the facility. The staff predicates, function grants, guide table policy and storage policy are unchanged. The transaction includes a commented rollback restoring the previous definition.
+- TypeScript, all 10 tests and the production build passed. ESLint found one pre-existing `react-hooks/set-state-in-effect` error in `src/pages/client/Overview.tsx`, reproduced on `46d9052`. The other changed files passed.
+- Synthetic Chromium checks passed at 1440×900 and 390×844. They covered the Overview card, guide code and photo display, language switching, read-only tasks, back navigation, and staff progress and saved ticks. An empty authorised response hid the card. The signed-out route redirected to login.
+- The SQL remains unapplied. Before release, check the current function and policies against the baseline and verify guide rows and photo issuance for a member, a client from another organisation, and a signed-out caller. Confirm write denial and staff access with real policies. No live login or production data was used for these checks.

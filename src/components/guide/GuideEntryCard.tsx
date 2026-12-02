@@ -4,7 +4,7 @@ import { useApp } from '../../context/AppContext'
 import { supabase } from '../../lib/supabase'
 import { useTranslation } from '../../lib/useTranslation'
 
-/** Shows only to staff who can read a facility guide (row-level security decides); links to the guide page. */
+/** Links to the guide page when the signed-in user can read a guide under row-level security. */
 export function GuideEntryCard({ to }: { to: string }) {
   const { user } = useApp()
   const t = useTranslation()
