@@ -7,7 +7,9 @@ import { monthRange, currentMonthKey, todayString } from '../../lib/dateRange'
 import { ClientNav } from '../../components/client/ClientNav'
 import { ClientSidebar } from '../../components/client/ClientSidebar'
 import { FacilityLiveView } from '../../components/client/FacilityLiveView'
+import { PurgedEvidenceTile } from '../../components/PurgedEvidenceTile'
 import { gsap, useGSAP } from '../../lib/gsap'
+import { evidenceMedia, type EvidenceMedia, type EvidenceFileRow } from '../../lib/evidenceMedia'
 
 // ─── Unread notifications badge hook ─────────────────────────────────────────
 
@@ -73,10 +75,8 @@ interface FacilityInfo {
   address: string | null
 }
 
-interface EvidenceItem {
+type EvidenceItem = EvidenceMedia & {
   id: string
-  publicUrl: string
-  fileType: 'image' | 'video'
   zoneName: string
   submittedAt: string
 }
@@ -165,17 +165,16 @@ function useOverviewData(): OverviewState {
     if (recentJobIds.length > 0) {
       const { data: logRows } = await supabase
         .from('cleaning_logs')
-        .select('submitted_at, job_zones ( zone_name ), evidence_files ( id, public_url, file_type )')
+        .select('submitted_at, job_zones ( zone_name ), evidence_files ( id, public_url, file_type, purged_at )')
         .in('job_id', recentJobIds)
         .order('submitted_at', { ascending: false })
         .limit(8)
 
       recentEvidence = (logRows ?? []).flatMap((log) => {
-        const l = log as unknown as { submitted_at: string; job_zones: { zone_name: string } | null; evidence_files: { id: string; public_url: string; file_type: string | null }[] }
+        const l = log as unknown as { submitted_at: string; job_zones: { zone_name: string } | null; evidence_files: (EvidenceFileRow & { id: string })[] }
         const zone = l.job_zones?.zone_name ?? 'Zone'
         return (l.evidence_files ?? []).map((ef) => ({
-          id: ef.id, publicUrl: ef.public_url,
-          fileType: ((ef.file_type ?? '').startsWith('video/') ? 'video' : 'image') as 'image' | 'video',
+          id: ef.id, ...evidenceMedia(ef),
           zoneName: zone, submittedAt: l.submitted_at,
         }))
       }).slice(0, 3)
@@ -327,14 +326,16 @@ function EvidenceStrip({ items, onViewAll }: { items: EvidenceItem[]; onViewAll:
         </button>
       </div>
       <div className="flex gap-3 overflow-x-auto pb-1 -mx-6 px-6 snap-x snap-mandatory">
-        {items.map((item) => (
+        {items.map((item) => item.url === null
+          ? <PurgedEvidenceTile key={item.id} type={item.type} className="ov-ev-card h-[148px] w-[148px] shrink-0 snap-start" />
+          : (
           <div key={item.id} className="ov-ev-card relative shrink-0 w-[148px] h-[148px] rounded-[12px] overflow-hidden bg-[#E3E3DD] snap-start">
-            {item.fileType === 'video' ? (
-              <video src={item.publicUrl} muted playsInline className="w-full h-full object-cover" />
+            {item.type === 'video' ? (
+              <video src={item.url} muted playsInline className="w-full h-full object-cover" />
             ) : (
-              <img src={item.publicUrl} alt={item.zoneName} className="w-full h-full object-cover" loading="lazy" />
+              <img src={item.url} alt={item.zoneName} className="w-full h-full object-cover" loading="lazy" />
             )}
-            {item.fileType === 'video' && (
+            {item.type === 'video' && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/10">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="white" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
               </div>
@@ -584,14 +585,16 @@ function DesktopOverview({ unreadCount }: { unreadCount: number }) {
                     </button>
                   </div>
                   <div className="flex gap-4">
-                    {data.recentEvidence.map((item) => (
+                    {data.recentEvidence.map((item) => item.url === null
+                      ? <PurgedEvidenceTile key={item.id} type={item.type} className="ov-ev-card h-[200px] w-[200px] shrink-0" />
+                      : (
                       <div key={item.id} className="ov-ev-card relative w-[200px] h-[200px] rounded-[12px] overflow-hidden bg-[#E3E3DD] shrink-0">
-                        {item.fileType === 'video' ? (
-                          <video src={item.publicUrl} muted playsInline className="w-full h-full object-cover" />
+                        {item.type === 'video' ? (
+                          <video src={item.url} muted playsInline className="w-full h-full object-cover" />
                         ) : (
-                          <img src={item.publicUrl} alt={item.zoneName} className="w-full h-full object-cover" loading="lazy" />
+                          <img src={item.url} alt={item.zoneName} className="w-full h-full object-cover" loading="lazy" />
                         )}
-                        {item.fileType === 'video' && (
+                        {item.type === 'video' && (
                           <div className="absolute inset-0 flex items-center justify-center bg-black/10">
                             <svg width="32" height="32" viewBox="0 0 24 24" fill="white" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
                           </div>

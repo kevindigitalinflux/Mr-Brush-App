@@ -584,6 +584,10 @@ The cleaner app sends the same webhook payload as WF-5 but with an empty `image_
 
 ---
 
+## Evidence storage retention
+
+The project owner reviews the orphan dry run and explicitly approves the first deletion. Once enabled and a real orphan run succeeds, pg_cron invokes the `purge-storage` Edge Function each Sunday at 03:30 Europe/London. The function removes eligible evidence through the Storage API, preserves the evidence row with its removal timestamp, and audits the run. See `docs/sql/2026-12-02-storage-purge.sql` for setup, the dry run and rollback.
+
 # Build Priority Order
 
 | Priority | Workflow | Why |

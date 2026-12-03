@@ -2,6 +2,8 @@ export type Language = 'en' | 'es' | 'pt'
 
 export const strings: Record<Language, Record<string, string>> = {
   en: {
+    evidence_photo_purged: 'Photo removed after 3 months to maintain platform performance',
+    evidence_video_purged: 'Video removed after 3 months',
     cover_pool: 'Cover pool',
     cover_back: 'Back to absence reports',
     cover_pool_contacts: 'Pool contacts',
@@ -573,6 +575,8 @@ export const strings: Record<Language, Record<string, string>> = {
     cl_sign_out: 'Sign Out',
   },
   es: {
+    evidence_photo_purged: 'Foto eliminada después de 3 meses para mantener el rendimiento de la plataforma',
+    evidence_video_purged: 'Vídeo eliminado después de 3 meses',
     cover_pool: 'Bolsa de suplentes',
     cover_back: 'Volver a los reportes de ausencia',
     cover_pool_contacts: 'Contactos de la bolsa',
@@ -1139,6 +1143,8 @@ export const strings: Record<Language, Record<string, string>> = {
     cl_sign_out: 'Cerrar Sesión',
   },
   pt: {
+    evidence_photo_purged: 'Foto removida após 3 meses para manter o desempenho da plataforma',
+    evidence_video_purged: 'Vídeo removido após 3 meses',
     cover_pool: 'Banco de substitutos',
     cover_back: 'Voltar aos registos de ausência',
     cover_pool_contacts: 'Contactos do banco',
