@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { shrinkAvatar } from '../lib/shrinkAvatar'
-import { downloadStaffPhoto, readStaffPhotoPath, saveStaffPhoto, StaffPhotoTooLargeError } from '../lib/staffPhotos'
+import { downloadStaffPhoto, readMyProfilePhotoPath, readStaffPhotoPath, saveStaffPhoto, StaffPhotoTooLargeError } from '../lib/staffPhotos'
 import { useTranslation } from '../lib/useTranslation'
 import { StaffAvatar } from './StaffAvatar'
 
 const choiceClass = 'inline-flex min-h-11 cursor-pointer items-center rounded-[8px] border border-[#D0CFCA] px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-[#2F4A3D] has-disabled:opacity-50'
 
 /** Previews a cropped image and registers its stored version after upload. */
-export function StaffPhotoEditor({ companyId, profileId, name, supervisor = false }: {
-  companyId: string; profileId: string; name: string; supervisor?: boolean
+export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, supervisor: editingCleaner = false }: {
+  companyId: string; profileId: string; name: string; roleLabel?: string; supervisor?: boolean
 }) {
   const t = useTranslation()
   const mounted = useRef(false)
@@ -18,6 +18,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, supervisor = fals
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<'staff_photo_invalid' | 'staff_photo_save_error' | 'staff_photo_too_large' | null>(null)
+  const choosePhotoLabel = editingCleaner ? 'staff_choose_photo' : current?.url ? 'profile_change_photo' : 'profile_add_photo'
 
   useEffect(() => {
     mounted.current = true
@@ -31,7 +32,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, supervisor = fals
     let url: string | null = null
     async function load() {
       try {
-        const path = await readStaffPhotoPath(profileId)
+        const path = editingCleaner ? await readStaffPhotoPath(profileId) : await readMyProfilePhotoPath()
         const blob = path && await downloadStaffPhoto(path, controller.signal)
         if (controller.signal.aborted) return
         url = blob ? URL.createObjectURL(blob) : null
@@ -48,7 +49,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, supervisor = fals
       controller.abort()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [profileId, revision])
+  }, [editingCleaner, profileId, revision])
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0]
@@ -92,8 +93,11 @@ export function StaffPhotoEditor({ companyId, profileId, name, supervisor = fals
       <div className="flex items-center gap-4">
         <StaffAvatar name={name} url={draft?.url ?? current?.url} size="h-20 w-20" />
         <div className="min-w-0 space-y-1">
-          <h2 className="font-['Poppins',sans-serif] text-base font-semibold">{t('staff_photo')}</h2>
-          {supervisor && <p className="break-words text-sm">{name}</p>}
+          <h2 className="break-words font-['Poppins',sans-serif] text-base font-semibold">
+            {editingCleaner ? t('staff_photo') : name || t('profile_name_unavailable')}
+          </h2>
+          {editingCleaner && <p className="break-words text-sm">{name}</p>}
+          {roleLabel && <p className="text-sm text-[#434B4D]">{roleLabel}</p>}
           {!current && <p role="status" className="text-sm text-[#434B4D]">{t('loading')}</p>}
           {current?.failed && <p role="status" className="text-sm text-[#BA1A1A]">{t('staff_photo_load_error')}</p>}
           {saved && <p role="status" className="text-sm text-[#2F4A3D]">{t('staff_photo_saved')}</p>}
@@ -101,10 +105,10 @@ export function StaffPhotoEditor({ companyId, profileId, name, supervisor = fals
       </div>
       <div className="flex flex-wrap gap-2">
         <label className={choiceClass}>{t('staff_take_photo')}
-          <input className="sr-only" type="file" accept="image/*" capture={supervisor ? 'environment' : 'user'}
+          <input className="sr-only" type="file" accept="image/*" capture={editingCleaner ? 'environment' : 'user'}
             disabled={busy} onChange={(event) => void choose(event)} />
         </label>
-        <label className={choiceClass}>{t('staff_choose_photo')}
+        <label className={choiceClass}>{t(choosePhotoLabel)}
           <input className="sr-only" type="file" accept="image/*" disabled={busy}
             onChange={(event) => void choose(event)} />
         </label>

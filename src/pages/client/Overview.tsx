@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { SignOutConfirmButton } from '../../components/SignOutConfirmButton'
+import { LanguageDropdown } from '../../components/LanguageDropdown'
+import { ProfileHeaderLink } from '../../components/PortalHeaderLinks'
 import { supabase } from '../../lib/supabase'
 import { monthRange, currentMonthKey, todayString } from '../../lib/dateRange'
 import { ClientNav } from '../../components/client/ClientNav'
@@ -413,8 +415,8 @@ function MobileOverview({ unreadCount, team }: { unreadCount: number; team: Over
       <div ref={containerRef} className="w-full max-w-[480px] mx-auto px-6 pt-10 pb-[100px]">
 
         {/* Header */}
-        <div className="ov-heading flex items-start justify-between mb-7">
-          <div>
+        <div className="ov-heading flex items-start justify-between gap-2 mb-7">
+          <div className="min-w-0 break-words">
             <p className="font-['Lato',sans-serif] text-[14px] text-[#737874]">{greeting},</p>
             <h1 className="font-['Poppins',sans-serif] font-bold text-[28px] text-[#3D3B3A] leading-[1.1] tracking-[-0.4px]">
               {user?.name?.split(' ')[0] ?? 'there'}
@@ -423,8 +425,10 @@ function MobileOverview({ unreadCount, team }: { unreadCount: number; team: Over
               {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
             </p>
           </div>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex shrink-0 items-center gap-2 mt-1">
+            <LanguageDropdown />
             <BellButton unread={unreadCount} onClick={() => navigate('/client/notifications')} />
+            <ProfileHeaderLink role="client" />
             <SignOutConfirmButton triggerClassName="w-10 h-10 rounded-full flex items-center justify-center text-[#9A9A94] hover:bg-[#E8E7E2] transition-colors">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -536,11 +540,13 @@ function DesktopOverview({ unreadCount, team }: { unreadCount: number; team: Ove
                 {user?.name?.split(' ')[0] ?? 'there'}
               </h1>
             </div>
-            <div className="flex items-center gap-3 mb-2">
+            <div className="flex shrink-0 items-center gap-3 mb-2">
               <span className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.4px] text-[#737874]">
                 {dateStr}
               </span>
+              <LanguageDropdown />
               <BellButton unread={unreadCount} onClick={() => navigate('/client/notifications')} />
+              <ProfileHeaderLink role="client" />
             </div>
           </div>
 

@@ -1,17 +1,18 @@
 import { todayString } from '../../lib/dateRange'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { SignOutConfirmButton } from '../../components/SignOutConfirmButton'
 import { BottomNav } from '../../components/BottomNav'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
+import { LanguageDropdown } from '../../components/LanguageDropdown'
+import { CleanerNotificationsLink, ProfileHeaderLink } from '../../components/PortalHeaderLinks'
 import { TutorialVideo } from '../../components/cleaner/TutorialVideo'
 import { GuideEntryCard } from '../../components/guide/GuideEntryCard'
 import { supabase } from '../../lib/supabase'
 import { useTranslation } from '../../lib/useTranslation'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { gsap, useGSAP } from '../../lib/gsap'
-import type { Language } from '../../lib/i18n'
 
 type JobStatus = 'not_started' | 'in_progress' | 'completed'
 
@@ -23,12 +24,6 @@ interface DisplayJob {
   zonesTotal: number
   zonesDone: number
 }
-
-const LANG_OPTIONS: { code: Language; label: string; flag: string }[] = [
-  { code: 'en', label: 'English', flag: '🇬🇧' },
-  { code: 'es', label: 'Español', flag: '🇪🇸' },
-  { code: 'pt', label: 'Português', flag: '🇧🇷' },
-]
 
 const STATUS_STYLES: Record<JobStatus, { bg: string; text: string; label: string }> = {
   in_progress: { bg: 'bg-[#F1DEAD]', text: 'text-[#6F613A]', label: 'IN PROGRESS' },
@@ -43,23 +38,6 @@ function LocationIcon() {
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" stroke="#737874" strokeWidth="2" strokeLinejoin="round" />
       <circle cx="12" cy="9" r="2.5" stroke="#737874" strokeWidth="2" />
-    </svg>
-  )
-}
-
-function GlobeIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" stroke="#434844" strokeWidth="2" />
-      <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" stroke="#434844" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function CheckSmall() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M5 12l5 5L20 7" stroke="#B8A77A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -186,50 +164,6 @@ function MobileJobCard({ job, onPress }: { job: DisplayJob; onPress: () => void 
   )
 }
 
-function LanguageDropdown() {
-  const { language, setLanguage } = useApp()
-  const [open, setOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const dropdownRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (dropdownRef.current && open) {
-      gsap.fromTo(dropdownRef.current, { opacity: 0, scale: 0.92, y: -8 }, { opacity: 1, scale: 1, y: 0, duration: 0.2, ease: 'power2.out' })
-    }
-  }, [open])
-
-  useEffect(() => {
-    function onClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onClickOutside)
-    return () => document.removeEventListener('mousedown', onClickOutside)
-  }, [])
-
-  return (
-    <div ref={containerRef} className="relative z-50">
-      <button onClick={() => setOpen((p) => !p)} aria-label="Change language"
-        className="w-10 h-10 rounded-full bg-white border border-[#C3C8C2] flex items-center justify-center cursor-pointer hover:bg-[#F4F4EE] transition-colors">
-        <GlobeIcon />
-      </button>
-      {open && (
-        <div ref={dropdownRef} className="absolute right-0 top-12 bg-white border border-[#D0CFCA] rounded-[12px] shadow-lg overflow-hidden min-w-[160px]" style={{ transformOrigin: 'top right' }}>
-          {LANG_OPTIONS.map((opt) => (
-            <button key={opt.code} onClick={() => { setLanguage(opt.code); setOpen(false) }}
-              className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-[#F4F4EE] transition-colors cursor-pointer">
-              <div className="flex items-center gap-2">
-                <span className="text-lg leading-none">{opt.flag}</span>
-                <span className="font-['Poppins',sans-serif] font-semibold text-[14px] text-[#1A1C19]">{opt.label}</span>
-              </div>
-              {language === opt.code && <CheckSmall />}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ─── Desktop-only components ──────────────────────────────────────────────────
 
 function DesktopStatCard({ value, label }: { value: string; label: string }) {
@@ -266,15 +200,6 @@ function DesktopJobCard({ job, onPress }: { job: DisplayJob; onPress: () => void
 
 // ─── Desktop Home ─────────────────────────────────────────────────────────────
 
-function MyPhotoCard() {
-  const t = useTranslation()
-  return (
-    <Link to="/cleaner/photo" className="flex min-h-12 items-center rounded-[12px] border border-[#D0CFCA] bg-white px-4 font-semibold text-[#1A1C19] hover:bg-[#F4F4EE]">
-      {t('staff_my_photo')}
-    </Link>
-  )
-}
-
 function DesktopHome() {
   const { user } = useApp()
   const navigate = useNavigate()
@@ -308,7 +233,12 @@ function DesktopHome() {
               </h1>
               <p className="font-['Lato',sans-serif] text-[#737874] text-lg mt-1">{t('home_overview')}</p>
             </div>
-            <span className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.4px] text-[#737874] mt-3">{dateStr}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.4px] text-[#737874] mr-1">{dateStr}</span>
+              <LanguageDropdown />
+              <CleanerNotificationsLink />
+              <ProfileHeaderLink role="cleaner" />
+            </div>
           </div>
 
           {loading ? (
@@ -325,7 +255,6 @@ function DesktopHome() {
 
           <TutorialVideo />
           <GuideEntryCard to="/cleaner/guide" />
-          <MyPhotoCard />
 
           <div>
             <div className="dh-section flex items-center justify-between mb-5">
@@ -383,15 +312,17 @@ function MobileHome() {
       <div ref={containerRef} className="w-full max-w-[480px] mx-auto pb-[100px]">
         <div className="flex flex-col gap-4 pt-8">
 
-          <div className="home-greeting w-full px-6 flex items-start justify-between">
-            <div>
+          <div className="home-greeting w-full px-6 flex items-start justify-between gap-2">
+            <div className="min-w-0 break-words">
               <h2 className="font-['Poppins',sans-serif] font-semibold text-[32px] tracking-[-0.32px] text-[#1A1C19] leading-[38px]">
                 {t(greetingKey)},<br />{user?.name ?? 'Cleaner'}
               </h2>
               <span className="font-['Lato',sans-serif] text-base text-[#6B5D36]">{today}</span>
             </div>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex shrink-0 items-center gap-2 mt-1">
               <LanguageDropdown />
+              <CleanerNotificationsLink />
+              <ProfileHeaderLink role="cleaner" />
               <SignOutConfirmButton triggerClassName="w-10 h-10 rounded-full bg-white border border-[#C3C8C2] flex items-center justify-center text-[#6B5D36] hover:bg-[#F4F4EE] transition-colors">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -418,7 +349,6 @@ function MobileHome() {
           <div className="w-full px-6 flex flex-col gap-4">
             <TutorialVideo />
             <GuideEntryCard to="/cleaner/guide" />
-            <MyPhotoCard />
           </div>
 
           <div className="home-heading w-full px-6 pt-4">

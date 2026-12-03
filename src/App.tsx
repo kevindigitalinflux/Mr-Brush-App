@@ -16,7 +16,7 @@ import { ShiftHistory } from './pages/cleaner/ShiftHistory'
 import { ShiftDetail } from './pages/cleaner/ShiftDetail'
 import { Notifications } from './pages/cleaner/Notifications'
 import { Guide } from './pages/cleaner/Guide'
-import { MyPhoto } from './pages/cleaner/MyPhoto'
+import { Profile } from './pages/Profile'
 import { SupervisorGuide } from './pages/supervisor/Guide'
 import { NotificationDetail } from './pages/cleaner/NotificationDetail'
 import { CleanerPay } from './pages/cleaner/CleanerPay'
@@ -70,10 +70,11 @@ export default function App() {
             <Route path="/cleaner/notifications/:id" element={<NotificationDetail />} />
             <Route path="/cleaner/pay" element={<CleanerPay />} />
             <Route path="/cleaner/guide" element={<Guide />} />
-            <Route path="/cleaner/photo" element={<MyPhoto />} />
+            <Route path="/cleaner/profile" element={<Profile role="cleaner" />} />
             <Route path="/cleaner/offline-queued" element={<ZoneOfflineQueued />} />
             {/* Supervisor */}
             <Route path="/supervisor/dashboard" element={<Dashboard />} />
+            <Route path="/supervisor/profile" element={<Profile role="supervisor" />} />
             <Route path="/supervisor/jobs" element={<Jobs />} />
             <Route path="/supervisor/workers" element={<Workers />} />
             <Route path="/supervisor/history" element={<History />} />
@@ -93,6 +94,7 @@ export default function App() {
             <Route path="/supervisor/guide" element={<SupervisorGuide />} />
             {/* Client */}
             <Route path="/client/overview"          element={<Overview />}            />
+            <Route path="/client/profile"          element={<Profile role="client" />} />
             <Route path="/client/guide"             element={<ClientGuide />}         />
             <Route path="/client/evidence"          element={<EvidenceFeed />}        />
             <Route path="/client/complaints"        element={<Complaints />}          />
