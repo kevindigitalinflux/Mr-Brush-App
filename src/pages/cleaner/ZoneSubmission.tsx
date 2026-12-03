@@ -6,6 +6,7 @@ import { gsap, useGSAP } from '../../lib/gsap'
 import { supabase } from '../../lib/supabase'
 import { postZoneSubmission } from '../../lib/webhooks'
 import { enqueueOfflineSubmission } from '../../lib/offlineQueue'
+import { shrinkImage } from '../../lib/shrinkImage'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { VideoRecorder } from '../../components/VideoRecorder'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
@@ -94,7 +95,7 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024 // 10 MB
 function useZoneSubmissionState() {
   const { jobId, zoneId } = useParams<{ jobId: string; zoneId: string }>()
   const navigate = useNavigate()
-  const { user, markZoneComplete } = useApp()
+  const { user, markZoneComplete, retryOfflineQueue } = useApp()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [photos, setPhotos] = useState<PhotoEntry[]>([])
   const [video, setVideo] = useState<VideoEntry | null>(null)
@@ -169,39 +170,37 @@ function useZoneSubmissionState() {
     setSubmitting(true)
     setSubmitError(false)
 
-    // Offline: save photos locally and queue for upload on reconnect
-    if (!navigator.onLine) {
-      const photoBase64s = await Promise.all(
-        photos.map(({ file }) => new Promise<string>((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result as string)
-          reader.onerror = reject
-          reader.readAsDataURL(file)
-        }))
-      )
-      await enqueueOfflineSubmission({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        cleanerId: user.id,
-        companyId: user.company_id,
-        jobId,
-        zoneId,
-        photoBase64s,
-        note: note.trim() || null,
-        timestamp: new Date().toISOString(),
-      })
-      navigate(`/cleaner/offline-queued?jobId=${jobId}&zoneId=${zoneId}`)
-      return
-    }
-
     try {
+      // Offline: save photos locally and queue for upload on reconnect.
+      if (!navigator.onLine) {
+        await enqueueOfflineSubmission({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          cleanerId: user.id,
+          companyId: user.company_id,
+          jobId,
+          zoneId,
+          photos: photos.map(({ file }) => file),
+          note: note.trim() || null,
+          timestamp: new Date().toISOString(),
+        })
+        navigate(`/cleaner/offline-queued?jobId=${jobId}&zoneId=${zoneId}`)
+        if (navigator.onLine) retryOfflineQueue()
+        return
+      }
+
+      // Decode one image at a time to limit peak memory on phones.
+      const prepared: { source: File; photo: Blob }[] = []
+      for (const { file } of photos) prepared.push({ source: file, photo: await shrinkImage(file) })
+
       // Upload all photos in parallel to Supabase Storage
       const imageUrls = await Promise.all(
-        photos.map(async ({ file }) => {
-          const ext = file.name.split('.').pop() ?? 'jpg'
+        prepared.map(async ({ source, photo }) => {
+          const sourceExt = source.name.split('.').pop() ?? 'jpg'
+          const ext = photo !== source && !/^jpe?g$/i.test(sourceExt) ? 'jpg' : sourceExt
           const path = `${user.company_id}/${jobId}/${zoneId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`
           const { error: uploadErr } = await supabase.storage
             .from('evidence-photos')
-            .upload(path, file, { contentType: file.type })
+            .upload(path, photo, { contentType: photo.type })
           if (uploadErr) throw uploadErr
           return supabase.storage.from('evidence-photos').getPublicUrl(path).data.publicUrl
         })

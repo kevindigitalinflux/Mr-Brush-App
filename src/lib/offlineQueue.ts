@@ -1,8 +1,11 @@
 import localforage from 'localforage'
 import { supabase } from './supabase'
 import { postZoneSubmission } from './webhooks'
+import { shrinkImage } from './shrinkImage'
 
 const QUEUE_KEY = 'offline_queue_v2'
+let queueWrites = Promise.resolve()
+let pendingFlush = Promise.resolve()
 
 export interface OfflineEntry {
   id: string
@@ -15,23 +18,51 @@ export interface OfflineEntry {
   timestamp: string
 }
 
-export async function enqueueOfflineSubmission(entry: OfflineEntry): Promise<void> {
-  const queue = (await localforage.getItem<OfflineEntry[]>(QUEUE_KEY)) ?? []
-  queue.push(entry)
-  await localforage.setItem(QUEUE_KEY, queue)
+function updateQueue(change: (queue: OfflineEntry[]) => OfflineEntry[]) {
+  const write = queueWrites.then(async () => {
+    await localforage.setItem(QUEUE_KEY, change(await getOfflineQueue()))
+  })
+  // Allow later writes after a failure. The caller still sees the failed write.
+  queueWrites = write.catch(() => undefined)
+  return write
+}
+
+/** Compresses new photos before saving the existing offline queue format. */
+export async function enqueueOfflineSubmission({ photos, ...entry }: Omit<OfflineEntry, 'photoBase64s'> & {
+  photos: Blob[]
+}): Promise<void> {
+  const photoBase64s: string[] = []
+  for (const original of photos) {
+    const photo = await shrinkImage(original)
+    photoBase64s.push(await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = () => reject(reader.error)
+      reader.onabort = () => reject(new Error('Queued photo read was aborted'))
+      reader.readAsDataURL(photo)
+    }))
+  }
+  await updateQueue((queue) => [...queue, { ...entry, photoBase64s }])
 }
 
 export async function getOfflineQueue(): Promise<OfflineEntry[]> {
   return (await localforage.getItem<OfflineEntry[]>(QUEUE_KEY)) ?? []
 }
 
-export async function flushOfflineQueue(
+/** Queues reconnect and retry flushes so one entry is uploaded once per attempt. */
+export function flushOfflineQueue(
   onZoneComplete: (zoneId: string) => void,
   onZoneFailed: (zoneId: string) => void = () => {}
 ): Promise<void> {
+  pendingFlush = pendingFlush.then(() => uploadQueuedSubmissions(onZoneComplete, onZoneFailed))
+    .catch((error: unknown) => { console.error('Offline queue flush failed:', error) })
+  return pendingFlush
+}
+
+async function uploadQueuedSubmissions(onZoneComplete: (zoneId: string) => void, onZoneFailed: (zoneId: string) => void) {
   const queue = await getOfflineQueue()
   if (queue.length === 0) return
-  const failed: OfflineEntry[] = []
+  const completedIds = new Set<string>()
   for (const entry of queue) {
     try {
       const imageUrls = await Promise.all(
@@ -56,11 +87,14 @@ export async function flushOfflineQueue(
         note: entry.note,
         timestamp: entry.timestamp,
       })
+      completedIds.add(entry.id)
       onZoneComplete(entry.zoneId)
-    } catch {
-      failed.push(entry)
+    } catch (error) {
+      console.error('Queued submission upload failed:', error)
       onZoneFailed(entry.zoneId)
     }
   }
-  await localforage.setItem(QUEUE_KEY, failed)
+  if (completedIds.size) {
+    await updateQueue((current) => current.filter((entry) => !completedIds.has(entry.id)))
+  }
 }

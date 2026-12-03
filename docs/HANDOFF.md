@@ -212,3 +212,10 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Supervisors already reach the guide from the Dashboard card. Client accounts: decision (Kevin): client logins at Journey see the guide INCLUDING door codes. To build: Codex brief 1 (client guide screen and access).
 - Commute time (Kevin: "it should calculate how long the commute there would be"): TfL Journey API tested keyless (Enfield Town to Cambridge Heath arriving 06:30 on 2026-12-07 = 26 min). To build: Codex brief 2. Cached table, ranking uses minutes, falls back to straight-line distance. Claude fills the cache for Journey by running the public TfL queries; an automatic refresh (edge function plus pg_cron) is a later task.
 - Open questions to Lauren, not blocking: none after Kevin's answers.
+
+## 2026-12-03 (Codex): Smaller evidence photo uploads
+
+- Branch `feature/shrink-uploads` starts at main `46d9052`. Evidence photos are encoded as JPEG at quality 0.82 with a maximum 2048 px long edge. The decoder applies EXIF orientation before resizing. The original is used if encoding fails or the result is not smaller.
+- Online uploads and new entries saved to the offline queue use the same compression. The existing queue format and public URL construction are preserved. An online file converted from another format gets a JPEG suffix. Reconnect and retry flushes are serialised in the tab so a submission saved during reconnect is still picked up.
+- Synthetic Chromium checks used a 4032×3024 JPEG. It shrank from 4,104,411 to 366,740 bytes at 2048×1536. The same sample with EXIF orientation 6 shrank from 4,104,447 to 363,748 bytes at 1536×2048. Position markers stayed in the correct corners after resizing. The checks also covered original-file fallback, queue storage before upload and reconnect during encoding.
+- Phone comparison of zoomed desk, table and plant detail remains with Kevin.
