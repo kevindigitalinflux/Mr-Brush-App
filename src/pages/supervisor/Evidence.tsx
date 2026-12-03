@@ -8,7 +8,9 @@ import { SupervisorNav } from '../../components/supervisor/SupervisorNav'
 import { SupervisorDesktopSidebar } from '../../components/supervisor/SupervisorDesktopSidebar'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { ImageViewer } from '../../components/ImageViewer'
+import { PurgedEvidenceTile } from '../../components/PurgedEvidenceTile'
 import { gsap, useGSAP } from '../../lib/gsap'
+import { evidenceMedia, type EvidenceMedia, type EvidenceFileRow } from '../../lib/evidenceMedia'
 
 const PAGE_SIZE = 5
 
@@ -25,7 +27,7 @@ interface EvidenceLog {
   cleaner_name: string
   cleaner_display_id: string
   zone_name: string
-  media: { url: string; type: 'image' | 'video' }[]
+  media: EvidenceMedia[]
   existing_feedback: { status: string; comment: string } | null
 }
 
@@ -145,6 +147,35 @@ function ShiftCompletionCard({ entry, jobId, supervisorId, marked, onMarked }: {
 
 type Decision = 'approved' | 'rejected' | null
 
+function EvidenceTicketMedia({ media, onOpen }: {
+  media: EvidenceMedia[]
+  onOpen: (item: Extract<EvidenceMedia, { url: string }>) => void
+}) {
+  if (media.length === 0) return (
+    <div className="px-5 py-4">
+      <div className="h-[90px] bg-[#E3E3DD] rounded-[8px] flex items-center justify-center">
+        <span className="font-['Lato',sans-serif] text-[13px] text-[#737874]">No photos</span>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex gap-2 overflow-x-auto px-5 py-4">
+      {media.map((item, i) => item.url === null
+        ? <PurgedEvidenceTile key={i} type={item.type} className="min-h-[90px] w-[120px] shrink-0" />
+        : <button key={i} onClick={() => onOpen(item)}
+            className="relative shrink-0 w-[120px] h-[90px] rounded-[8px] overflow-hidden bg-[#E3E3DD] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B8A77A]">
+            {item.type === 'video' ? <>
+              <video src={item.url} muted playsInline className="w-full h-full object-cover" />
+              <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="white" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+              </div>
+            </> : <img src={item.url} alt={`Zone evidence ${i + 1}`} className="w-full h-full object-cover" />}
+          </button>)}
+    </div>
+  )
+}
+
 function EvidenceTicket({ log, supervisorId }: { log: EvidenceLog; supervisorId: string }) {
   const t = useTranslation()
   const [decision, setDecision] = useState<Decision>(
@@ -209,34 +240,7 @@ function EvidenceTicket({ log, supervisorId }: { log: EvidenceLog; supervisorId:
       </div>
 
       {/* Photos + video */}
-      {log.media.length > 0 ? (
-        <div className="flex gap-2 overflow-x-auto px-5 py-4">
-          {log.media.map((m, i) => (
-            <button
-              key={i}
-              onClick={() => setLightbox(m)}
-              className="relative shrink-0 w-[120px] h-[90px] rounded-[8px] overflow-hidden bg-[#E3E3DD] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B8A77A]"
-            >
-              {m.type === 'video' ? (
-                <>
-                  <video src={m.url} muted playsInline className="w-full h-full object-cover" />
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="white" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-                  </div>
-                </>
-              ) : (
-                <img src={m.url} alt={`Zone evidence ${i + 1}`} className="w-full h-full object-cover" />
-              )}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="px-5 py-4">
-          <div className="h-[90px] bg-[#E3E3DD] rounded-[8px] flex items-center justify-center">
-            <span className="font-['Lato',sans-serif] text-[13px] text-[#737874]">No photos</span>
-          </div>
-        </div>
-      )}
+      <EvidenceTicketMedia media={log.media} onOpen={setLightbox} />
 
       {/* Cleaner note */}
       {(log.note_translated || log.note) && (
@@ -357,22 +361,10 @@ function Pager({ total, page, onPage }: { total: number; page: number; onPage: (
 
 // ─── Evidence page ────────────────────────────────────────────────────────────
 
-/** Evidence review page — shows cleaning log tickets for a job or all pending. */
-export function Evidence() {
-  const { jobId } = useParams<{ jobId?: string }>()
-  const { user } = useApp()
-  const navigate = useNavigate()
-  const t = useTranslation()
-  const isDesktop = useIsDesktop()
-  const pageRef = useRef<HTMLDivElement>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
+function useSupervisorEvidence(jobId: string | undefined, user: ReturnType<typeof useApp>['user']) {
   const [logs, setLogs] = useState<EvidenceLog[]>([])
   const [loading, setLoading] = useState(true)
-  const [page, setPage] = useState(0)
   const [completion, setCompletion] = useState<CleanerCompletion[]>([])
-  const [markedIds, setMarkedIds] = useState<Set<string>>(new Set())
-
-  useEffect(() => { setPage(0) }, [logs.length])
 
   const loadCompletion = useCallback(async () => {
     if (!user || !jobId) { setCompletion([]); return }
@@ -429,7 +421,7 @@ export function Evidence() {
         jobs!cleaning_logs_job_id_fkey ( company_id ),
         profiles!cleaning_logs_cleaner_id_fkey ( full_name, display_id ),
         job_zones ( zone_name ),
-        evidence_files ( public_url, file_type ),
+        evidence_files ( public_url, file_type, purged_at ),
         feedback_comments ( status, comment )
       `)
       .order('created_at', { ascending: false })
@@ -453,7 +445,7 @@ export function Evidence() {
         jobs: { company_id: string } | null
         profiles: { full_name: string; display_id: string } | null
         job_zones: { zone_name: string } | null
-        evidence_files: { public_url: string; file_type: string | null }[]
+        evidence_files: EvidenceFileRow[]
         feedback_comments: { status: string; comment: string }[]
       }[]).map((r) => ({
         id: r.id,
@@ -466,10 +458,7 @@ export function Evidence() {
         cleaner_name: r.profiles?.full_name ?? 'Unknown',
         cleaner_display_id: r.profiles?.display_id ?? '',
         zone_name: r.job_zones?.zone_name ?? 'Unknown Zone',
-        media: (r.evidence_files ?? []).map((f) => ({
-          url: f.public_url,
-          type: (f.file_type ?? '').startsWith('video/') ? 'video' as const : 'image' as const,
-        })),
+        media: (r.evidence_files ?? []).map(evidenceMedia),
         existing_feedback: r.feedback_comments?.[0] ?? null,
       }))
       setLogs(mapped)
@@ -487,6 +476,24 @@ export function Evidence() {
       .subscribe()
     return () => { void supabase.removeChannel(channel) }
   }, [user, load])
+
+  return { logs, loading, completion }
+}
+
+/** Evidence review page — shows cleaning log tickets for a job or all pending. */
+export function Evidence() {
+  const { jobId } = useParams<{ jobId?: string }>()
+  const { user } = useApp()
+  const navigate = useNavigate()
+  const t = useTranslation()
+  const isDesktop = useIsDesktop()
+  const pageRef = useRef<HTMLDivElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const { logs, loading, completion } = useSupervisorEvidence(jobId, user)
+  const [page, setPage] = useState(0)
+  const [markedIds, setMarkedIds] = useState<Set<string>>(new Set())
+
+  useEffect(() => { setPage(0) }, [logs.length])
 
   useGSAP(() => {
     if (!pageRef.current) return

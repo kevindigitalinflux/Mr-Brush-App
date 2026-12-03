@@ -5,9 +5,11 @@ import { supabase } from '../../lib/supabase'
 import { ClientNav } from '../../components/client/ClientNav'
 import { ClientSidebar } from '../../components/client/ClientSidebar'
 import { ImageViewer } from '../../components/ImageViewer'
+import { PurgedEvidenceTile } from '../../components/PurgedEvidenceTile'
 import { RateCleanModal } from '../../components/client/RateCleanModal'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { todayString } from '../../lib/dateRange'
+import { evidenceMedia, type EvidenceMedia, type EvidenceFileRow } from '../../lib/evidenceMedia'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -22,7 +24,7 @@ interface EvidenceLog {
   zoneName: string
   zoneStatus: string
   cleanerFirstName: string
-  media: { url: string; type: 'image' | 'video' }[]
+  media: EvidenceMedia[]
   isRated: boolean
 }
 
@@ -104,23 +106,22 @@ function useEvidenceData() {
     const [zonesRes, profilesRes, evidenceRes, ratingsRes] = await Promise.all([
       supabase.from('job_zones').select('id, zone_name, status').in('id', zoneIds),
       supabase.from('profiles').select('id, full_name').in('id', cleanerIds),
-      supabase.from('evidence_files').select('cleaning_log_id, public_url, file_type').in('cleaning_log_id', logIds),
+      supabase.from('evidence_files').select('cleaning_log_id, public_url, file_type, purged_at').in('cleaning_log_id', logIds),
       supabase.from('cleaner_ratings').select('job_zone_id').eq('rated_by', user.id).eq('rated_by_role', 'client'),
     ])
 
     type ZoneRow    = { id: string; zone_name: string; status: string }
     type ProfileRow = { id: string; full_name: string }
-    type EvidRow    = { cleaning_log_id: string; public_url: string; file_type: string | null }
+    type EvidRow    = EvidenceFileRow & { cleaning_log_id: string }
     type RatingRow  = { job_zone_id: string }
 
     const zoneMap    = Object.fromEntries(((zonesRes.data    ?? []) as unknown as ZoneRow[]).map((z) => [z.id, z]))
     const profileMap = Object.fromEntries(((profilesRes.data ?? []) as unknown as ProfileRow[]).map((p) => [p.id, p]))
 
-    const evidenceMap: Record<string, { url: string; type: 'image' | 'video' }[]> = {}
+    const evidenceMap: Record<string, EvidenceMedia[]> = {}
     for (const ef of (evidenceRes.data ?? []) as unknown as EvidRow[]) {
       if (!evidenceMap[ef.cleaning_log_id]) evidenceMap[ef.cleaning_log_id] = []
-      const type: 'image' | 'video' = (ef.file_type ?? '').startsWith('video/') ? 'video' : 'image'
-      evidenceMap[ef.cleaning_log_id].push({ url: ef.public_url, type })
+      evidenceMap[ef.cleaning_log_id].push(evidenceMedia(ef))
     }
 
     const ratedZoneIds = new Set(((ratingsRes.data ?? []) as unknown as RatingRow[]).map((r) => r.job_zone_id).filter(Boolean))
@@ -234,8 +235,9 @@ function EvidenceCard({ log, onPhotoTap, onRateTap, isRatedOverride }: {
 }) {
   const isRated = log.isRated || (isRatedOverride ?? false)
   const hasMedia = log.media.length > 0
-  const firstMedia = log.media[0]
-  const extraCount = log.media.length - 1
+  const availableMedia = log.media.filter((item) => item.url !== null)
+  const firstMedia = availableMedia[0]
+  const extraCount = availableMedia.length - 1
   const displayNote = log.noteLanguage && log.noteLanguage !== 'en' && log.noteTranslated
     ? { text: log.noteTranslated, translated: true }
     : log.note
@@ -246,7 +248,7 @@ function EvidenceCard({ log, onPhotoTap, onRateTap, isRatedOverride }: {
     <div className="ev-card bg-white border border-[#D0CFCA] rounded-[12px] overflow-hidden">
 
       {/* Photo / video */}
-      {hasMedia ? (
+      {firstMedia ? (
         <div className="relative">
           <button
             onClick={() => onPhotoTap(firstMedia)}
@@ -278,9 +280,16 @@ function EvidenceCard({ log, onPhotoTap, onRateTap, isRatedOverride }: {
             </button>
           )}
         </div>
-      ) : (
+      ) : !hasMedia && (
         <div className="w-full h-[100px] bg-[#F0EFE9] flex items-center justify-center">
           <p className="font-['Lato',sans-serif] text-[13px] text-[#9A9A94]">No photo submitted</p>
+        </div>
+      )}
+      {log.media.some((item) => item.url === null) && (
+        <div className="flex flex-wrap gap-2 px-4 pt-3">
+          {log.media.map((item, i) => item.url === null && (
+            <PurgedEvidenceTile key={i} type={item.type} className="min-h-16 flex-1" />
+          ))}
         </div>
       )}
 
