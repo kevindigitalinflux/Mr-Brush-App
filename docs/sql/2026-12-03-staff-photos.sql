@@ -2,12 +2,13 @@
 -- Stage 1 worker_details table and Supabase Storage operation helpers.
 begin;
 
-insert into storage.buckets (id, name, public, allowed_mime_types)
-values ('profile-photos', 'profile-photos', false, array['image/jpeg'])
-on conflict (id) do update set public = false, allowed_mime_types = excluded.allowed_mime_types;
+insert into storage.buckets (id, name, public, allowed_mime_types, file_size_limit)
+values ('profile-photos', 'profile-photos', false, array['image/jpeg'], 1048576)
+on conflict (id) do update set public = false,
+  allowed_mime_types = excluded.allowed_mime_types,
+  file_size_limit = excluded.file_size_limit;
 
 alter table public.worker_details
-  add column photo_consent_at timestamptz,
   add column photo_set_by uuid references public.profiles(id) on delete set null,
   add column photo_object_version text;
 
@@ -51,7 +52,7 @@ as $$
   );
 $$;
 
-create function public.set_profile_photo(p_profile_id uuid, p_path text, p_consent boolean)
+create function public.set_profile_photo(p_profile_id uuid, p_path text)
 returns void language plpgsql security definer
 set search_path = ''
 set row_security = off
@@ -63,28 +64,27 @@ begin
   select p.company_id into v_company
   from public.profiles p where p.id = p_profile_id and p.role = 'cleaner';
 
-  if p_consent is distinct from true or v_company is null
+  if v_company is null
     or p_path is distinct from (v_company::text || '/' || p_profile_id::text || '.jpg')
     or not public.can_edit_staff_photo(p_path) then
     raise exception using errcode = '42501', message = 'Photo update is not permitted';
   end if;
 
-  -- An overwrite has a new Storage version and is hidden until separately
-  -- consented to. Only the uploader can attest to the bytes they uploaded.
+  -- An overwrite gets a new Storage version and stays hidden from clients until
+  -- registered. Only the uploader can register that version.
   select o.version into v_version from storage.objects o
   where o.bucket_id = 'profile-photos' and o.name = p_path
     and o.owner_id = auth.uid()::text
     and to_jsonb(o)->>'archived_at' is null
   for share;
   if v_version is null then
-    raise exception using errcode = '42501', message = 'Upload the photo before recording consent';
+    raise exception using errcode = '42501', message = 'Upload the photo before registering it';
   end if;
 
-  insert into public.worker_details (profile_id, company_id, photo_path, photo_consent_at, photo_set_by, photo_object_version)
-    values (p_profile_id, v_company, p_path, now(), auth.uid(), v_version)
+  insert into public.worker_details (profile_id, company_id, photo_path, photo_set_by, photo_object_version)
+    values (p_profile_id, v_company, p_path, auth.uid(), v_version)
   on conflict (profile_id) do update set
     photo_path = excluded.photo_path,
-    photo_consent_at = excluded.photo_consent_at,
     photo_set_by = excluded.photo_set_by,
     photo_object_version = excluded.photo_object_version,
     updated_at = now()
@@ -109,7 +109,7 @@ as $$
       join storage.objects o on o.bucket_id = 'profile-photos' and o.name = wd.photo_path
         and o.version = wd.photo_object_version
         and to_jsonb(o)->>'archived_at' is null
-      where wd.photo_consent_at is not null and o.name = object_name
+      where o.name = object_name
         and o.name = p.company_id::text || '/' || p.id::text || '.jpg'
     );
 $$;
@@ -134,7 +134,6 @@ begin
   from public.client_staff_shifts() s
   join public.profiles p on p.id = s.profile_id
   left join public.worker_details wd on wd.profile_id = p.id and wd.company_id = p.company_id
-    and wd.photo_consent_at is not null
   left join storage.objects o on o.bucket_id = 'profile-photos' and o.name = wd.photo_path
     and o.version = wd.photo_object_version
     and to_jsonb(o)->>'archived_at' is null
@@ -145,10 +144,10 @@ end;
 $$;
 
 revoke all on function public.client_staff_shifts(), public.can_edit_staff_photo(text),
-  public.can_view_staff_photo(text), public.set_profile_photo(uuid, text, boolean),
+  public.can_view_staff_photo(text), public.set_profile_photo(uuid, text),
   public.client_facility_team() from public, anon, authenticated;
 grant execute on function public.can_edit_staff_photo(text), public.can_view_staff_photo(text),
-  public.set_profile_photo(uuid, text, boolean), public.client_facility_team() to authenticated;
+  public.set_profile_photo(uuid, text), public.client_facility_team() to authenticated;
 
 drop policy if exists "profile photos rollback quarantine" on storage.objects;
 
@@ -159,9 +158,9 @@ create policy "profile photos insert" on storage.objects for insert to authentic
 create policy "profile photos update" on storage.objects for update to authenticated
   using (bucket_id = 'profile-photos') with check (bucket_id = 'profile-photos');
 
--- This guard also covers any broader existing policies. Downloads check current
--- consent and assignments on every request. Signing, listing, moving and deletion
--- are denied. Storage needs SELECT permission during an upsert.
+-- This guard also covers any broader existing policies. Client downloads check
+-- the registered version and assignments on every request. Signing, listing,
+-- moving and deletion are denied. Storage needs SELECT permission during an upsert.
 create policy "profile photos scope" on storage.objects as restrictive for all to authenticated, anon
   using (case
     when bucket_id <> 'profile-photos' then true
@@ -193,9 +192,9 @@ commit;
 --   to authenticated, anon using (bucket_id <> 'profile-photos') with check (bucket_id <> 'profile-photos');
 -- drop function public.client_facility_team();
 -- drop function public.can_view_staff_photo(text);
--- drop function public.set_profile_photo(uuid, text, boolean);
+-- drop function public.set_profile_photo(uuid, text);
 -- drop function public.can_edit_staff_photo(text);
 -- drop function public.client_staff_shifts();
--- update public.worker_details set photo_path = null where photo_consent_at is not null;
--- alter table public.worker_details drop column photo_object_version, drop column photo_set_by, drop column photo_consent_at;
+-- update public.worker_details set photo_path = null where photo_object_version is not null;
+-- alter table public.worker_details drop column photo_object_version, drop column photo_set_by;
 -- commit;

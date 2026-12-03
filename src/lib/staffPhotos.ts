@@ -1,6 +1,13 @@
 import { supabase } from './supabase'
 
 const BUCKET = 'profile-photos'
+const MAX_PHOTO_BYTES = 1_048_576
+
+export class StaffPhotoTooLargeError extends Error {
+  constructor() {
+    super('Profile photo exceeds the 1 MB limit')
+  }
+}
 
 export type ClientTeamMember = {
   profile_id: string
@@ -32,14 +39,22 @@ export async function downloadStaffPhoto(path: string, signal: AbortSignal) {
   return data
 }
 
-/** Replaces the JPEG and records consent for the stored version. */
+/** Replaces the JPEG and registers the stored version. */
 export async function saveStaffPhoto(companyId: string, profileId: string, photo: Blob) {
+  if (photo.size > MAX_PHOTO_BYTES) throw new StaffPhotoTooLargeError()
+
   const path = `${companyId}/${profileId}.jpg`
   const { error: uploadError } = await supabase.storage.from(BUCKET)
     .upload(path, photo, { upsert: true, contentType: 'image/jpeg', cacheControl: '0' })
-  if (uploadError) throw uploadError
+  if (uploadError) {
+    const code = String(uploadError.statusCode)
+    if (uploadError.status === 413 || code === '413' || code === 'EntityTooLarge' || code === 'PayloadTooLarge') {
+      throw new StaffPhotoTooLargeError()
+    }
+    throw uploadError
+  }
   const { error } = await supabase.rpc('set_profile_photo', {
-    p_profile_id: profileId, p_path: path, p_consent: true,
+    p_profile_id: profileId, p_path: path,
   })
   if (error) throw error
 }
