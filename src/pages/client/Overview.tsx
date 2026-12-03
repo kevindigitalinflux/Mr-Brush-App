@@ -7,6 +7,8 @@ import { monthRange, currentMonthKey, todayString } from '../../lib/dateRange'
 import { ClientNav } from '../../components/client/ClientNav'
 import { ClientSidebar } from '../../components/client/ClientSidebar'
 import { FacilityLiveView } from '../../components/client/FacilityLiveView'
+import { AssignedStaff } from '../../components/client/AssignedStaff'
+import { useClientTeam } from '../../hooks/useClientTeam'
 import { GuideEntryCard } from '../../components/guide/GuideEntryCard'
 import { gsap, useGSAP } from '../../lib/gsap'
 
@@ -118,12 +120,14 @@ function formatEvidenceTime(isoStr: string): string {
 
 // ─── Data hook ────────────────────────────────────────────────────────────────
 
+const INITIAL_OVERVIEW: OverviewState = {
+  loading: true, facilities: [], openComplaintCount: 0,
+  cleansThisMonth: 0, lastCleanedDate: null, lastResolvedAt: null, recentEvidence: [],
+}
+
 function useOverviewData(): OverviewState {
   const { user } = useApp()
-  const [state, setState] = useState<OverviewState>({
-    loading: true, facilities: [], openComplaintCount: 0,
-    cleansThisMonth: 0, lastCleanedDate: null, lastResolvedAt: null, recentEvidence: [],
-  })
+  const [state, setState] = useState(INITIAL_OVERVIEW)
 
   const load = useCallback(async () => {
     if (!user) return
@@ -135,7 +139,7 @@ function useOverviewData(): OverviewState {
       .eq('profile_id', user.id)
 
     const orgIds = (memberRows ?? []).map((m) => (m as { org_id: string }).org_id)
-    if (orgIds.length === 0) { setState((s) => ({ ...s, loading: false, facilities: [] })); return }
+    if (orgIds.length === 0) return { ...INITIAL_OVERVIEW, loading: false }
 
     const { data: facilityRows } = await supabase
       .from('facilities')
@@ -144,10 +148,7 @@ function useOverviewData(): OverviewState {
 
     const facilities: FacilityInfo[] = (facilityRows ?? []).map((f) => (f as { id: string; name: string; address: string | null }))
     const facilityIds = facilities.map((f) => f.id)
-    if (facilityIds.length === 0) {
-      setState((s) => ({ ...s, loading: false, facilities }))
-      return
-    }
+    if (facilityIds.length === 0) return { ...INITIAL_OVERVIEW, loading: false }
 
     const monthStartStr = monthRange(currentMonthKey()).start
 
@@ -182,7 +183,7 @@ function useOverviewData(): OverviewState {
       }).slice(0, 3)
     }
 
-    setState({
+    return {
       loading: false,
       facilities,
       openComplaintCount: openCmp.data?.length ?? 0,
@@ -190,10 +191,20 @@ function useOverviewData(): OverviewState {
       lastCleanedDate: lastJob.data?.scheduled_date ?? null,
       lastResolvedAt: lastResolved.data?.resolved_at ?? null,
       recentEvidence,
-    })
+    }
   }, [user])
 
-  useEffect(() => { if (user) void load() }, [load, user])
+  useEffect(() => {
+    let active = true
+    void load().then((result) => {
+      if (active && result) setState(result)
+    }).catch((error: unknown) => {
+      if (!active) return
+      console.error('Could not load the client overview', error)
+      setState({ ...INITIAL_OVERVIEW, loading: false })
+    })
+    return () => { active = false }
+  }, [load])
   return state
 }
 
@@ -261,8 +272,10 @@ function ComplaintBanner({ count, onTap }: { count: number; onTap: () => void })
   )
 }
 
-function SiteStatusCard({ facility, lastCleanedDate, openCount }: {
-  facility: FacilityInfo; lastCleanedDate: string | null; openCount: number
+type OverviewTeam = ReturnType<typeof useClientTeam>
+
+function SiteStatusCard({ facility, lastCleanedDate, openCount, team }: {
+  facility: FacilityInfo; lastCleanedDate: string | null; openCount: number; team: OverviewTeam
 }) {
   const [expanded, setExpanded] = useState(false)
   const allClear = openCount === 0
@@ -270,6 +283,7 @@ function SiteStatusCard({ facility, lastCleanedDate, openCount }: {
     <div className="ov-site bg-white border border-[#D0CFCA] rounded-[12px] overflow-hidden">
       <button
         className="w-full text-left bg-[#3D3B3A] px-5 py-3.5 flex items-center justify-between gap-3"
+        aria-expanded={expanded}
         onClick={() => setExpanded((e) => !e)}
       >
         <div className="min-w-0">
@@ -300,8 +314,8 @@ function SiteStatusCard({ facility, lastCleanedDate, openCount }: {
             : 'No cleaning visits on record yet'}
         </p>
       </div>
-      <div className={`overflow-hidden transition-[max-height] duration-300 ease-in-out ${expanded ? 'max-h-[600px]' : 'max-h-0'}`}>
-        <FacilityLiveView facilityId={facility.id} />
+      <div inert={!expanded} className={`transition-[max-height] duration-300 ease-in-out ${expanded ? 'max-h-[600px] overflow-y-auto' : 'max-h-0 overflow-hidden'}`}>
+        <FacilityLiveView facilityId={facility.id} team={team} />
       </div>
     </div>
   )
@@ -368,7 +382,7 @@ function Skeleton() {
 
 // ─── Mobile view ──────────────────────────────────────────────────────────────
 
-function MobileOverview({ unreadCount }: { unreadCount: number }) {
+function MobileOverview({ unreadCount, team }: { unreadCount: number; team: OverviewTeam }) {
   const { user } = useApp()
   const navigate = useNavigate()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -436,6 +450,7 @@ function MobileOverview({ unreadCount }: { unreadCount: number }) {
                     facility={facility}
                     lastCleanedDate={data.lastCleanedDate}
                     openCount={data.openComplaintCount}
+                    team={team}
                   />
                 ))}
               </div>
@@ -449,6 +464,7 @@ function MobileOverview({ unreadCount }: { unreadCount: number }) {
             )}
 
             {user?.role === 'client' && <GuideEntryCard to="/client/guide" />}
+            {user?.role === 'client' && <AssignedStaff team={team} />}
 
             {/* Quick stats */}
             <div className="flex gap-3">
@@ -483,7 +499,7 @@ function MobileOverview({ unreadCount }: { unreadCount: number }) {
 
 // ─── Desktop view ─────────────────────────────────────────────────────────────
 
-function DesktopOverview({ unreadCount }: { unreadCount: number }) {
+function DesktopOverview({ unreadCount, team }: { unreadCount: number; team: OverviewTeam }) {
   const { user } = useApp()
   const navigate = useNavigate()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -572,12 +588,14 @@ function DesktopOverview({ unreadCount }: { unreadCount: number }) {
                       facility={facility}
                       lastCleanedDate={data.lastCleanedDate}
                       openCount={data.openComplaintCount}
+                      team={team}
                     />
                   ))}
                 </div>
               )}
 
               {user?.role === 'client' && <GuideEntryCard to="/client/guide" />}
+              {user?.role === 'client' && <AssignedStaff team={team} />}
 
               {/* Evidence strip */}
               {data.recentEvidence.length > 0 && (
@@ -625,10 +643,11 @@ function DesktopOverview({ unreadCount }: { unreadCount: number }) {
 export function Overview() {
   const { user } = useApp()
   const unreadCount = useUnreadNotifCount(user?.id)
+  const team = useClientTeam(user?.role === 'client' ? user.id : undefined)
   return (
     <>
-      <div className="md:hidden"><MobileOverview unreadCount={unreadCount} /></div>
-      <div className="hidden md:block"><DesktopOverview unreadCount={unreadCount} /></div>
+      <div className="md:hidden"><MobileOverview unreadCount={unreadCount} team={team} /></div>
+      <div className="hidden md:block"><DesktopOverview unreadCount={unreadCount} team={team} /></div>
     </>
   )
 }

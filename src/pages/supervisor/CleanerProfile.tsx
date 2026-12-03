@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
+import { StaffPhotoEditor } from '../../components/StaffPhotoEditor'
 import { supabase } from '../../lib/supabase'
 import { SupervisorNav } from '../../components/supervisor/SupervisorNav'
 import { SupervisorDesktopSidebar } from '../../components/supervisor/SupervisorDesktopSidebar'
@@ -466,7 +467,11 @@ interface CleanerProfileContentProps {
 }
 
 /** Core cleaner profile content. Used by the mobile page and the desktop side panel. */
-export function CleanerProfileContent({ cleanerId, onBack, panelMode = false }: CleanerProfileContentProps) {
+export function CleanerProfileContent(props: CleanerProfileContentProps) {
+  return <CleanerProfileForId key={props.cleanerId} {...props} />
+}
+
+function CleanerProfileForId({ cleanerId, onBack, panelMode = false }: CleanerProfileContentProps) {
   const { user } = useApp()
   const t = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -474,6 +479,7 @@ export function CleanerProfileContent({ cleanerId, onBack, panelMode = false }: 
   const [ratings, setRatings] = useState<CleanerRating[]>([])
   const [loading, setLoading] = useState(true)
   const [submitted, setSubmitted] = useState(false)
+  const [ratingsRevision, setRatingsRevision] = useState(0)
   const [showAbsenceSheet, setShowAbsenceSheet] = useState(false)
 
   const load = useCallback(async () => {
@@ -493,29 +499,36 @@ export function CleanerProfileContent({ cleanerId, onBack, panelMode = false }: 
 
     const cleanerRatings = (ratingRows as CleanerRating[]) ?? []
 
-    if (profile) {
-      const avg = cleanerRatings.length > 0
-        ? cleanerRatings.reduce((sum, r) => sum + r.rating, 0) / cleanerRatings.length
-        : null
-      setCleaner({
+    const avg = cleanerRatings.length > 0
+      ? cleanerRatings.reduce((sum, r) => sum + r.rating, 0) / cleanerRatings.length
+      : null
+
+    return {
+      cleaner: profile ? {
         id:            profile.id,
         display_id:    profile.display_id,
         full_name:     profile.full_name ?? profile.display_id,
         avg_rating:    avg,
         total_ratings: cleanerRatings.length,
-      })
+      } : null,
+      ratings: cleanerRatings,
     }
-    setRatings(cleanerRatings)
-    setLoading(false)
   }, [user, cleanerId])
 
   useEffect(() => {
-    setLoading(true)
-    setSubmitted(false)
-    setCleaner(null)
-    setRatings([])
-    if (user) void load()
-  }, [cleanerId, user, load])
+    let active = true
+    void load().then((result) => {
+      if (!active || !result) return
+      setCleaner(result.cleaner)
+      setRatings(result.ratings)
+      setLoading(false)
+    }).catch((error: unknown) => {
+      if (!active) return
+      console.error('Could not load cleaner profile', error)
+      setLoading(false)
+    })
+    return () => { active = false }
+  }, [load, ratingsRevision])
 
   useGSAP(() => {
     if (loading) return
@@ -524,7 +537,7 @@ export function CleanerProfileContent({ cleanerId, onBack, panelMode = false }: 
 
   function handleSubmitted() {
     setSubmitted(true)
-    void load()
+    setRatingsRevision((value) => value + 1)
   }
 
   const initials = cleaner
@@ -570,148 +583,13 @@ export function CleanerProfileContent({ cleanerId, onBack, panelMode = false }: 
             <div key={i} className="h-[160px] bg-white border border-[#D0CFCA] rounded-[12px] animate-pulse" />
           ))}
         </div>
-      ) : cleaner ? (
+      ) : cleaner && user ? (
         panelMode ? (
-
-          /* ── Desktop layout ─────────────────────────────────────────── */
-          <div className="flex flex-col gap-8">
-
-            {/* Profile card — full width, absence button inline */}
-            <div className="profile-section bg-white border border-[#D0CFCA] rounded-[12px] p-6 flex items-center justify-between gap-6">
-              <div className="flex items-center gap-5">
-                <div className="w-20 h-20 rounded-full bg-[#1A1C19] flex items-center justify-center shrink-0">
-                  <span className="font-['Poppins',sans-serif] font-bold text-2xl text-[#B8A77A]">{initials}</span>
-                </div>
-                <div>
-                  <p className="font-['Poppins',sans-serif] font-bold text-[20px] text-[#1A1C19]">{cleaner.full_name}</p>
-                  <p className="font-['Lato',sans-serif] text-[14px] text-[#737874] mb-2">{cleaner.display_id}</p>
-                  {cleaner.avg_rating !== null ? (
-                    <div className="flex items-center gap-2">
-                      <StarDisplay value={cleaner.avg_rating} size="sm" />
-                      <span className="font-['Lato',sans-serif] text-[13px] text-[#737874]">
-                        {cleaner.avg_rating.toFixed(1)} · {cleaner.total_ratings} {t('sv_ratings_count')}
-                      </span>
-                    </div>
-                  ) : (
-                    <p className="font-['Lato',sans-serif] text-[13px] text-[#737874] italic">{t('sv_no_ratings_yet')}</p>
-                  )}
-                </div>
-              </div>
-              <button
-                onClick={() => setShowAbsenceSheet(true)}
-                className="shrink-0 h-[48px] px-5 border-2 border-[#BA1A1A] rounded-[10px] font-['Poppins',sans-serif] font-semibold text-[14px] text-[#BA1A1A] hover:bg-[#FDECEA] transition-colors flex items-center gap-2"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="#BA1A1A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  <circle cx="9" cy="7" r="4" stroke="#BA1A1A" strokeWidth="2" />
-                  <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="#BA1A1A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                {t('sv_report_absence')}
-              </button>
-            </div>
-
-            {/* Rating form — full width */}
-            <div className="profile-section">
-              {submitted ? (
-                <div className="bg-[#D7E6DB] border border-[#2F4A3D] rounded-[12px] p-5 text-center flex flex-col gap-1">
-                  <p className="font-['Poppins',sans-serif] font-semibold text-[15px] text-[#2F4A3D]">{t('sv_rating_submitted')}</p>
-                  <p className="font-['Lato',sans-serif] text-[13px] text-[#2F4A3D]">{t('sv_rating_submitted_body')}</p>
-                </div>
-              ) : (
-                <RatingForm
-                  cleanerId={cleaner.id}
-                  supervisorId={user!.id}
-                  companyId={user!.company_id}
-                  onSubmitted={handleSubmitted}
-                />
-              )}
-            </div>
-
-            {/* Rating history — full width, below form */}
-            {ratings.length > 0 && (
-              <div className="profile-section">
-                <h2 className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.2px] text-[#737874] uppercase mb-3">
-                  {t('sv_rating_history')}
-                </h2>
-                <div className="grid grid-cols-2 gap-4">
-                  {ratings.map((r) => <RatingCard key={r.id} rating={r} />)}
-                </div>
-              </div>
-            )}
-
-          </div>
-
+          <DesktopCleanerDetails cleaner={cleaner} user={user} initials={initials} submitted={submitted} ratings={ratings}
+            onReportAbsence={() => setShowAbsenceSheet(true)} onSubmitted={handleSubmitted} />
         ) : (
-
-          /* ── Mobile layout ──────────────────────────────────────────── */
-          <div className="flex flex-col gap-5">
-
-            {/* Profile header */}
-            <div className="profile-section bg-white border border-[#D0CFCA] rounded-[12px] p-5 flex items-center gap-4">
-              <div className="w-16 h-16 rounded-full bg-[#1A1C19] flex items-center justify-center shrink-0">
-                <span className="font-['Poppins',sans-serif] font-bold text-xl text-[#B8A77A]">{initials}</span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-['Poppins',sans-serif] font-bold text-[18px] text-[#1A1C19] truncate">{cleaner.full_name}</p>
-                <p className="font-['Lato',sans-serif] text-[13px] text-[#737874] mb-2">{cleaner.display_id}</p>
-                {cleaner.avg_rating !== null ? (
-                  <div className="flex items-center gap-2">
-                    <StarDisplay value={cleaner.avg_rating} size="sm" />
-                    <span className="font-['Lato',sans-serif] text-[13px] text-[#737874]">
-                      {cleaner.avg_rating.toFixed(1)} · {cleaner.total_ratings} {t('sv_ratings_count')}
-                    </span>
-                  </div>
-                ) : (
-                  <p className="font-['Lato',sans-serif] text-[13px] text-[#737874] italic">{t('sv_no_ratings_yet')}</p>
-                )}
-              </div>
-            </div>
-
-            {/* Absence report button */}
-            <div className="profile-section">
-              <button
-                onClick={() => setShowAbsenceSheet(true)}
-                className="w-full h-[52px] border-2 border-[#BA1A1A] rounded-[10px] font-['Poppins',sans-serif] font-semibold text-[14px] text-[#BA1A1A] hover:bg-[#FDECEA] transition-colors flex items-center justify-center gap-2"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="#BA1A1A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  <circle cx="9" cy="7" r="4" stroke="#BA1A1A" strokeWidth="2" />
-                  <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="#BA1A1A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                {t('sv_report_absence')}
-              </button>
-            </div>
-
-            {/* Rating form or success */}
-            {submitted ? (
-              <div className="profile-section bg-[#D7E6DB] border border-[#2F4A3D] rounded-[12px] p-5 text-center flex flex-col gap-1">
-                <p className="font-['Poppins',sans-serif] font-semibold text-[15px] text-[#2F4A3D]">{t('sv_rating_submitted')}</p>
-                <p className="font-['Lato',sans-serif] text-[13px] text-[#2F4A3D]">{t('sv_rating_submitted_body')}</p>
-              </div>
-            ) : (
-              <div className="profile-section">
-                <RatingForm
-                  cleanerId={cleaner.id}
-                  supervisorId={user!.id}
-                  companyId={user!.company_id}
-                  onSubmitted={handleSubmitted}
-                />
-              </div>
-            )}
-
-            {/* Rating history */}
-            {ratings.length > 0 && (
-              <div className="profile-section">
-                <h2 className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.2px] text-[#737874] uppercase mb-2">
-                  {t('sv_rating_history')}
-                </h2>
-                <div className="flex flex-col gap-3">
-                  {ratings.map((r) => <RatingCard key={r.id} rating={r} />)}
-                </div>
-              </div>
-            )}
-
-          </div>
+          <MobileCleanerDetails cleaner={cleaner} user={user} initials={initials} submitted={submitted} ratings={ratings}
+            onReportAbsence={() => setShowAbsenceSheet(true)} onSubmitted={handleSubmitted} />
         )
       ) : (
         <div className="bg-white border border-[#D0CFCA] rounded-[12px] p-10 text-center">
@@ -727,6 +605,168 @@ export function CleanerProfileContent({ cleanerId, onBack, panelMode = false }: 
           onClose={() => setShowAbsenceSheet(false)}
         />
       )}
+    </div>
+  )
+}
+
+type CleanerDetailsProps = {
+  cleaner: CleanerDetail; user: NonNullable<ReturnType<typeof useApp>['user']>; initials: string; submitted: boolean
+  ratings: CleanerRating[]
+  onReportAbsence: () => void; onSubmitted: () => void
+}
+
+function DesktopCleanerDetails({ cleaner, user, initials, submitted, ratings, onReportAbsence, onSubmitted }: CleanerDetailsProps) {
+  const t = useTranslation()
+  return (
+    /* ── Desktop layout ─────────────────────────────────────────── */
+    <div className="flex flex-col gap-8">
+
+      {/* Profile card — full width, absence button inline */}
+      <div className="profile-section bg-white border border-[#D0CFCA] rounded-[12px] p-6 flex items-center justify-between gap-6">
+        <div className="flex items-center gap-5">
+          <div className="w-20 h-20 rounded-full bg-[#1A1C19] flex items-center justify-center shrink-0">
+            <span className="font-['Poppins',sans-serif] font-bold text-2xl text-[#B8A77A]">{initials}</span>
+          </div>
+          <div>
+            <p className="font-['Poppins',sans-serif] font-bold text-[20px] text-[#1A1C19]">{cleaner.full_name}</p>
+            <p className="font-['Lato',sans-serif] text-[14px] text-[#737874] mb-2">{cleaner.display_id}</p>
+            {cleaner.avg_rating !== null ? (
+              <div className="flex items-center gap-2">
+                <StarDisplay value={cleaner.avg_rating} size="sm" />
+                <span className="font-['Lato',sans-serif] text-[13px] text-[#737874]">
+                  {cleaner.avg_rating.toFixed(1)} · {cleaner.total_ratings} {t('sv_ratings_count')}
+                </span>
+              </div>
+            ) : (
+              <p className="font-['Lato',sans-serif] text-[13px] text-[#737874] italic">{t('sv_no_ratings_yet')}</p>
+            )}
+          </div>
+        </div>
+        <button
+          onClick={onReportAbsence}
+          className="shrink-0 h-[48px] px-5 border-2 border-[#BA1A1A] rounded-[10px] font-['Poppins',sans-serif] font-semibold text-[14px] text-[#BA1A1A] hover:bg-[#FDECEA] transition-colors flex items-center gap-2"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="#BA1A1A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="9" cy="7" r="4" stroke="#BA1A1A" strokeWidth="2" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="#BA1A1A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {t('sv_report_absence')}
+        </button>
+      </div>
+
+        {user.role === 'supervisor' && <div className="profile-section">
+        <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
+          name={cleaner.full_name} supervisor />
+      </div>}
+
+      <div className="profile-section">
+        {submitted ? (
+          <div className="bg-[#D7E6DB] border border-[#2F4A3D] rounded-[12px] p-5 text-center flex flex-col gap-1">
+            <p className="font-['Poppins',sans-serif] font-semibold text-[15px] text-[#2F4A3D]">{t('sv_rating_submitted')}</p>
+            <p className="font-['Lato',sans-serif] text-[13px] text-[#2F4A3D]">{t('sv_rating_submitted_body')}</p>
+          </div>
+        ) : (
+          <RatingForm
+            cleanerId={cleaner.id}
+            supervisorId={user.id}
+            companyId={user.company_id}
+            onSubmitted={onSubmitted}
+          />
+        )}
+      </div>
+
+      {/* Rating history — full width, below form */}
+      {ratings.length > 0 && (
+        <div className="profile-section">
+          <h2 className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.2px] text-[#737874] uppercase mb-3">
+            {t('sv_rating_history')}
+          </h2>
+          <div className="grid grid-cols-2 gap-4">
+            {ratings.map((r) => <RatingCard key={r.id} rating={r} />)}
+          </div>
+        </div>
+      )}
+
+    </div>
+  )
+}
+
+function MobileCleanerDetails({ cleaner, user, initials, submitted, ratings, onReportAbsence, onSubmitted }: CleanerDetailsProps) {
+  const t = useTranslation()
+  return (
+    /* ── Mobile layout ──────────────────────────────────────────── */
+    <div className="flex flex-col gap-5">
+
+      {/* Profile header */}
+      <div className="profile-section bg-white border border-[#D0CFCA] rounded-[12px] p-5 flex items-center gap-4">
+        <div className="w-16 h-16 rounded-full bg-[#1A1C19] flex items-center justify-center shrink-0">
+          <span className="font-['Poppins',sans-serif] font-bold text-xl text-[#B8A77A]">{initials}</span>
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-['Poppins',sans-serif] font-bold text-[18px] text-[#1A1C19] truncate">{cleaner.full_name}</p>
+          <p className="font-['Lato',sans-serif] text-[13px] text-[#737874] mb-2">{cleaner.display_id}</p>
+          {cleaner.avg_rating !== null ? (
+            <div className="flex items-center gap-2">
+              <StarDisplay value={cleaner.avg_rating} size="sm" />
+              <span className="font-['Lato',sans-serif] text-[13px] text-[#737874]">
+                {cleaner.avg_rating.toFixed(1)} · {cleaner.total_ratings} {t('sv_ratings_count')}
+              </span>
+            </div>
+          ) : (
+            <p className="font-['Lato',sans-serif] text-[13px] text-[#737874] italic">{t('sv_no_ratings_yet')}</p>
+          )}
+        </div>
+      </div>
+
+        {user.role === 'supervisor' && <div className="profile-section">
+        <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
+          name={cleaner.full_name} supervisor />
+      </div>}
+
+      <div className="profile-section">
+        <button
+          onClick={onReportAbsence}
+          className="w-full h-[52px] border-2 border-[#BA1A1A] rounded-[10px] font-['Poppins',sans-serif] font-semibold text-[14px] text-[#BA1A1A] hover:bg-[#FDECEA] transition-colors flex items-center justify-center gap-2"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="#BA1A1A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="9" cy="7" r="4" stroke="#BA1A1A" strokeWidth="2" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="#BA1A1A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {t('sv_report_absence')}
+        </button>
+      </div>
+
+      {/* Rating form or success */}
+      {submitted ? (
+        <div className="profile-section bg-[#D7E6DB] border border-[#2F4A3D] rounded-[12px] p-5 text-center flex flex-col gap-1">
+          <p className="font-['Poppins',sans-serif] font-semibold text-[15px] text-[#2F4A3D]">{t('sv_rating_submitted')}</p>
+          <p className="font-['Lato',sans-serif] text-[13px] text-[#2F4A3D]">{t('sv_rating_submitted_body')}</p>
+        </div>
+      ) : (
+        <div className="profile-section">
+          <RatingForm
+            cleanerId={cleaner.id}
+            supervisorId={user.id}
+            companyId={user.company_id}
+            onSubmitted={onSubmitted}
+          />
+        </div>
+      )}
+
+      {/* Rating history */}
+      {ratings.length > 0 && (
+        <div className="profile-section">
+          <h2 className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.2px] text-[#737874] uppercase mb-2">
+            {t('sv_rating_history')}
+          </h2>
+          <div className="flex flex-col gap-3">
+            {ratings.map((r) => <RatingCard key={r.id} rating={r} />)}
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }

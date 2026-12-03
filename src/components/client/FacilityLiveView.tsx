@@ -2,12 +2,18 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { todayString } from '../../lib/dateRange'
+import type { useClientTeam } from '../../hooks/useClientTeam'
+import { useTranslation } from '../../lib/useTranslation'
+import { StaffAvatar } from '../StaffAvatar'
+
+type Team = ReturnType<typeof useClientTeam>
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface ZoneLiveRow {
   id: string
   zoneName: string
+  cleanerId: string | null
   status: 'not_started' | 'in_progress' | 'completed' | 'flagged_no_photo'
   completedAt: string | null
 }
@@ -36,27 +42,29 @@ function useLatestWeeklyReport(facilityId: string): { reportId: string | null } 
 // ─── Data hook ────────────────────────────────────────────────────────────────
 
 function useFacilityZones(facilityId: string) {
-  const [zones, setZones] = useState<ZoneLiveRow[]>([])
-  const [loading, setLoading] = useState(true)
+  const [state, setState] = useState<{ facilityId: string; zones: ZoneLiveRow[] }>()
 
   useEffect(() => {
-    setLoading(true)
+    let cancelled = false
     void (async () => {
       const { data: jobRow } = await supabase
         .from('jobs')
         .select('id')
         .eq('facility_id', facilityId)
         .lte('scheduled_date', todayString())
+        .neq('status', 'cancelled')
         .order('scheduled_date', { ascending: false })
         .limit(1)
         .maybeSingle()
 
-      if (!jobRow) { setLoading(false); return }
+      if (cancelled) return
+      if (!jobRow) { setState({ facilityId, zones: [] }); return }
 
       const { data: zoneRows } = await supabase
         .from('job_zones')
-        .select('id, zone_name, status')
+        .select('id, zone_name, status, cleaner_id')
         .eq('job_id', (jobRow as { id: string }).id)
+        .neq('status', 'deleted')
         .order('zone_name')
 
       const zoneIds = (zoneRows ?? []).map((z) => (z as { id: string }).id)
@@ -74,22 +82,73 @@ function useFacilityZones(facilityId: string) {
         }
       }
 
-      setZones(
-        (zoneRows ?? []).map((z) => {
-          const zr = z as { id: string; zone_name: string; status: string }
-          return {
-            id: zr.id,
-            zoneName: zr.zone_name,
-            status: zr.status as ZoneLiveRow['status'],
-            completedAt: logMap[zr.id] ?? null,
-          }
-        })
-      )
-      setLoading(false)
+      if (!cancelled) setState({ facilityId, zones: (zoneRows ?? []).map((zone) => ({
+        id: zone.id as string,
+        zoneName: zone.zone_name as string,
+        cleanerId: zone.cleaner_id as string | null,
+        status: zone.status as ZoneLiveRow['status'],
+        completedAt: logMap[zone.id] ?? null,
+      })) })
     })()
+    return () => { cancelled = true }
   }, [facilityId])
 
-  return { zones, loading }
+  return { zones: state?.facilityId === facilityId ? state.zones : [], loading: state?.facilityId !== facilityId }
+}
+
+function useCleanerNames(allowedIds: string) {
+  const [state, setState] = useState<{ key: string; names: Map<string, string> }>()
+
+  useEffect(() => {
+    if (!allowedIds) return
+    let cancelled = false
+    void (async () => {
+      const { data, error } = await supabase.from('profiles').select('id, full_name')
+        .in('id', allowedIds.split(',')).eq('role', 'cleaner')
+      if (cancelled) return
+      if (error) console.error('Could not load live status cleaner names', error)
+      const names = new Map<string, string>()
+      for (const row of data ?? []) {
+        if (row.full_name) names.set(row.id, row.full_name)
+      }
+      setState({ key: allowedIds, names })
+    })()
+    return () => { cancelled = true }
+  }, [allowedIds])
+
+  return state?.key === allowedIds ? state.names : undefined
+}
+
+function CleanerZones({ zones, team }: { zones: ZoneLiveRow[]; team: Team }) {
+  const t = useTranslation()
+  const members = new Map(team.members.map((member) => [member.profile_id, member]))
+  const groups = new Map<string | null, ZoneLiveRow[]>()
+  for (const zone of zones) {
+    const grouped = groups.get(zone.cleanerId) ?? []
+    grouped.push(zone)
+    groups.set(zone.cleanerId, grouped)
+  }
+  const allowedIds = [...groups.keys()].filter((id): id is string => id !== null && members.has(id)).sort().join(',')
+  const names = useCleanerNames(allowedIds)
+
+  return (
+    <div className="divide-y divide-[#F0EFEA]">
+      {[...groups].map(([id, assigned]) => {
+        const member = id ? members.get(id) : undefined
+        const name = member ? names?.get(member.profile_id) || member.full_name || t('staff_name_unavailable')
+          : t(id ? 'staff_name_unavailable' : 'staff_unassigned')
+        return (
+          <section key={id ?? 'unassigned'} aria-label={name} className="py-2">
+            <h3 className="flex items-center gap-2 break-words text-sm font-semibold text-[#1A1C19]">
+              {member && <StaffAvatar name={name} url={team.photos[member.profile_id]} size="h-7 w-7 text-xs" />}
+              {name}
+            </h3>
+            {assigned.map((zone) => <ZoneRow key={zone.id} zone={zone} />)}
+          </section>
+        )
+      })}
+    </div>
+  )
 }
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
@@ -107,6 +166,7 @@ function DocumentIcon() {
 // ─── Zone row ─────────────────────────────────────────────────────────────────
 
 function ZoneRow({ zone }: { zone: ZoneLiveRow }) {
+  const t = useTranslation()
   const done = zone.status === 'completed'
   const live = zone.status === 'in_progress'
 
@@ -128,7 +188,7 @@ function ZoneRow({ zone }: { zone: ZoneLiveRow }) {
       )}
 
       <span className={`flex-1 font-['Lato',sans-serif] text-[13px] ${live ? 'font-bold text-[#2F4A3D]' : 'text-[#434B4D]'}`}>
-        {zone.zoneName} — {done ? 'Cleaned' : live ? 'In Progress' : 'Pending'}
+        {zone.zoneName} — {t(done ? 'staff_live_cleaned' : live ? 'staff_live_in_progress' : 'staff_live_pending')}
       </span>
 
       {zone.completedAt && (
@@ -143,8 +203,9 @@ function ZoneRow({ zone }: { zone: ZoneLiveRow }) {
 // ─── Export ───────────────────────────────────────────────────────────────────
 
 /** Expandable live-status panel for a facility card — mirrors the marketing site dashboard preview. */
-export function FacilityLiveView({ facilityId }: { facilityId: string }) {
+export function FacilityLiveView({ facilityId, team }: { facilityId: string; team: Team }) {
   const navigate = useNavigate()
+  const t = useTranslation()
   const { zones, loading } = useFacilityZones(facilityId)
   const { reportId } = useLatestWeeklyReport(facilityId)
 
@@ -161,7 +222,7 @@ export function FacilityLiveView({ facilityId }: { facilityId: string }) {
   if (zones.length === 0) {
     return (
       <div className="px-5 py-5 border-t border-[#D0CFCA] text-center">
-        <p className="font-['Lato',sans-serif] text-[13px] text-[#9A9A94]">No zone data for the most recent job.</p>
+        <p className="font-['Lato',sans-serif] text-[13px] text-[#9A9A94]">{t('staff_live_empty')}</p>
       </div>
     )
   }
@@ -169,22 +230,20 @@ export function FacilityLiveView({ facilityId }: { facilityId: string }) {
   return (
     <div className="px-5 pt-3 pb-4 border-t border-[#D0CFCA]">
       <p className="font-['Lato',sans-serif] text-[10px] font-bold uppercase tracking-[1.2px] text-[#9A9A94] mb-2">
-        Live Status
+        {t('staff_live_status')}
       </p>
-      <div className="flex flex-col">
-        {zones.map((zone) => <ZoneRow key={zone.id} zone={zone} />)}
-      </div>
+      <CleanerZones zones={zones} team={team} />
       {reportId && (
         <div className="flex items-center gap-3 pt-3 mt-2 border-t border-[#F0EFEA]">
           <div className="w-5 h-5 flex items-center justify-center text-[#9A9A94] shrink-0">
             <DocumentIcon />
           </div>
-          <span className="flex-1 font-['Lato',sans-serif] text-[13px] text-[#434B4D]">Weekly Report Ready</span>
+          <span className="flex-1 font-['Lato',sans-serif] text-[13px] text-[#434B4D]">{t('staff_live_report')}</span>
           <button
             onClick={() => navigate(`/client/reports/${reportId}`)}
             className="font-['Lato',sans-serif] text-[12px] font-bold text-[#B8A77A] hover:text-[#a8976a] transition-colors"
           >
-            View →
+            {t('staff_live_report_view')}
           </button>
         </div>
       )}

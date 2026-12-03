@@ -90,7 +90,6 @@ function RequestContent({ id }: { id: string }) {
               <h2 className={coverHeading}>{t('cover_ranking')}</h2>
               <p className="max-w-xl text-sm text-[#434B4D]">{t('cover_ranking_help')}</p>
               {data.candidates.length > 0 && <p className="text-sm text-[#434B4D]">{t('cover_ranking_weights')}</p>}
-              <p className="text-xs text-[#434B4D]">{t('cover_tfl_attribution')}</p>
               <p className="text-sm font-semibold" aria-live="polite">
                 {t('cover_included')} · {data.candidates.filter((candidate) => candidate.included).length}/{data.candidates.length}
               </p>
@@ -113,6 +112,7 @@ function RequestContent({ id }: { id: string }) {
               ))}
             </ol>
           </>}
+          <p className="text-xs text-[#434B4D]">{t('cover_tfl_attribution')}</p>
         </section>
         {data.detail.excluded_pool.length > 0 && <ExcludedPool contacts={data.detail.excluded_pool} />}
       </>}
