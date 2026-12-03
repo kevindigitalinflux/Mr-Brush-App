@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { SignOutConfirmButton } from '../../components/SignOutConfirmButton'
+import { LanguageDropdown } from '../../components/LanguageDropdown'
+import { ProfileHeaderLink } from '../../components/PortalHeaderLinks'
 import { useTranslation } from '../../lib/useTranslation'
 import { supabase } from '../../lib/supabase'
 import { SupervisorNav } from '../../components/supervisor/SupervisorNav'
@@ -157,10 +159,9 @@ function useDashboardData() {
     setLoading(false)
   }, [user])
 
-  useEffect(() => { if (user) load() }, [load, user])
-
   useEffect(() => {
     if (!user) return
+    const initialLoad = window.setTimeout(() => { void load() }, 0)
     const channel = supabase
       .channel('supervisor-dashboard')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'job_zones' },      () => load(true))
@@ -168,7 +169,10 @@ function useDashboardData() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'complaints' },     () => load(true))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' },  () => load(true))
       .subscribe()
-    return () => { void supabase.removeChannel(channel) }
+    return () => {
+      window.clearTimeout(initialLoad)
+      void supabase.removeChannel(channel)
+    }
   }, [user, load])
 
   return { jobs, pendingCount, issueCount, unreadNotifCount, loading }
@@ -319,10 +323,11 @@ function DesktopDashboard() {
                 {user?.name?.split(' ')[0] ?? 'Supervisor'}
               </h1>
             </div>
-            <div className="flex items-center gap-3 mt-2">
+            <div className="flex shrink-0 items-center gap-3 mt-2">
               <span className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.4px] text-[#737874]">
                 {dateStr}
               </span>
+              <LanguageDropdown />
               <button
                 onClick={() => navigate('/supervisor/notifications')}
                 aria-label={`Notifications${unreadNotifCount > 0 ? ` (${unreadNotifCount} unread)` : ''}`}
@@ -337,6 +342,7 @@ function DesktopDashboard() {
                   </span>
                 )}
               </button>
+              <ProfileHeaderLink role="supervisor" />
             </div>
           </div>
 
@@ -448,17 +454,18 @@ function MobileDashboard() {
     <div className="fixed inset-0 bg-[#F4F4EE] overflow-y-auto">
       <div ref={containerRef} className="w-full max-w-[480px] mx-auto px-6 pt-10 pb-[100px]">
 
-        <div className="dash-heading flex items-center justify-between mb-6">
-          <div>
+        <div className="dash-heading flex items-center justify-between gap-2 mb-6">
+          <div className="min-w-0 break-words">
             <p className="font-['Lato',sans-serif] text-[14px] text-[#737874]">{greeting},</p>
             <h1 className="font-['Poppins',sans-serif] font-bold text-[28px] text-[#1A1C19] leading-[1.1] tracking-[-0.4px]">
               {user?.name?.split(' ')[0] ?? 'Supervisor'}
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={() => setShowLangSheet(true)}
-              aria-label="Change language"
+              aria-label={t('sv_language_label')}
+              aria-expanded={showLangSheet}
               className="w-10 h-10 rounded-full bg-white border border-[#D0CFCA] flex items-center justify-center hover:bg-[#F4F4EE] transition-colors"
             >
               <GlobeIcon />
@@ -477,6 +484,7 @@ function MobileDashboard() {
                 </span>
               )}
             </button>
+            <ProfileHeaderLink role="supervisor" />
             <SignOutConfirmButton triggerClassName="w-10 h-10 rounded-full bg-white border border-[#D0CFCA] flex items-center justify-center text-[#737874] hover:bg-[#F4F4EE] transition-colors">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />

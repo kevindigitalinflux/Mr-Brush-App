@@ -271,3 +271,11 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Not yet verified with real files: a cleaner upload and a supervisor upload (a SQL trial cannot perform Storage uploads). Kevin to do both, then Claude checks the database.
 - Also in this release: the TfL credit moved below the candidate list.
 - Known and deliberately not fixed here: the existing profiles policy lets any client in the company read all cleaners' names; narrow it in a separate security task. Andres (C0006) has no scheduled Journey shifts in the next two weeks, so he does not appear on the client roster.
+
+## 2026-12-03 (Codex): Profile screens for all three portals
+
+- Branch `feature/profile-screen` starts from main `055b582`. Cleaner Home, supervisor Dashboard, and client Overview place Profile next to language and notifications on desktop and mobile. The cleaner Home photo card and `/cleaner/photo` are replaced by `/cleaner/profile`. The other routes are `/supervisor/profile` and `/client/profile`.
+- The profile shows the signed-in person's name, role, and avatar with initials as a fallback. Add or Change photo uses the existing 512 px JPEG preview, 1 MB message, and retry. The Photo editor in Workers still lets supervisors upload for a cleaner in their company. Profile text is translated into English, Spanish, and Portuguese.
+- Draft `docs/sql/2026-12-04-profile-photos-all-roles.sql` records Kevin's live Storage info lookup fix and enables self uploads for all three roles. `get_my_profile_photo()` reads only the caller's registered Storage path. Roster and cover rules keep their cleaner filters. Rollback restores the previous upload functions and removes the self RPC while keeping the live info fix.
+- TypeScript, 15 tests, build, ESLint on changed files, and static SQL checks passed. Synthetic Chromium tests at 390 px and 1440 px verified header placement, all three routes, back navigation, initials and existing photos, JPEG preview, size refusal and retry, and the supervisor's worker editor. The build reported a bundle-size warning.
+- SQL remains unapplied. Live Storage and RLS checks are pending, including self uploads for each role, denial across accounts and companies, and scheduled cleaner photo reads by clients. No push or merge occurred.

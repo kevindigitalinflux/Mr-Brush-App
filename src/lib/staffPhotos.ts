@@ -25,7 +25,14 @@ export async function loadClientTeam() {
   return (data ?? []) as ClientTeamMember[]
 }
 
-/** Reads the current photo path for a cleaner or supervisor editor. */
+/** Reads the signed-in person's registered photo path. */
+export async function readMyProfilePhotoPath() {
+  const { data, error } = await supabase.rpc('get_my_profile_photo')
+  if (error) throw error
+  return typeof data === 'string' ? data : null
+}
+
+/** Reads a cleaner's photo path for the supervisor's worker editor. */
 export async function readStaffPhotoPath(profileId: string) {
   const { data, error } = await supabase.from('worker_details').select('photo_path').eq('profile_id', profileId).maybeSingle()
   if (error) throw error
