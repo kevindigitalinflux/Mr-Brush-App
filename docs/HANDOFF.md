@@ -219,3 +219,9 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Online uploads and new entries saved to the offline queue use the same compression. The existing queue format and public URL construction are preserved. An online file converted from another format gets a JPEG suffix. Reconnect and retry flushes are serialised in the tab so a submission saved during reconnect is still picked up.
 - Synthetic Chromium checks used a 4032×3024 JPEG. It shrank from 4,104,411 to 366,740 bytes at 2048×1536. The same sample with EXIF orientation 6 shrank from 4,104,447 to 363,748 bytes at 1536×2048. Position markers stayed in the correct corners after resizing. The checks also covered original-file fallback, queue storage before upload and reconnect during encoding.
 - Phone comparison of zoomed desk, table and plant detail remains with Kevin.
+
+### Video bitrate trial
+
+- This change has its own commit for independent rollback. The recorder targets 2,000,000 bits per second and uses the existing ideal 1280×720 capture settings and 1,000 ms chunk interval. If the browser rejects the bitrate option, it logs the failure and uses its default bitrate.
+- Chromium with a fake camera verified 1280×720 capture, preview playback, the chunk interval, synthetic upload and the bitrate fallback. Kevin must test capture, preview and playback of an uploaded clip on a real Android phone before merge.
+- TypeScript, all 14 tests, production build and ESLint on changed files passed. No production uploads, push or merge occurred.
