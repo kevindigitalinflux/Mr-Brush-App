@@ -4,6 +4,7 @@ import { useTranslation } from '../lib/useTranslation'
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024 // 50 MB safety ceiling
 const MAX_DURATION_MS = 15000
 const DURATION_TOLERANCE_S = 0.5 // guards against timer/encoder drift
+const VIDEO_BITS_PER_SECOND = 2_000_000
 
 const CANDIDATE_MIME_TYPES = [
   'video/webm;codecs=vp9',
@@ -68,26 +69,26 @@ export function VideoRecorder({ onCapture, onCancel }: Props) {
     tickTimerRef.current = null
   }
 
-  async function startCamera() {
-    setStage('requesting')
-    setError('')
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+  function startCamera() {
+    void Promise.resolve()
+      .then(() => navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
         audio: false,
+      }))
+      .then((stream) => {
+        streamRef.current = stream
+        setStage('live')
       })
-      streamRef.current = stream
-      setStage('live')
-    } catch (err) {
-      const name = err instanceof DOMException ? err.name : 'UnknownError'
-      console.error('getUserMedia failed:', name, err)
-      setError(`${t('camera_permission_denied')} (${name})`)
-      setStage('error')
-    }
+      .catch((err: unknown) => {
+        const name = err instanceof DOMException ? err.name : 'UnknownError'
+        console.error('getUserMedia failed:', name, err)
+        setError(`${t('camera_permission_denied')} (${name})`)
+        setStage('error')
+      })
   }
 
   useEffect(() => {
-    void startCamera()
+    startCamera()
     return () => {
       clearTimers()
       stopStream()
@@ -111,7 +112,14 @@ export function VideoRecorder({ onCapture, onCancel }: Props) {
     if (!stream) return
     const mimeType = pickSupportedMimeType()
     mimeTypeRef.current = mimeType
-    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
+    const format = mimeType ? { mimeType } : undefined
+    let recorder: MediaRecorder
+    try {
+      recorder = new MediaRecorder(stream, { ...format, videoBitsPerSecond: VIDEO_BITS_PER_SECOND })
+    } catch (error) {
+      console.error('Video bitrate setting failed. Using the browser default.', error)
+      recorder = new MediaRecorder(stream, format)
+    }
     chunksRef.current = []
 
     recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data) }
@@ -183,7 +191,8 @@ export function VideoRecorder({ onCapture, onCancel }: Props) {
     setPreviewUrl(null)
     setPreviewBlob(null)
     setError('')
-    void startCamera()
+    setStage('requesting')
+    startCamera()
   }
 
   function useThisVideo() {

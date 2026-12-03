@@ -235,3 +235,15 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Commute cache fill for Journey (45 stations + Old Kent Road area, arrive 06:30 Mon 2026-12-07, TfL keyless, needs a non-default User-Agent) is prepared in the scratchpad (`commutes.json`) and gets inserted after the table exists.
 - Storage (free route, Kevin's decision 2026-12-02): about 1.77 GB used of 1 GB; 172 orphan files (368 MB); 144 files (280 MB) older than 90 days; photos average 2.6 MB and shrink to about 250 KB at 1600 px / q75 (comparison image shown to Kevin). Plan: Brief 3 shrink at upload (+ video bitrate, needs a real Android test), Brief 4 purge function (orphans first, then 90-day retention, dry run first, exempt photos tied to complaints/rerecleans, "Photo removed" tile in the app). Go/no-go on Supabase Pro: 2026-12-09 (restriction starts 2026-12-12). Kevin will measure usage while R001 covers.
 - Observation, not acted on: the evidence-photos bucket is public (unguessable paths); consider a signed-URL review later.
+## 2026-12-03 (Codex): Smaller evidence photo uploads
+
+- Branch `feature/shrink-uploads` starts at main `46d9052`. Evidence photos are encoded as JPEG at quality 0.82 with a maximum 2048 px long edge. The decoder applies EXIF orientation before resizing. The original is used if encoding fails or the result is not smaller.
+- Online uploads and new entries saved to the offline queue use the same compression. The existing queue format and public URL construction are preserved. An online file converted from another format gets a JPEG suffix. Reconnect and retry flushes are serialised in the tab so a submission saved during reconnect is still picked up.
+- Synthetic Chromium checks used a 4032×3024 JPEG. It shrank from 4,104,411 to 366,740 bytes at 2048×1536. The same sample with EXIF orientation 6 shrank from 4,104,447 to 363,748 bytes at 1536×2048. Position markers stayed in the correct corners after resizing. The checks also covered original-file fallback, queue storage before upload and reconnect during encoding.
+- Phone comparison of zoomed desk, table and plant detail remains with Kevin.
+
+### Video bitrate trial
+
+- This change has its own commit for independent rollback. The recorder targets 2,000,000 bits per second and uses the existing ideal 1280×720 capture settings and 1,000 ms chunk interval. If the browser rejects the bitrate option, it logs the failure and uses its default bitrate.
+- Chromium with a fake camera verified 1280×720 capture, preview playback, the chunk interval, synthetic upload and the bitrate fallback. Kevin must test capture, preview and playback of an uploaded clip on a real Android phone before merge.
+- TypeScript, all 14 tests, production build and ESLint on changed files passed. No production uploads, push or merge occurred.
