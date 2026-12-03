@@ -1,24 +1,23 @@
 import { useState } from 'react'
 import { GuideStep } from './GuideStep'
 import { pick, TASK_SORT_START } from '../../lib/facilityGuide'
-import type { GuideLang, GuideSectionData } from '../../lib/facilityGuide'
+import type { GuideLang, GuideSectionData, useGuideChecks } from '../../lib/facilityGuide'
 
 interface Props {
   section: GuideSectionData
   lang: GuideLang
-  done: Set<string>
+  checks?: ReturnType<typeof useGuideChecks>
   photoUrls: Record<string, string>
-  onToggle: (id: string) => void
   onOpenPhoto: (src: string) => void
   doneLabel: string
 }
 
-/** One collapsible guide section. Task-list sections get tick boxes and a progress count. */
-export function GuideSection({ section, lang, done, photoUrls, onToggle, onOpenPhoto, doneLabel }: Props) {
+/** Shows one collapsible section, with task progress when checks are enabled. */
+export function GuideSection({ section, lang, checks, photoUrls, onOpenPhoto, doneLabel }: Props) {
   const [open, setOpen] = useState(false)
-  const isTask = section.sort >= TASK_SORT_START
+  const isTask = checks !== undefined && section.sort >= TASK_SORT_START
   const ids = section.steps.map((_, i) => `${section.slug}:${i}`)
-  const doneCount = ids.filter((id) => done.has(id)).length
+  const doneCount = isTask ? ids.filter((id) => checks.done.has(id)).length : 0
   const complete = isTask && doneCount === ids.length && ids.length > 0
 
   return (
@@ -55,9 +54,9 @@ export function GuideSection({ section, lang, done, photoUrls, onToggle, onOpenP
               lang={lang}
               number={i + 1}
               checkable={isTask}
-              checked={done.has(ids[i])}
+              checked={checks?.done.has(ids[i]) ?? false}
               photoUrls={(step.photos ?? []).map((p) => photoUrls[`${section.facility_id}/${p}`]).filter((u): u is string => Boolean(u))}
-              onToggle={() => onToggle(ids[i])}
+              onToggle={() => checks?.toggle(ids[i])}
               onOpenPhoto={onOpenPhoto}
             />
           ))}

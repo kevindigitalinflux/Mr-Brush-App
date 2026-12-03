@@ -36,6 +36,7 @@ import { CoverPool } from './pages/supervisor/CoverPool'
 import { CoverRequest } from './pages/supervisor/CoverRequest'
 import { RequireCoverSupervisor } from './components/cover/CoverLayout'
 import { Overview } from './pages/client/Overview'
+import { ClientGuide } from './pages/client/ClientGuide'
 import { EvidenceFeed } from './pages/client/EvidenceFeed'
 import { Complaints } from './pages/client/Complaints'
 import { ClientHistory } from './pages/client/ClientHistory'
@@ -90,6 +91,7 @@ export default function App() {
             <Route path="/supervisor/guide" element={<SupervisorGuide />} />
             {/* Client */}
             <Route path="/client/overview"          element={<Overview />}            />
+            <Route path="/client/guide"             element={<ClientGuide />}         />
             <Route path="/client/evidence"          element={<EvidenceFeed />}        />
             <Route path="/client/complaints"        element={<Complaints />}          />
             <Route path="/client/history"           element={<ClientHistory />}       />

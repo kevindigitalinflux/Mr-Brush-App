@@ -20,25 +20,34 @@ function Notice({ title, body }: { title: string; body: string }) {
   )
 }
 
-/** The facility guide: language switch, "getting in" reference sections, and a tickable task list for the day. */
+/** Shows the facility guide with optional daily checks for staff. */
 export function GuideView() {
+  const { user } = useApp()
+  return user?.role === 'client' ? <GuideContent /> : <StaffGuide userId={user?.id} />
+}
+
+function StaffGuide({ userId }: { userId: string | undefined }) {
+  const checks = useGuideChecks(userId)
+  return <GuideContent checks={checks} />
+}
+
+function GuideContent({ checks }: { checks?: ReturnType<typeof useGuideChecks> }) {
   const { user, language } = useApp()
   const t = useTranslation()
   const { sections, photoUrls, loading, error } = useFacilityGuide(user?.id)
-  const { done, toggle } = useGuideChecks(user?.id)
-  const [lang, setLang] = useState<GuideLang>(() => readGuideLang(language))
+  const [lang, setLang] = useState<GuideLang>(() => checks ? readGuideLang(language) : 'en')
   const [photo, setPhoto] = useState<string | null>(null)
 
-  function chooseLang(code: GuideLang) { setLang(code); saveGuideLang(code) }
+  function chooseLang(code: GuideLang) {
+    setLang(code)
+    if (checks) saveGuideLang(code)
+  }
 
   const access = sections.filter((s) => s.sort < TASK_SORT_START)
   const tasks = sections.filter((s) => s.sort >= TASK_SORT_START)
-  const totalSteps = tasks.reduce((n, s) => n + s.steps.length, 0)
-  const doneSteps = tasks.reduce((n, s) => n + s.steps.filter((_, i) => done.has(`${s.slug}:${i}`)).length, 0)
-  const pct = totalSteps > 0 ? Math.round((doneSteps / totalSteps) * 100) : 0
-
   const render = (list: typeof sections) => list.map((s) => (
-    <GuideSection key={s.id} section={s} lang={lang} done={done} photoUrls={photoUrls} onToggle={toggle} onOpenPhoto={setPhoto} doneLabel={t('guide_done_label')} />
+    <GuideSection key={s.id} section={s} lang={lang} checks={checks} photoUrls={photoUrls}
+      onOpenPhoto={setPhoto} doneLabel={t('guide_done_label')} />
   ))
 
   if (loading) return <div className="flex flex-col gap-3">{[1, 2, 3].map((i) => <div key={i} className="h-[72px] bg-white border border-[#D0CFCA] rounded-[12px] animate-pulse" />)}</div>
@@ -63,18 +72,29 @@ export function GuideView() {
 
       <div className="flex flex-col gap-3">
         <h2 className="font-['Poppins',sans-serif] font-semibold text-xl text-[#1A1C19]">{t('guide_group_tasks')}</h2>
-        <div className="bg-white border border-[#D0CFCA] rounded-[12px] p-4 flex flex-col gap-2">
-          <div className="flex justify-between font-['Lato',sans-serif] text-sm text-[#434B4D]">
-            <span>{t('guide_progress')}</span><span className="font-bold">{doneSteps}/{totalSteps}</span>
-          </div>
-          <div className="h-2 rounded-full bg-[#E3E3DD] overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full bg-[#2F4A3D] transition-all" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
+        {checks && <GuideProgress tasks={tasks} done={checks.done} label={t('guide_progress')} />}
         {render(tasks)}
       </div>
 
       {photo && <ImageViewer src={photo} onClose={() => setPhoto(null)} />}
+    </div>
+  )
+}
+
+function GuideProgress({ tasks, done, label }: {
+  tasks: ReturnType<typeof useFacilityGuide>['sections']; done: Set<string>; label: string
+}) {
+  const totalSteps = tasks.reduce((n, s) => n + s.steps.length, 0)
+  const doneSteps = tasks.reduce((n, s) => n + s.steps.filter((_, i) => done.has(`${s.slug}:${i}`)).length, 0)
+  const pct = totalSteps > 0 ? Math.round((doneSteps / totalSteps) * 100) : 0
+  return (
+    <div className="bg-white border border-[#D0CFCA] rounded-[12px] p-4 flex flex-col gap-2">
+      <div className="flex justify-between font-['Lato',sans-serif] text-sm text-[#434B4D]">
+        <span>{label}</span><span className="font-bold">{doneSteps}/{totalSteps}</span>
+      </div>
+      <div className="h-2 rounded-full bg-[#E3E3DD] overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full bg-[#2F4A3D] transition-all" style={{ width: `${pct}%` }} />
+      </div>
     </div>
   )
 }

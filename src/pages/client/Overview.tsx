@@ -7,6 +7,7 @@ import { monthRange, currentMonthKey, todayString } from '../../lib/dateRange'
 import { ClientNav } from '../../components/client/ClientNav'
 import { ClientSidebar } from '../../components/client/ClientSidebar'
 import { FacilityLiveView } from '../../components/client/FacilityLiveView'
+import { GuideEntryCard } from '../../components/guide/GuideEntryCard'
 import { gsap, useGSAP } from '../../lib/gsap'
 
 // ─── Unread notifications badge hook ─────────────────────────────────────────
@@ -447,6 +448,8 @@ function MobileOverview({ unreadCount }: { unreadCount: number }) {
               </div>
             )}
 
+            {user?.role === 'client' && <GuideEntryCard to="/client/guide" />}
+
             {/* Quick stats */}
             <div className="flex gap-3">
               <StatTile
@@ -573,6 +576,8 @@ function DesktopOverview({ unreadCount }: { unreadCount: number }) {
                   ))}
                 </div>
               )}
+
+              {user?.role === 'client' && <GuideEntryCard to="/client/guide" />}
 
               {/* Evidence strip */}
               {data.recentEvidence.length > 0 && (
