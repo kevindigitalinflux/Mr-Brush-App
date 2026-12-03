@@ -14,19 +14,23 @@ export function CoverCandidateCard({ candidate, facilityHasStation, disabled, on
   const from = candidate.available_from?.slice(0, 5)
   const to = candidate.available_to?.slice(0, 5)
   const overnight = from && to && to < from
-  const distance = !facilityHasStation ? t('cover_facility_station_needed') : candidate.distance_km === null
-    ? t('cover_flag_location_missing')
-    : t('cover_distance_value').replace('{distance}', String(candidate.distance_km))
+  const commuteMinutes = candidate.commute_minutes ?? null
+  const hasDistance = facilityHasStation && candidate.distance_km !== null
+  const travel = commuteMinutes !== null
+    ? t('cover_commute_value').replace('{minutes}', String(commuteMinutes))
+    : hasDistance ? t('cover_distance_value').replace('{distance}', String(candidate.distance_km))
+      : t(facilityHasStation ? 'cover_flag_location_missing' : 'cover_facility_station_needed')
   const parts = [
-    { key: 'rating', known: candidate.rating_source !== 'neutral', measure: candidate.rating_source === 'neutral'
+    { key: 'rating', label: t('cover_part_rating'), known: candidate.rating_source !== 'neutral', measure: candidate.rating_source === 'neutral'
       ? t('cover_not_recorded') : `${candidate.rating_used}/5 · ${t(`cover_rating_${candidate.rating_source}`)}` },
-    { key: 'distance', known: facilityHasStation && candidate.distance_km !== null, measure: distance },
-    { key: 'english', known: candidate.english_level !== null, measure: candidate.english_level === null
+    { key: 'distance', label: t(commuteMinutes !== null ? 'cover_part_commute' : 'cover_part_distance'),
+      known: commuteMinutes !== null || hasDistance, measure: travel },
+    { key: 'english', label: t('cover_part_english'), known: candidate.english_level !== null, measure: candidate.english_level === null
       ? t('cover_not_recorded') : `${candidate.english_level}/5` },
   ] as const
 
   return (
-    <CoverPersonRow name={candidate.display_name} kind={t(`cover_kind_${candidate.candidate_kind}`)} summary={distance}
+    <CoverPersonRow name={candidate.display_name} kind={t(`cover_kind_${candidate.candidate_kind}`)} summary={travel}
       leading={<label className="flex min-h-14 w-11 shrink-0 cursor-pointer items-center justify-center">
         <input type="checkbox" className="h-4 w-4 accent-[#2F4A3D]" checked={candidate.included} disabled={disabled}
           aria-label={`${t('cover_include')} · ${candidate.display_name}`} onChange={(event) => onChange(event.target.checked)} />
@@ -37,13 +41,13 @@ export function CoverCandidateCard({ candidate, facilityHasStation, disabled, on
       {(candidate.location_label || candidate.location_source === 'area') &&
         <p className="break-words text-sm text-[#434B4D]">{candidate.location_label ?? t('cover_approximate_area')}</p>}
       <dl className="grid gap-2 sm:grid-cols-3">
-        {parts.map(({ key, known, measure }) => (
+        {parts.map(({ key, label, known, measure }) => (
           <div key={key} className="min-w-0 space-y-1">
-            <dt className="text-sm font-semibold">{t(`cover_part_${key}`)}</dt>
+            <dt className="text-sm font-semibold">{label}</dt>
             <dd className="text-sm text-[#434B4D]">
               {measure}
               {known && <meter className="block w-full accent-[#2F4A3D]" min={0} max={1} value={candidate.score_parts[key]}
-                aria-label={t(`cover_part_${key}`)} />}
+                aria-label={label} />}
             </dd>
           </div>
         ))}

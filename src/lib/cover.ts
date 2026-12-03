@@ -58,6 +58,7 @@ export type Candidate = Availability & {
   rating_used: number
   rating_source: 'recent' | 'manual' | 'neutral'
   distance_km: number | null
+  commute_minutes: number | null
   english_level: number | null
   flags: string[]
   score_parts: { rating: number; distance: number; english: number }
