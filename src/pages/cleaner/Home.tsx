@@ -1,6 +1,6 @@
 import { todayString } from '../../lib/dateRange'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { SignOutConfirmButton } from '../../components/SignOutConfirmButton'
 import { BottomNav } from '../../components/BottomNav'
@@ -266,6 +266,15 @@ function DesktopJobCard({ job, onPress }: { job: DisplayJob; onPress: () => void
 
 // ─── Desktop Home ─────────────────────────────────────────────────────────────
 
+function MyPhotoCard() {
+  const t = useTranslation()
+  return (
+    <Link to="/cleaner/photo" className="flex min-h-12 items-center rounded-[12px] border border-[#D0CFCA] bg-white px-4 font-semibold text-[#1A1C19] hover:bg-[#F4F4EE]">
+      {t('staff_my_photo')}
+    </Link>
+  )
+}
+
 function DesktopHome() {
   const { user } = useApp()
   const navigate = useNavigate()
@@ -316,6 +325,7 @@ function DesktopHome() {
 
           <TutorialVideo />
           <GuideEntryCard to="/cleaner/guide" />
+          <MyPhotoCard />
 
           <div>
             <div className="dh-section flex items-center justify-between mb-5">
@@ -408,6 +418,7 @@ function MobileHome() {
           <div className="w-full px-6 flex flex-col gap-4">
             <TutorialVideo />
             <GuideEntryCard to="/cleaner/guide" />
+            <MyPhotoCard />
           </div>
 
           <div className="home-heading w-full px-6 pt-4">

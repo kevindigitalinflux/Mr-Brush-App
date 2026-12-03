@@ -16,6 +16,7 @@ import { ShiftHistory } from './pages/cleaner/ShiftHistory'
 import { ShiftDetail } from './pages/cleaner/ShiftDetail'
 import { Notifications } from './pages/cleaner/Notifications'
 import { Guide } from './pages/cleaner/Guide'
+import { MyPhoto } from './pages/cleaner/MyPhoto'
 import { SupervisorGuide } from './pages/supervisor/Guide'
 import { NotificationDetail } from './pages/cleaner/NotificationDetail'
 import { CleanerPay } from './pages/cleaner/CleanerPay'
@@ -69,6 +70,7 @@ export default function App() {
             <Route path="/cleaner/notifications/:id" element={<NotificationDetail />} />
             <Route path="/cleaner/pay" element={<CleanerPay />} />
             <Route path="/cleaner/guide" element={<Guide />} />
+            <Route path="/cleaner/photo" element={<MyPhoto />} />
             <Route path="/cleaner/offline-queued" element={<ZoneOfflineQueued />} />
             {/* Supervisor */}
             <Route path="/supervisor/dashboard" element={<Dashboard />} />
