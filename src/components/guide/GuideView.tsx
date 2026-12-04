@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useApp } from '../../context/AppContext'
+import { useCleanerGuide, useSavedGuidePhotos } from '../../hooks/useCleanerGuide'
 import { useTranslation } from '../../lib/useTranslation'
 import { ImageViewer } from '../ImageViewer'
 import { GuideSection } from './GuideSection'
 import { readGuideLang, saveGuideLang, TASK_SORT_START, useFacilityGuide, useGuideChecks } from '../../lib/facilityGuide'
-import type { GuideLang } from '../../lib/facilityGuide'
+import type { GuideLang, GuideSectionData } from '../../lib/facilityGuide'
 
 const LANG_BUTTONS: { code: GuideLang; label: string }[] = [
   { code: 'en', label: 'English' },
@@ -23,18 +24,37 @@ function Notice({ title, body }: { title: string; body: string }) {
 /** Shows the facility guide with optional daily checks for staff. */
 export function GuideView() {
   const { user } = useApp()
-  return user?.role === 'client' ? <GuideContent /> : <StaffGuide userId={user?.id} />
+  if (user?.role === 'cleaner') return <CleanerGuide key={user.id} userId={user.id} />
+  return user?.role === 'client' ? <OnlineGuide userId={user.id} /> : <StaffGuide userId={user?.id} />
 }
 
 function StaffGuide({ userId }: { userId: string | undefined }) {
   const checks = useGuideChecks(userId)
-  return <GuideContent checks={checks} />
+  return <OnlineGuide userId={userId} checks={checks} />
 }
 
-function GuideContent({ checks }: { checks?: ReturnType<typeof useGuideChecks> }) {
-  const { user, language } = useApp()
+type GuideData = ReturnType<typeof useFacilityGuide> & { savedAt?: number; expired?: boolean }
+type GuideChecks = ReturnType<typeof useGuideChecks>
+
+function CleanerGuide({ userId }: { userId: string }) {
+  const checks = useGuideChecks(userId)
+  const { copy, source } = useCleanerGuide()
+  const photoUrls = useSavedGuidePhotos(copy?.photos)
+  return <GuideContent checks={checks} data={{
+    sections: copy?.sections ?? [], photoUrls, loading: source === 'loading', error: source === 'error',
+    savedAt: source === 'saved' ? copy?.savedAt : undefined, expired: source === 'expired',
+  }} />
+}
+
+function OnlineGuide({ userId, checks }: { userId?: string; checks?: GuideChecks }) {
+  const data = useFacilityGuide(userId)
+  return <GuideContent checks={checks} data={data} />
+}
+
+function GuideContent({ checks, data }: { checks?: GuideChecks; data: GuideData }) {
+  const { language } = useApp()
   const t = useTranslation()
-  const { sections, photoUrls, loading, error } = useFacilityGuide(user?.id)
+  const { sections, photoUrls, loading, error, savedAt, expired } = data
   const [lang, setLang] = useState<GuideLang>(() => checks ? readGuideLang(language) : 'en')
   const [photo, setPhoto] = useState<string | null>(null)
 
@@ -51,11 +71,20 @@ function GuideContent({ checks }: { checks?: ReturnType<typeof useGuideChecks> }
   ))
 
   if (loading) return <div className="flex flex-col gap-3">{[1, 2, 3].map((i) => <div key={i} className="h-[72px] bg-white border border-[#D0CFCA] rounded-[12px] animate-pulse" />)}</div>
+  if (expired) return <Notice title={t('guide_expired_title')} body={t('guide_expired_body')} />
   if (error) return <Notice title={t('guide_error_title')} body={t('guide_error_body')} />
   if (sections.length === 0) return <Notice title={t('guide_empty_title')} body={t('guide_empty_body')} />
 
   return (
     <div className="flex flex-col gap-6">
+      {savedAt !== undefined && (
+        <div role="status" className="rounded-lg bg-[#F1DEAD] px-3 py-2 text-sm text-[#6F613A]">
+          <p>{t('guide_offline_saved')}</p>
+          <p>{t('guide_offline_date').replace('{date}', new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+            dateStyle: 'medium',
+          }).format(savedAt))}</p>
+        </div>
+      )}
       <div className="flex gap-2" role="group" aria-label={t('guide_language')}>
         {LANG_BUTTONS.map((b) => (
           <button key={b.code} onClick={() => chooseLang(b.code)} aria-pressed={lang === b.code}
@@ -76,13 +105,13 @@ function GuideContent({ checks }: { checks?: ReturnType<typeof useGuideChecks> }
         {render(tasks)}
       </div>
 
-      {photo && <ImageViewer src={photo} onClose={() => setPhoto(null)} />}
+      {photo && Object.values(photoUrls).includes(photo) && <ImageViewer src={photo} onClose={() => setPhoto(null)} />}
     </div>
   )
 }
 
 function GuideProgress({ tasks, done, label }: {
-  tasks: ReturnType<typeof useFacilityGuide>['sections']; done: Set<string>; label: string
+  tasks: GuideSectionData[]; done: Set<string>; label: string
 }) {
   const totalSteps = tasks.reduce((n, s) => n + s.steps.length, 0)
   const doneSteps = tasks.reduce((n, s) => n + s.steps.filter((_, i) => done.has(`${s.slug}:${i}`)).length, 0)

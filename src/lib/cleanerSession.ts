@@ -16,6 +16,16 @@ export function storedSessionUserId(): string | null {
   }
 }
 
+/** Ends the local cleaner session even if Supabase cannot be reached for sign-out. */
+export async function signOutCleaner(scope: 'global' | 'local' = 'global') {
+  if (navigator.onLine) {
+    const result = await supabase.auth.signOut({ scope }).catch(() => null)
+    if (result && !result.error) return
+  }
+  localStorage.removeItem(authStorageKey)
+  await supabase.auth.signOut({ scope: 'local' })
+}
+
 async function loadLiveProfile(signal: AbortSignal) {
   const { data: { session }, error: authError } = await supabase.auth.getSession()
   if (authError && isAuthRetryableFetchError(authError)) throw authError
