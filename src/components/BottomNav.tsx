@@ -71,10 +71,11 @@ function NavItem({
 }
 
 /** Persistent bottom navigation bar shared across cleaner screens. */
-export function BottomNav({ active }: { active: NavTab }) {
+export function BottomNav({ active, unreadCount: suppliedCount }: { active: NavTab; unreadCount?: number }) {
   const navigate = useNavigate()
   const t = useTranslation()
-  const unreadCount = useUnreadNotifCount()
+  const localCount = useUnreadNotifCount(suppliedCount === undefined)
+  const unreadCount = suppliedCount ?? localCount
   return (
     <div className="fixed bottom-0 left-0 right-0 max-w-[480px] mx-auto bg-white border-t border-[#C3C8C2] flex items-center px-3 pt-[14px] pb-4 z-50">
       <NavItem

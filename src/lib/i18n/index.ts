@@ -234,6 +234,9 @@ export const strings: Record<Language, Record<string, string>> = {
     nav_history: 'History',
     nav_pay: 'Pay',
     nav_notifications: 'Notifications',
+    header_unread_notifications: 'Notifications ({count} unread)',
+    header_sign_out: 'Sign out',
+    header_sign_out_confirm: 'Sign out of your account?',
 
     // Generic states
     loading: 'Loading…',
@@ -842,6 +845,9 @@ export const strings: Record<Language, Record<string, string>> = {
     nav_history: 'Historial',
     nav_pay: 'Pago',
     nav_notifications: 'Avisos',
+    header_unread_notifications: 'Avisos sin leer: {count}',
+    header_sign_out: 'Cerrar sesión',
+    header_sign_out_confirm: '¿Quieres cerrar sesión?',
 
     // Generic states
     loading: 'Cargando…',
@@ -1445,6 +1451,9 @@ export const strings: Record<Language, Record<string, string>> = {
     nav_history: 'Histórico',
     nav_pay: 'Pagamento',
     nav_notifications: 'Avisos',
+    header_unread_notifications: 'Avisos por ler: {count}',
+    header_sign_out: 'Sair',
+    header_sign_out_confirm: 'Queres terminar a sessão?',
 
     // Generic states
     loading: 'Carregando…',

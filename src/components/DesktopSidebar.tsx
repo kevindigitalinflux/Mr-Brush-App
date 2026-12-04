@@ -9,7 +9,7 @@ import { useUnreadNotifCount } from '../hooks/useUnreadNotifCount'
 
 type NavKey = 'jobs' | 'history' | 'notifications' | 'pay'
 
-interface Props { active: NavKey }
+interface Props { active: NavKey; unreadCount?: number }
 
 const NAV: { key: NavKey; labelKey: string; path: string; icon: () => React.ReactElement }[] = [
   { key: 'jobs',          labelKey: 'nav_jobs',          path: '/cleaner/home',          icon: BriefcaseIcon },
@@ -100,11 +100,12 @@ function CheckIcon() {
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
 
 /** Persistent left navigation for all cleaner desktop screens. */
-export function DesktopSidebar({ active }: Props) {
+export function DesktopSidebar({ active, unreadCount: suppliedCount }: Props) {
   const { user, language, setLanguage } = useApp()
   const navigate = useNavigate()
   const t = useTranslation()
-  const unreadCount = useUnreadNotifCount()
+  const localCount = useUnreadNotifCount(suppliedCount === undefined)
+  const unreadCount = suppliedCount ?? localCount
   const [langOpen, setLangOpen] = useState(false)
   const langRef = useRef<HTMLDivElement>(null)
 

@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
-import { SignOutConfirmButton } from '../../components/SignOutConfirmButton'
-import { LanguageDropdown } from '../../components/LanguageDropdown'
-import { ProfileHeaderLink } from '../../components/PortalHeaderLinks'
+import { PortalHeader } from '../../components/PortalHeader'
 import { supabase } from '../../lib/supabase'
 import { monthRange, currentMonthKey, todayString } from '../../lib/dateRange'
 import { ClientNav } from '../../components/client/ClientNav'
@@ -46,30 +44,6 @@ function useUnreadNotifCount(userId: string | undefined): number {
   }, [userId])
 
   return count
-}
-
-// ─── Bell button ──────────────────────────────────────────────────────────────
-
-function BellButton({ unread, onClick }: { unread: number; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-label={unread > 0 ? `${unread} unread notifications` : 'Notifications'}
-      className="relative w-10 h-10 flex items-center justify-center rounded-full hover:bg-[#E8E7E2] transition-colors shrink-0"
-    >
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" stroke="#3D3B3A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M13.73 21a2 2 0 0 1-3.46 0" stroke="#3D3B3A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      {unread > 0 && (
-        <span className="absolute top-1 right-1 min-w-[16px] h-4 bg-[#BA1A1A] rounded-full flex items-center justify-center px-1">
-          <span className="text-white text-[9px] font-bold leading-none">
-            {unread > 9 ? '9+' : unread}
-          </span>
-        </span>
-      )}
-    </button>
-  )
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -403,40 +377,12 @@ function MobileOverview({ unreadCount, team }: { unreadCount: number; team: Over
       .from('.ov-ev-card',   { opacity: 0, x: 16, duration: 0.3, stagger: 0.07 }, '-=0.1')
   }, { scope: containerRef, dependencies: [data.loading] })
 
-  const greeting = (() => {
-    const h = new Date().getHours()
-    if (h < 12) return 'Good morning'
-    if (h < 17) return 'Good afternoon'
-    return 'Good evening'
-  })()
-
   return (
     <div className="fixed inset-0 bg-[#F5F4EF] overflow-y-auto">
       <div ref={containerRef} className="w-full max-w-[480px] mx-auto px-6 pt-10 pb-[100px]">
 
         {/* Header */}
-        <div className="ov-heading flex items-start justify-between gap-2 mb-7">
-          <div className="min-w-0 break-words">
-            <p className="font-['Lato',sans-serif] text-[14px] text-[#737874]">{greeting},</p>
-            <h1 className="font-['Poppins',sans-serif] font-bold text-[28px] text-[#3D3B3A] leading-[1.1] tracking-[-0.4px]">
-              {user?.name?.split(' ')[0] ?? 'there'}
-            </h1>
-            <p className="font-['Lato',sans-serif] text-[12px] text-[#9A9A94] mt-1 tracking-[0.5px]">
-              {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2 mt-1">
-            <LanguageDropdown />
-            <BellButton unread={unreadCount} onClick={() => navigate('/client/notifications')} />
-            <ProfileHeaderLink role="client" />
-            <SignOutConfirmButton triggerClassName="w-10 h-10 rounded-full flex items-center justify-center text-[#9A9A94] hover:bg-[#E8E7E2] transition-colors">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                <path d="M16 17l5-5-5-5M21 12H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </SignOutConfirmButton>
-          </div>
-        </div>
+        <PortalHeader role="client" unread={unreadCount} className="ov-heading mb-7" />
 
         {data.loading ? <Skeleton /> : (
           <div className="flex flex-col gap-5">
@@ -522,10 +468,6 @@ function DesktopOverview({ unreadCount, team }: { unreadCount: number; team: Ove
       .from('.ov-ev-card',   { opacity: 0, x: 16, duration: 0.3, stagger: 0.07 }, '-=0.1')
   }, { scope: containerRef, dependencies: [data.loading] })
 
-  const dateStr = new Date().toLocaleDateString('en-GB', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  }).toUpperCase()
-
   return (
     <div className="min-h-screen bg-[#F5F4EF]">
       <ClientSidebar active="overview" complaintsCount={data.openComplaintCount} />
@@ -533,22 +475,7 @@ function DesktopOverview({ unreadCount, team }: { unreadCount: number; team: Ove
         <div ref={containerRef} className="max-w-5xl mx-auto px-10 py-10 flex flex-col gap-8">
 
           {/* Header */}
-          <div className="ov-heading flex items-end justify-between">
-            <div>
-              <p className="font-['Lato',sans-serif] text-[#737874] text-lg">Welcome back,</p>
-              <h1 className="font-['Poppins',sans-serif] font-bold text-[44px] text-[#3D3B3A] leading-[1.1] tracking-[-1px]">
-                {user?.name?.split(' ')[0] ?? 'there'}
-              </h1>
-            </div>
-            <div className="flex shrink-0 items-center gap-3 mb-2">
-              <span className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.4px] text-[#737874]">
-                {dateStr}
-              </span>
-              <LanguageDropdown />
-              <BellButton unread={unreadCount} onClick={() => navigate('/client/notifications')} />
-              <ProfileHeaderLink role="client" />
-            </div>
-          </div>
+          <PortalHeader role="client" desktop unread={unreadCount} className="ov-heading" />
 
           {data.loading ? (
             <div className="flex flex-col gap-6">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useProfilePhoto } from '../context/profilePhoto'
 import { shrinkAvatar } from '../lib/shrinkAvatar'
 import { downloadStaffPhoto, readMyProfilePhotoPath, readStaffPhotoPath, saveStaffPhoto, StaffPhotoTooLargeError } from '../lib/staffPhotos'
 import { useTranslation } from '../lib/useTranslation'
@@ -11,6 +12,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, superv
   companyId: string; profileId: string; name: string; roleLabel?: string; supervisor?: boolean
 }) {
   const t = useTranslation()
+  const { update: updateHeaderPhoto } = useProfilePhoto()
   const mounted = useRef(false)
   const [current, setCurrent] = useState<{ url: string | null; failed: boolean }>()
   const [draft, setDraft] = useState<{ blob: Blob; url: string } | null>(null)
@@ -77,6 +79,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, superv
     setError(null)
     try {
       await saveStaffPhoto(companyId, profileId, draft.blob)
+      if (!editingCleaner) updateHeaderPhoto(profileId, draft.blob)
       setDraft(null)
       setSaved(true)
       setRevision((value) => value + 1)
