@@ -564,7 +564,7 @@ Detail and history: `docs/HANDOFF.md` (authoritative, newest at the bottom). Cov
 
 **Storage and plan:** about 377 MB used on the free 1 GB plan (evidence photos 214 MB, videos 160 MB). The Pro upgrade was not needed; Kevin chose to measure usage first. Free-plan limits to remember: no backups, no point-in-time recovery.
 
-**Data and accounts:** `C0003` and `C0008` were deleted entirely (names, pay records, payslips and file paths are kept in `private_archive.deleted_accounts`, unreachable from the app API). `C0004` (Kevin's own cleaner account) is enabled for cover for testing only: switch it off afterwards. Demo Cleaner `C0005` has a TEST job on 2026-12-04 at F0002 (jobs.notes starts with "TEST shift") for the offline-photo check. Phone numbers live only in the database.
+**Data and accounts:** `C0003` and `C0008` were deleted entirely (names, pay records, payslips and file paths are kept in `private_archive.deleted_accounts`, unreachable from the app API). `C0004` (Kevin's own cleaner account) is the ONLY person switched on for cover (all other cleaners have `available_for_cover = false` and all 12 pool contacts are inactive) so SMS tests can reach only Kevin; restore SQL is in `docs/HANDOFF.md` (2026-12-04 evening). Demo Cleaner `C0005` has a TEST job on 2026-12-04 at F0002 (jobs.notes starts with "TEST shift") for the offline-photo check. Phone numbers live only in the database.
 
 **In progress / next**
 - DONE 2026-12-04: the profiles policy now lets a client read only cleaners who worked at the client's own facilities (helper `client_can_see_cleaner`; SQL in `docs/sql/2026-12-04-client-reads-assigned-cleaners.sql`).
