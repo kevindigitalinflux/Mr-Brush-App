@@ -3,21 +3,13 @@ import { useApp } from '../context/AppContext'
 import { gsap } from '../lib/gsap'
 import type { Language } from '../lib/i18n'
 import { useTranslation } from '../lib/useTranslation'
+import { HeaderGlobe, HeaderIconButton } from './HeaderIconButton'
 
 const LANG_OPTIONS: { code: Language; label: string; flag: string }[] = [
   { code: 'en', label: 'English', flag: '🇬🇧' },
   { code: 'es', label: 'Español', flag: '🇪🇸' },
   { code: 'pt', label: 'Português', flag: '🇧🇷' },
 ]
-
-function GlobeIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" stroke="#434844" strokeWidth="2" />
-      <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" stroke="#434844" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  )
-}
 
 function CheckSmall() {
   return (
@@ -28,7 +20,7 @@ function CheckSmall() {
 }
 
 /** Lets portal users change their language from the header. */
-export function LanguageDropdown() {
+export function LanguageDropdown({ desktop }: { desktop: boolean }) {
   const t = useTranslation()
   const { language, setLanguage } = useApp()
   const [open, setOpen] = useState(false)
@@ -55,12 +47,11 @@ export function LanguageDropdown() {
       setOpen(false)
       containerRef.current?.querySelector('button')?.focus()
     }}>
-      <button onClick={() => setOpen((p) => !p)} aria-label={t('sv_language_label')} aria-expanded={open}
-        className="w-10 h-10 rounded-full bg-white border border-[#C3C8C2] flex items-center justify-center cursor-pointer hover:bg-[#F4F4EE] transition-colors">
-        <GlobeIcon />
-      </button>
+      <HeaderIconButton onClick={() => setOpen((p) => !p)} aria-label={t('sv_language_label')} aria-expanded={open}>
+        <HeaderGlobe />
+      </HeaderIconButton>
       {open && (
-        <div ref={dropdownRef} className="absolute right-0 top-12 bg-white border border-[#D0CFCA] rounded-[12px] shadow-lg overflow-hidden min-w-[160px] origin-top-right">
+        <div ref={dropdownRef} className={`absolute top-12 min-w-[160px] overflow-hidden rounded-[12px] border border-[#D0CFCA] bg-white shadow-lg ${desktop ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}>
           {LANG_OPTIONS.map((opt) => (
             <button key={opt.code} onClick={() => { setLanguage(opt.code); setOpen(false) }}
               aria-pressed={language === opt.code}

@@ -2,16 +2,15 @@ import { todayString } from '../../lib/dateRange'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
-import { SignOutConfirmButton } from '../../components/SignOutConfirmButton'
+import { PortalHeader } from '../../components/PortalHeader'
 import { BottomNav } from '../../components/BottomNav'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
-import { LanguageDropdown } from '../../components/LanguageDropdown'
-import { CleanerNotificationsLink, ProfileHeaderLink } from '../../components/PortalHeaderLinks'
 import { TutorialVideo } from '../../components/cleaner/TutorialVideo'
 import { GuideEntryCard } from '../../components/guide/GuideEntryCard'
 import { supabase } from '../../lib/supabase'
 import { useTranslation } from '../../lib/useTranslation'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
+import { useUnreadNotifCount } from '../../hooks/useUnreadNotifCount'
 import { gsap, useGSAP } from '../../lib/gsap'
 
 type JobStatus = 'not_started' | 'in_progress' | 'completed'
@@ -207,9 +206,7 @@ function DesktopHome() {
   const containerRef = useRef<HTMLDivElement>(null)
   const t = useTranslation()
 
-  const h = new Date().getHours()
-  const greetingKey = h < 12 ? 'good_morning' : h < 18 ? 'good_afternoon' : 'good_evening'
-  const dateStr = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()
+  const unreadCount = useUnreadNotifCount()
 
   useGSAP(() => {
     if (loading) return
@@ -222,24 +219,11 @@ function DesktopHome() {
 
   return (
     <div className="min-h-screen bg-[#F4F4EE]">
-      <DesktopSidebar active="jobs" />
+      <DesktopSidebar active="jobs" unreadCount={unreadCount} />
       <main className="pl-60">
         <div ref={containerRef} className="max-w-5xl mx-auto px-10 py-10 flex flex-col gap-10">
 
-          <div className="dh-header flex items-start justify-between">
-            <div>
-              <h1 className="font-['Poppins',sans-serif] font-bold text-[44px] text-[#1A1C19] leading-[1.1] tracking-[-1px]">
-                {t(greetingKey)}, {user?.name ?? 'Cleaner'}
-              </h1>
-              <p className="font-['Lato',sans-serif] text-[#737874] text-lg mt-1">{t('home_overview')}</p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.4px] text-[#737874] mr-1">{dateStr}</span>
-              <LanguageDropdown />
-              <CleanerNotificationsLink />
-              <ProfileHeaderLink role="cleaner" />
-            </div>
-          </div>
+          <PortalHeader role="cleaner" desktop unread={unreadCount} className="dh-header" />
 
           {loading ? (
             <div className="grid grid-cols-3 gap-6">
@@ -293,9 +277,7 @@ function MobileHome() {
   const t = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
 
-  const h = new Date().getHours()
-  const greetingKey = h < 12 ? 'good_morning' : h < 18 ? 'good_afternoon' : 'good_evening'
-  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', month: 'long', day: 'numeric' })
+  const unreadCount = useUnreadNotifCount()
   const zonesRing = doneZones === totalZones && totalZones > 0 ? 'black' : doneZones > 0 ? 'yellow' : 'gray'
 
   useGSAP(() => {
@@ -310,27 +292,9 @@ function MobileHome() {
   return (
     <div className="fixed inset-0 bg-[#F4F4EE] overflow-y-auto">
       <div ref={containerRef} className="w-full max-w-[480px] mx-auto pb-[100px]">
-        <div className="flex flex-col gap-4 pt-8">
+        <div className="flex flex-col gap-4 pt-10">
 
-          <div className="home-greeting w-full px-6 flex items-start justify-between gap-2">
-            <div className="min-w-0 break-words">
-              <h2 className="font-['Poppins',sans-serif] font-semibold text-[32px] tracking-[-0.32px] text-[#1A1C19] leading-[38px]">
-                {t(greetingKey)},<br />{user?.name ?? 'Cleaner'}
-              </h2>
-              <span className="font-['Lato',sans-serif] text-base text-[#6B5D36]">{today}</span>
-            </div>
-            <div className="flex shrink-0 items-center gap-2 mt-1">
-              <LanguageDropdown />
-              <CleanerNotificationsLink />
-              <ProfileHeaderLink role="cleaner" />
-              <SignOutConfirmButton triggerClassName="w-10 h-10 rounded-full bg-white border border-[#C3C8C2] flex items-center justify-center text-[#6B5D36] hover:bg-[#F4F4EE] transition-colors">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                  <path d="M16 17l5-5-5-5M21 12H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </SignOutConfirmButton>
-            </div>
-          </div>
+          <PortalHeader role="cleaner" unread={unreadCount} className="home-greeting px-6" />
 
           <div className="home-stats w-full px-6">
             {loading ? (
@@ -387,7 +351,7 @@ function MobileHome() {
 
         </div>
       </div>
-      <BottomNav active="jobs" />
+      <BottomNav active="jobs" unreadCount={unreadCount} />
     </div>
   )
 }

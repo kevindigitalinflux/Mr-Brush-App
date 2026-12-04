@@ -296,3 +296,11 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Merged to main: 49166df (purge, with i18n and Overview conflicts resolved by keeping both sides) and 7a5c840 (profile). Checks: tsc, 21 of 21 tests, build; ESLint shows the same 4 pre-existing errors in Evidence.tsx and EvidenceFeed.tsx as the live version. Checkpoint tag before: `pre-profile-purge-20261204` (live was 3ca6dd9).
 - Lesson recorded: a SQL trial cannot reproduce Storage operation labels. Use the logs (storage_logs, operation field) and test real uploads before calling Storage-policy work done.
 - Open: Kevin's real upload tests in all three portals; retention switch-on later; narrow the "any client reads all cleaners' names" policy; delete comparison images in Downloads; Journey client answers; the two older tidy-ups (maintenance cleaner groups for later).
+
+## 2026-12-04 (Codex) Shared portal headers
+
+- Branch `feature/portal-header` starts at main `cd009d4`. Cleaner Home, supervisor Dashboard, and client Overview share the supervisor header typography, first name, and 40 px controls. Unread counts retain their data sources and use the same red badge. Cleaner Home shares its count with the existing navigation.
+- The supervisor mobile language control still opens the sheet. The other headers use the dropdown. All desktop headers place the date beside the controls. Cleaner and client mobile show the date below the name, and supervisor mobile keeps its existing header without a date.
+- The profile icon uses one signed-in account's cached avatar in memory. It uses the existing self photo RPC and authenticated Storage download. A successful self photo save replaces the header image with the saved JPEG immediately. Signing out revokes the image URL. The profile editor's preview and retry flow stays in place.
+- TypeScript, all 21 tests, the production build, and ESLint on changed files passed. Chromium captured 24 screenshots with the supplied long-name fixture, with and without a photo, at 320, 390, 480, and 1440 px. The images are in `C:/Users/kevin/Downloads/Mr Brush portal header QA.zip`. Synthetic checks covered layout, unread badges, language controls, notification routes, one cached header download, photo replacement, and cleanup on sign-out.
+- Live Storage was not exercised. No SQL changes, push, or merge occurred.
