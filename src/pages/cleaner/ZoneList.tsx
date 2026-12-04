@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
-import { supabase } from '../../lib/supabase'
+import { SavedWorkNotice } from '../../components/cleaner/SavedWorkNotice'
+import { useCleanerJob, useQueuedZones } from '../../hooks/useCleanerWork'
 import { useTranslation } from '../../lib/useTranslation'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
@@ -9,7 +10,7 @@ import { useIsDesktop } from '../../hooks/useIsDesktop'
 
 // ─── Types & styles ──────────────────────────────────────────────────────────
 
-type ZoneStatus = 'not_started' | 'in_progress' | 'completed' | 'flagged_no_photo'
+type ZoneStatus = 'not_started' | 'in_progress' | 'completed' | 'flagged_no_photo' | 'queued'
 
 interface DisplayZone {
   id: string
@@ -24,6 +25,7 @@ const DONE_STATUSES = new Set<ZoneStatus>(['completed', 'flagged_no_photo'])
 const ZONE_STYLES: Record<ZoneStatus, {
   accent: string; badge: string; badgeText: string; border: string; opacity: string
 }> = {
+  queued:           { accent: 'bg-[#B8A77A]', badge: 'bg-[#F1DEAD]', badgeText: 'text-[#6F613A]', border: 'border border-[#B8A77A]', opacity: '' },
   completed:        { accent: 'bg-black',     badge: 'bg-black',     badgeText: 'text-white',     border: 'border border-[#C3C8C2]', opacity: ''           },
   flagged_no_photo: { accent: 'bg-[#B8A77A]', badge: 'bg-[#F1DEAD]', badgeText: 'text-[#6F613A]', border: 'border border-[#B8A77A]', opacity: ''           },
   in_progress:      { accent: 'bg-[#B8A77A]', badge: 'bg-[#F1DEAD]', badgeText: 'text-[#6F613A]', border: 'border border-[#B8A77A]', opacity: ''           },
@@ -53,103 +55,33 @@ function PriorityIcon() {
 function useZoneListData() {
   const { jobId } = useParams<{ jobId: string }>()
   const navigate = useNavigate()
-  const { user, completedZones } = useApp()
+  const { completedZones } = useApp()
   const t = useTranslation()
-  const [zones, setZones] = useState<DisplayZone[]>([])
-  const [siteName, setSiteName] = useState('')
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    if (!user || !jobId) return
-
-    async function load() {
-      setLoading(true)
-
-      // Parallel: cleaner's zones for this job + job's facility id
-      const [zonesRes, jobRes] = await Promise.all([
-        supabase
-          .from('job_zones')
-          .select('id, zone_name, notes, status, priority')
-          .eq('job_id', jobId)
-          .eq('cleaner_id', user!.id)
-          .neq('status', 'deleted')
-          .order('priority', { ascending: false })
-          .order('created_at', { ascending: true }),
-        supabase
-          .from('jobs')
-          .select('facility_id')
-          .eq('id', jobId)
-          .single(),
-      ])
-
-      // Facility name (depends on job result)
-      if (jobRes.data) {
-        const { data: fac } = await supabase
-          .from('facilities')
-          .select('name')
-          .eq('id', (jobRes.data as { facility_id: string }).facility_id)
-          .single()
-        setSiteName((fac as { name: string } | null)?.name ?? 'Site')
-      }
-
-      const validStatuses = ['not_started', 'in_progress', 'completed', 'flagged_no_photo'] as const
-
-      setZones(
-        (zonesRes.data ?? []).map((z) => {
-          const row = z as { id: string; zone_name: string; notes: string | null; status: string | null; priority: boolean }
-          const status: ZoneStatus = validStatuses.includes(row.status as ZoneStatus)
-            ? (row.status as ZoneStatus)
-            : 'not_started'
-          return { id: row.id, name: row.zone_name, notes: row.notes ?? '', status, priority: row.priority }
-        })
-      )
-      setLoading(false)
-    }
-
-    void load()
-  }, [user, jobId])
-
-  // Realtime: update zone card when n8n writes the status change to the DB
-  useEffect(() => {
-    if (!user || !jobId) return
-    const validStatuses = ['not_started', 'in_progress', 'completed', 'flagged_no_photo'] as const
-    const channel = supabase
-      .channel(`zone-list-${jobId}`)
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'job_zones',
-        filter: `job_id=eq.${jobId}`,
-      }, (payload) => {
-        const updated = payload.new as { id: string; status: string }
-        const status: ZoneStatus = validStatuses.includes(updated.status as ZoneStatus)
-          ? (updated.status as ZoneStatus)
-          : 'not_started'
-        setZones((prev) => prev.map((z) => z.id === updated.id ? { ...z, status } : z))
-      })
-      .subscribe()
-    return () => { void supabase.removeChannel(channel) }
-  }, [user, jobId])
-
-  // Merge optimistic completions — show zones as completed immediately after submission,
-  // before n8n has processed the webhook and updated the DB
-  const displayZones = zones.map((z) =>
-    completedZones.has(z.id) && !DONE_STATUSES.has(z.status)
-      ? { ...z, status: 'completed' as ZoneStatus }
-      : z
-  )
-
-  const totalZones = displayZones.length
-  const doneZones = displayZones.filter((z) => DONE_STATUSES.has(z.status)).length
-  const allDone = totalZones > 0 && doneZones === totalZones
-  const progressPct = totalZones > 0 ? (doneZones / totalZones) * 100 : 0
-
-  return { jobId, navigate, zones: displayZones, totalZones, doneZones, allDone, progressPct, siteName, loading, t }
+  const { job, source } = useCleanerJob(jobId)
+  const queued = useQueuedZones(jobId)
+  const zones: DisplayZone[] = (job?.zones ?? []).map((zone) => {
+    let status: ZoneStatus = 'not_started'
+    if (zone.status === 'completed' || zone.status === 'flagged_no_photo') status = zone.status
+    else if (completedZones.has(zone.id)) status = 'completed'
+    else if (queued?.has(zone.id)) status = 'queued'
+    else if (zone.status === 'in_progress') status = 'in_progress'
+    return { ...zone, status }
+  })
+  const totalZones = zones.length
+  const doneZones = zones.filter((zone) => DONE_STATUSES.has(zone.status)).length
+  return {
+    jobId, navigate, zones, totalZones, doneZones,
+    allDone: job !== undefined && totalZones > 0 && doneZones === totalZones,
+    progressPct: totalZones > 0 ? (doneZones / totalZones) * 100 : 0,
+    siteName: job?.siteName, loading: source === 'loading', source,
+    noZones: source === 'live' && !job, t,
+  }
 }
 
 // ─── ZoneCard ────────────────────────────────────────────────────────────────
 
 function getStatusLabel(status: ZoneStatus, t: (k: string) => string): string {
+  if (status === 'queued') return t('offline_zone_queued')
   if (status === 'completed') return t('completed')
   if (status === 'not_started') return t('not_started')
   if (status === 'in_progress') return t('in_progress')
@@ -160,22 +92,22 @@ function ZoneCard({ zone, jobId }: { zone: DisplayZone; jobId: string }) {
   const navigate = useNavigate()
   const t = useTranslation()
   const s = ZONE_STYLES[zone.status]
-  const isDone = DONE_STATUSES.has(zone.status)
+  const locked = DONE_STATUSES.has(zone.status) || zone.status === 'queued'
 
   function handlePress() {
-    if (!isDone) navigate(`/cleaner/job/${jobId}/zone/${zone.id}`)
+    if (!locked) navigate(`/cleaner/job/${jobId}/zone/${zone.id}`)
   }
 
   return (
     <div
       onClick={handlePress}
-      role={!isDone ? 'button' : undefined}
-      tabIndex={!isDone ? 0 : undefined}
+      role={!locked ? 'button' : undefined}
+      tabIndex={!locked ? 0 : undefined}
       onKeyDown={(e) => e.key === 'Enter' && handlePress()}
       className={[
         'zone-card relative flex items-stretch overflow-hidden rounded-[12px] shadow-sm bg-white w-full',
         s.border, s.opacity,
-        !isDone ? 'cursor-pointer hover:shadow-md transition-shadow' : '',
+        !locked ? 'cursor-pointer hover:shadow-md transition-shadow' : '',
       ].join(' ')}
     >
       <div className={`absolute left-0 top-0 bottom-0 w-2 ${s.accent}`} />
@@ -212,7 +144,7 @@ function ZoneSkeleton() {
 // ─── Desktop layout ───────────────────────────────────────────────────────────
 
 function DesktopZoneList() {
-  const { jobId, navigate, zones, totalZones, doneZones, allDone, progressPct, siteName, loading, t } = useZoneListData()
+  const { jobId, navigate, zones, totalZones, doneZones, allDone, progressPct, siteName, loading, source, noZones, t } = useZoneListData()
   const containerRef = useRef<HTMLDivElement>(null)
   const progressFillRef = useRef<HTMLDivElement>(null)
 
@@ -249,7 +181,7 @@ function DesktopZoneList() {
               </div>
             </div>
 
-            {!loading && (
+            {!loading && source !== 'unavailable' && !noZones && (
               <div className="dzl-progress flex flex-col gap-2">
                 <div className="w-full h-3 bg-[#C3C8C2] rounded-full overflow-hidden">
                   <div ref={progressFillRef} className="h-full bg-[#F1DEAD] rounded-full" style={{ width: `${progressPct}%` }} />
@@ -266,6 +198,8 @@ function DesktopZoneList() {
 
           <div className="flex flex-col gap-5">
             <h2 className="dzl-heading font-['Poppins',sans-serif] font-semibold text-[28px] text-[#1A1C19]">{t('your_zones')}</h2>
+            <SavedWorkNotice source={source} />
+            {noZones && <p role="status">{t('offline_work_missing')}</p>}
             {loading ? (
               <div className="grid grid-cols-2 gap-4">
                 {[1, 2, 3, 4].map((i) => <ZoneSkeleton key={i} />)}
@@ -302,7 +236,7 @@ function DesktopZoneList() {
 // ─── Mobile layout ────────────────────────────────────────────────────────────
 
 function MobileZoneList() {
-  const { jobId, navigate, zones, totalZones, doneZones, allDone, progressPct, loading, t } = useZoneListData()
+  const { jobId, navigate, zones, totalZones, doneZones, allDone, progressPct, loading, source, noZones, t } = useZoneListData()
   const containerRef = useRef<HTMLDivElement>(null)
   const progressFillRef = useRef<HTMLDivElement>(null)
 
@@ -335,7 +269,7 @@ function MobileZoneList() {
             </h2>
           </div>
 
-          {loading ? (
+          {source === 'unavailable' || noZones ? null : loading ? (
             <div className="h-3 bg-[#E3E3DD] rounded-full animate-pulse" />
           ) : (
             <div className="flex flex-col gap-2">
@@ -354,6 +288,8 @@ function MobileZoneList() {
 
         <div className="flex flex-col gap-4 pt-4">
           <h3 className="zones-heading font-['Poppins',sans-serif] font-semibold text-2xl text-[#1A1C19] pb-2">{t('your_zones')}</h3>
+            <SavedWorkNotice source={source} />
+            {noZones && <p role="status">{t('offline_work_missing')}</p>}
           <div className="flex flex-col gap-4">
             {loading
               ? [1, 2, 3].map((i) => <ZoneSkeleton key={i} />)

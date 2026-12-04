@@ -10,6 +10,9 @@ import { shrinkImage } from '../../lib/shrinkImage'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { VideoRecorder } from '../../components/VideoRecorder'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
+import { retryQueuedPhotosOnRecovery, useCleanerJob, useQueuedZones, type WorkSource } from '../../hooks/useCleanerWork'
+import { SavedWorkNotice } from '../../components/cleaner/SavedWorkNotice'
+import type { WorkZone } from '../../lib/cleanerCache'
 
 // ─── Icons ───────────────────────────────────────────────────────────────────
 
@@ -92,45 +95,20 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024 // 10 MB
 
 // ─── Shared state hook ────────────────────────────────────────────────────────
 
-function useZoneSubmissionState() {
+function useZoneSubmissionState(source: WorkSource) {
   const { jobId, zoneId } = useParams<{ jobId: string; zoneId: string }>()
   const navigate = useNavigate()
-  const { user, markZoneComplete, retryOfflineQueue } = useApp()
+  const { user, markZoneComplete, retryOfflineQueue, isOnline: connected } = useApp()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [photos, setPhotos] = useState<PhotoEntry[]>([])
   const [video, setVideo] = useState<VideoEntry | null>(null)
   const [showRecorder, setShowRecorder] = useState(false)
-  const [isOnline, setIsOnline] = useState(navigator.onLine)
+  const isOnline = connected && source === 'live'
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(false)
-  const [zoneName, setZoneName] = useState('Zone')
 
-  useEffect(() => {
-    function goOnline() { setIsOnline(true) }
-    function goOffline() { setIsOnline(false) }
-    window.addEventListener('online', goOnline)
-    window.addEventListener('offline', goOffline)
-    return () => {
-      window.removeEventListener('online', goOnline)
-      window.removeEventListener('offline', goOffline)
-    }
-  }, [])
-
-  // Fetch zone name from DB
-  useEffect(() => {
-    if (!zoneId) return
-    void (async () => {
-      const { data } = await supabase
-        .from('job_zones')
-        .select('zone_name')
-        .eq('id', zoneId)
-        .single()
-      if (data) setZoneName((data as { zone_name: string }).zone_name)
-    })()
-  }, [zoneId])
-
-  const canSubmit = photos.length > 0 || video !== null
+  const canSubmit = isOnline ? photos.length > 0 || video !== null : photos.length > 0 && video === null
 
   function handleAddPhoto() { fileInputRef.current?.click() }
 
@@ -172,7 +150,9 @@ function useZoneSubmissionState() {
 
     try {
       // Offline: save photos locally and queue for upload on reconnect.
-      if (!navigator.onLine) {
+      if (!isOnline || !navigator.onLine) {
+        if (video) { setSubmitting(false); return }
+        const weakSignal = connected && navigator.onLine
         await enqueueOfflineSubmission({
           id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
           cleanerId: user.id,
@@ -183,8 +163,9 @@ function useZoneSubmissionState() {
           note: note.trim() || null,
           timestamp: new Date().toISOString(),
         })
-        navigate(`/cleaner/offline-queued?jobId=${jobId}&zoneId=${zoneId}`)
-        if (navigator.onLine) retryOfflineQueue()
+        if (weakSignal) retryQueuedPhotosOnRecovery(user.id)
+        navigate(`/cleaner/offline-queued?jobId=${jobId}&zoneId=${zoneId}${weakSignal ? '&waitForConnection=1' : ''}`)
+        if (!weakSignal && navigator.onLine) retryOfflineQueue()
         return
       }
 
@@ -240,7 +221,7 @@ function useZoneSubmissionState() {
   }
 
   return {
-    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, fileInputRef, zoneName, canSubmit,
+    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, fileInputRef, canSubmit,
     handleAddPhoto, handleFileChange, handleRemovePhoto, handleSubmit,
     video, showRecorder, isOnline, handleOpenRecorder, handleCancelRecorder, handleVideoCaptured, handleRemoveVideo,
   }
@@ -337,10 +318,10 @@ function SubmitError() {
 
 // ─── Desktop layout ───────────────────────────────────────────────────────────
 
-function DesktopZoneSubmission() {
-  const state = useZoneSubmissionState()
+function DesktopZoneSubmission({ source, zone }: ZoneScreenProps) {
+  const state = useZoneSubmissionState(source)
   const {
-    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, fileInputRef, zoneName, canSubmit,
+    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, fileInputRef, canSubmit,
     handleAddPhoto, handleFileChange, handleRemovePhoto, handleSubmit,
     video, showRecorder, isOnline, handleOpenRecorder, handleCancelRecorder, handleVideoCaptured, handleRemoveVideo,
   } = state
@@ -378,9 +359,18 @@ function DesktopZoneSubmission() {
               <BackIcon />
             </button>
             <h1 className="font-['Poppins',sans-serif] font-semibold text-[32px] tracking-[-0.3px] text-[#1A1C19]">
-              {zoneName}
+              {zone.name}
             </h1>
           </div>
+
+          <SavedWorkNotice source={source} />
+
+
+          {zone.notes && <p className="text-sm text-[#434844]">{zone.notes}</p>}
+
+
+          {video && !isOnline && <p role="status">{t('offline_remove_video')}</p>}
+
 
           <div className="dzs-info bg-white border border-[#C3C8C2] rounded-[12px] shadow-sm p-[25px] flex gap-4 items-start">
             <div className="w-9 h-9 rounded-full bg-[#D0E8D7] flex items-center justify-center shrink-0">
@@ -445,12 +435,12 @@ function DesktopZoneSubmission() {
 
 // ─── Mobile layout ────────────────────────────────────────────────────────────
 
-function MobileZoneSubmission() {
+function MobileZoneSubmission({ source, zone }: ZoneScreenProps) {
   const {
-    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, fileInputRef, zoneName, canSubmit,
+    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, fileInputRef, canSubmit,
     handleAddPhoto, handleFileChange, handleRemovePhoto, handleSubmit,
     video, showRecorder, isOnline, handleOpenRecorder, handleCancelRecorder, handleVideoCaptured, handleRemoveVideo,
-  } = useZoneSubmissionState()
+  } = useZoneSubmissionState(source)
   const t = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const prevPhotoCount = useRef(0)
@@ -484,9 +474,18 @@ function MobileZoneSubmission() {
             <BackIcon />
           </button>
           <h2 className="absolute left-1/2 -translate-x-1/2 font-['Poppins',sans-serif] font-semibold text-2xl text-[#1A1C19] whitespace-nowrap">
-            {zoneName}
+            {zone.name}
           </h2>
         </div>
+
+        <SavedWorkNotice source={source} />
+
+
+        {zone.notes && <p className="text-sm text-[#434844]">{zone.notes}</p>}
+
+
+        {video && !isOnline && <p role="status">{t('offline_remove_video')}</p>}
+
 
         <div className="zs-info bg-white border border-[#C3C8C2] rounded-[12px] shadow-sm p-[25px] flex gap-4 items-start">
           <div className="w-9 h-9 rounded-full bg-[#D0E8D7] flex items-center justify-center shrink-0">
@@ -551,10 +550,39 @@ function MobileZoneSubmission() {
   )
 }
 
+type ZoneScreenProps = { source: WorkSource; zone: WorkZone }
+
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
 /** Photo upload and submission screen for a single zone — uploads to Supabase Storage and fires n8n webhook. */
 export function ZoneSubmission() {
   const isDesktop = useIsDesktop()
-  return isDesktop ? <DesktopZoneSubmission /> : <MobileZoneSubmission />
+  const { jobId, zoneId } = useParams()
+  const { job, source } = useCleanerJob(jobId)
+  const queued = useQueuedZones(jobId)
+  const { completedZones } = useApp()
+  const zone = job?.zones.find((entry) => entry.id === zoneId)
+  const t = useTranslation()
+  const navigate = useNavigate()
+  const isQueued = !!zone && queued?.has(zone.id)
+  const isDone = !!zone && (['completed', 'flagged_no_photo'].includes(zone.status) || completedZones.has(zone.id))
+
+  if (!zone || !queued || isQueued || isDone) {
+    return (
+      <main className="mx-auto max-w-[480px] space-y-5 px-6 py-8">
+        <button type="button" onClick={() => navigate(`/cleaner/job/${jobId}`)}
+          className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 hover:bg-[#E3E3DD]">
+          <BackIcon />{t('guide_back')}
+        </button>
+        <SavedWorkNotice source={source} />
+        {source !== 'unavailable' && (
+          <p role="status">{t(isDone ? 'completed' : isQueued ? 'offline_zone_queued'
+            : source === 'loading' || (zone && !queued) ? 'loading' : 'offline_work_missing')}</p>
+        )}
+      </main>
+    )
+  }
+
+  return isDesktop ? <DesktopZoneSubmission source={source} zone={zone} />
+    : <MobileZoneSubmission source={source} zone={zone} />
 }
