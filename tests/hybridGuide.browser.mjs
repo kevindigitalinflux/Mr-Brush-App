@@ -2,13 +2,19 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdir, readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { londonTodayString } from '../src/lib/dateRange.ts'
 import { chromium, devices, webkit } from 'playwright'
 
 const origin = 'http://127.0.0.1:4262'
 const site = 'dist/hybrid-guide-fixture'
 const screenshots = 'hybrid-guide-screenshots.local'
 const uid = (number) => '00000000-0000-4000-8000-' + String(number).padStart(12, '0')
-const cleaner = uid(4), other = uid(8), facility = uid(12)
+const cleaner = uid(4), other = uid(8), facility = uid(12), supervisor = uid(15), secondCleaner = uid(5)
+const readinessShots = join(tmpdir(), 'mr-brush-guide-readiness-v2')
+const reports = []
+let readiness = [], readinessStatus = 200, readinessHold, corruptFirstPhoto = false
 const manifestKey = 'guide/' + cleaner
 const photoKey = (index) => 'photo/' + cleaner + '/' + facility + '/' + index + '.jpg'
 const guideLink = (page) => page.getByRole('button', { name: /^Site guide/ })
@@ -49,6 +55,8 @@ const guide = '/cleaner/guide', home = '/cleaner/home'
 const checkedPhotos = (page) => page.getByText(/Site guide on this phone: 29 of 29 photos ready/)
 let policyStatus, responseDelay, generation, backendErrors, downloadRequests, rejectFirstPhoto, rejectedPhotos
 function reset() {
+  reports.length = 0
+  corruptFirstPhoto = false
   policyStatus = 200
   responseDelay = 0
   generation = 1
@@ -71,7 +79,21 @@ const server = createServer(async (req, res) => {
       res.end()
     } else if (path === '/rest/v1/profiles') {
       const id = url.searchParams.get('id')?.slice(3)
-      send({ id, display_id: id === cleaner ? 'C0004' : 'C9998', role: 'cleaner', full_name: 'Fixture Cleaner', company_id: uid(20) })
+      const profile = (id) => ({ id, display_id: id === supervisor ? 'S0003' : id === cleaner ? 'C0004' : id === secondCleaner ? 'C0005' : 'C9998',
+        role: id === supervisor ? 'supervisor' : 'cleaner', full_name: id === supervisor ? 'Fixture Supervisor' : 'Fixture Cleaner',
+        company_id: uid(20), language_preference: 'en', is_active: true })
+      if (url.searchParams.get('id')?.startsWith('in.')) send([cleaner, other, secondCleaner].map(profile))
+      else send(id ? profile(id) : [])
+    } else if (path === '/rest/v1/rpc/report_guide_saved') {
+      const body = []
+      for await (const chunk of req) body.push(chunk)
+      const payload = JSON.parse(Buffer.concat(body))
+      assert.deepEqual(payload, { p_facility_id: facility })
+      reports.push(payload)
+      send(null)
+    } else if (path === '/rest/v1/rpc/supervisor_guide_readiness') {
+      if (readinessHold) await readinessHold
+      send(readinessStatus === 200 ? readiness : { message: 'Fixture readiness unavailable' }, readinessStatus)
     } else if (path === '/rest/v1/facility_guide_sections') {
       const status = policyStatus
       const variant = generation
@@ -100,12 +122,13 @@ const server = createServer(async (req, res) => {
         return
       }
       res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store' })
-      res.end(photo)
+      res.end(corruptFirstPhoto && name === '1.jpg' ? Buffer.from('not a jpeg') : photo)
     } else if (path === '/auth/v1/logout' && req.method === 'POST') {
       res.writeHead(204)
       res.end()
     } else if (path.startsWith('/rest/v1/rpc/')) {
-      assert.equal(path, '/rest/v1/rpc/get_my_profile_photo')
+      assert.ok(['/rest/v1/rpc/get_my_profile_photo', '/rest/v1/rpc/get_my_contact',
+        '/rest/v1/rpc/supervisor_team_setup', '/rest/v1/rpc/get_team_contact'].includes(path), path)
       send(null)
     } else if (path.startsWith('/rest/v1/')) {
       assert.equal(req.method, 'GET')
@@ -421,14 +444,125 @@ async function verify(browser, profile, engine, name) {
   }
 }
 
+async function signedIn(browser, id, viewport) {
+  const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce' })
+  await ctx.route(/^(?!http:\/\/127\.0\.0\.1:4262(?:\/|$))https?:\/\//, (route) => route.abort())
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(12_000)
+  await page.goto(origin + '/login')
+  await page.evaluate((auth) => {
+    localStorage.setItem('sb-127-auth-token', JSON.stringify(auth))
+    localStorage.setItem('mr_brush_lang', 'en')
+  }, session(id))
+  return { ctx, page }
+}
+
+async function verifyReports(browser) {
+  reset()
+  const { ctx, page } = await signedIn(browser, cleaner, { width: 390, height: 844 })
+  const profile = '/cleaner/profile'
+  const open = () => page.goto(origin + profile)
+  const done = (count) => page.getByText(new RegExp('Site guide on this phone: ' + count + ' of 29 photos ready')).waitFor()
+  try {
+    rejectFirstPhoto = true
+    await open()
+    await done(28)
+    assert.equal(reports.length, 0, 'Partial copy reported')
+    rejectFirstPhoto = false
+    corruptFirstPhoto = true
+    await open()
+    await until(() => downloadRequests.filter((name) => name === '1.jpg').length >= 2, 'Corrupt photo requested')
+    await done(28)
+    assert.equal(reports.length, 0, 'Failed decode reported')
+    corruptFirstPhoto = false
+    await open()
+    await done(29)
+    await until(() => reports.length === 1, 'Verified copy did not report')
+    await open()
+    await done(29)
+    await delay(350)
+    assert.equal(reports.length, 1, 'Same content exceeded daily limit')
+    generation = 2
+    await open()
+    await until(() => reports.length === 2, 'Updated content did not reset throttle')
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((entry) => entry.startsWith('guide-readiness:'))
+      const attempt = JSON.parse(localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify({ ...attempt, at: Date.now() - 86_400_000 }))
+    })
+    await open()
+    await until(() => reports.length === 3, 'Daily report did not resume')
+    assert.deepEqual(backendErrors, [])
+  } finally { await ctx.close() }
+
+  const disabled = await signedIn(browser, other, { width: 390, height: 844 })
+  try {
+    await disabled.page.goto(origin + guide)
+    await openAll(disabled.page)
+    await checkImages(disabled.page, 29, origin)
+    assert.equal(reports.length, 3, 'Cleaner outside rollout reported')
+    assert.deepEqual(backendErrors, [])
+  } finally { await disabled.ctx.close() }
+  console.log('Guide readiness report checks passed')
+}
+
+async function verifySupervisor(browser) {
+  await mkdir(readinessShots, { recursive: true })
+  const dashboard = '/supervisor/dashboard'
+  const workers = '/supervisor/workers/'
+  const row = (id, saved) => ({
+    profile_id: id, full_name: 'Fixture ' + id.slice(-2), facility_id: facility, facility_name: 'Fixture site',
+    next_shift_date: londonTodayString(), guide_saved_at: saved ? new Date().toISOString() : null,
+    guide_updated_at: new Date().toISOString(), up_to_date: saved, is_starting: true,
+  })
+  const states = [
+    ['ready', [row(cleaner, true)], cleaner, /up to date/, /up to date/],
+    ['needs-attention', [row(cleaner, true), row(secondCleaner, false)], secondCleaner, /Not saved yet/, /Not saved yet/],
+    ['not-switched-on', [row(other, false)], other, /Offline guide not switched on yet/, /Offline guide not switched on yet/],
+    ['loading', [], cleaner, /Loading/, /Loading/],
+    ['error', [], cleaner, /Could not load guide readiness/, /Could not load guide readiness/],
+    ['empty', [], cleaner, /No upcoming starts/, /No guide at your assigned sites/],
+  ]
+  for (const width of [390, 1440]) {
+    const { ctx, page } = await signedIn(browser, supervisor, { width, height: 960 })
+    try {
+      for (const [state, rows, id, dashboardText, profileText] of states) {
+        readiness = rows
+        readinessStatus = state === 'error' ? 500 : 200
+        let release
+        readinessHold = state === 'loading' ? new Promise((resolve) => { release = resolve }) : undefined
+        try {
+          for (const [path, title, expected, screen] of [
+            [dashboard, 'Ready to start?', dashboardText, 'dashboard'],
+            [workers + id, 'Site guide on phone', profileText, 'profile'],
+          ]) {
+            await page.goto(origin + path)
+            const card = page.getByRole('region', { name: title, exact: true })
+            await card.getByText(expected).waitFor()
+            if (state === 'not-switched-on') assert.equal(await card.getByText(/Not saved yet/).count(), 0)
+            if (path === dashboard && state === 'needs-attention') {
+              assert.match(await card.getByRole('listitem').first().innerText(), /Not saved yet/)
+            }
+            await card.screenshot({ path: join(readinessShots, [width, screen, state].join('-') + '.png'), animations: 'disabled' })
+          }
+        } finally { release?.() }
+      }
+    } finally { await ctx.close() }
+  }
+  console.log('Supervisor guide readiness screenshots: ' + readinessShots)
+}
 try {
   await mkdir(screenshots, { recursive: true })
   for (const [engine, browserType, profile, name] of [
-    ['webkit', webkit, devices['iPhone 13'], 'iphone-13-webkit'],
     ['chromium', chromium, devices['Pixel 7'], 'pixel-7-chromium'],
+    ['webkit', webkit, devices['iPhone 13'], 'iphone-13-webkit'],
   ]) {
     const browser = await browserType.launch(engine === 'chromium' ? { channel: 'chrome' } : {})
     try {
+      if (engine === 'chromium') {
+        await verifyReports(browser)
+        await verifySupervisor(browser)
+      }
       await verify(browser, profile, engine, name)
     } finally {
       await browser.close()

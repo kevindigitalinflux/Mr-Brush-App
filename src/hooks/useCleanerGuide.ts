@@ -22,7 +22,7 @@ const initial: Snapshot = {
 
 /** Keeps the live section and photo paths independent of the saved backup. */
 export function useCleanerGuide(id: string) {
-  const { isOnline } = useApp()
+  const { isOnline, user } = useApp()
   const [snapshot, setSnapshot] = useState<Snapshot>(initial)
   const [recheck, setRecheck] = useState(0)
   useEffect(() => {
@@ -66,7 +66,7 @@ export function useCleanerGuide(id: string) {
       }
       // Keep already rendered sections on recheck so a reader keeps their place.
       setSnapshot((previous) => ({ ...previous, waited: previous.waited && !!previous.copy }))
-      const refresh = refreshCleanerGuide(id)
+      const refresh = refreshCleanerGuide(id, user)
       void refresh.sections.then((sections) => {
         publish({ sections, live: 'ready', expired: false })
         if (sections.length) void readSaved()
@@ -88,7 +88,7 @@ export function useCleanerGuide(id: string) {
       window.clearTimeout(start)
       window.clearTimeout(slow)
     }
-  }, [id, isOnline, recheck])
+  }, [id, isOnline, recheck, user])
 
   const source = !isOnline && !snapshot.checkedSaved ? 'loading'
     : guideSource(isOnline ? snapshot.live : 'waiting', isOnline, snapshot.waited, !!snapshot.copy)
