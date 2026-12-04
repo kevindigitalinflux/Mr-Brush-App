@@ -289,6 +289,11 @@ export const strings: Record<Language, Record<string, string>> = {
 
     // Zone offline queued
     offline_saved: 'Submission Saved',
+    offline_saved_work: 'Offline: showing your last saved list',
+    offline_no_saved_work: 'Could not load your work. No saved copy is available. Connect to the internet and try again.',
+    offline_work_missing: 'This assignment is no longer available.',
+    offline_zone_queued: 'Queued, will upload',
+    offline_remove_video: 'Remove the video to queue your photos, or reconnect to submit it.',
     offline_saved_body: 'Your photos have been saved to this device. They will upload automatically as soon as you reconnect.',
     online_uploading_body: "You're back online. Your evidence is uploading now — this only takes a moment.",
     syncing: 'SYNCING',
@@ -900,6 +905,11 @@ export const strings: Record<Language, Record<string, string>> = {
 
     // Zone offline queued
     offline_saved: 'Envío guardado',
+    offline_saved_work: 'Sin conexión: se muestra tu última lista guardada',
+    offline_no_saved_work: 'No se pudo cargar tu trabajo. No hay una copia guardada. Conéctate a internet e inténtalo de nuevo.',
+    offline_work_missing: 'Esta asignación ya no está disponible.',
+    offline_zone_queued: 'En cola, se enviará',
+    offline_remove_video: 'Quita el vídeo para poner las fotos en cola o vuelve a conectarte para enviarlo.',
     offline_saved_body: 'Tus fotos se han guardado en este dispositivo. Se subirán automáticamente cuando te reconectes.',
     online_uploading_body: 'Estás de vuelta en línea. Tu evidencia se está subiendo ahora — solo tomará un momento.',
     syncing: 'SINCRONIZANDO',
@@ -1506,6 +1516,11 @@ export const strings: Record<Language, Record<string, string>> = {
 
     // Zone offline queued
     offline_saved: 'Envio salvo',
+    offline_saved_work: 'Sem ligação: a mostrar a última lista guardada',
+    offline_no_saved_work: 'Não foi possível carregar o teu trabalho. Não há uma cópia guardada. Liga-te à internet e tenta novamente.',
+    offline_work_missing: 'Esta tarefa já não está disponível.',
+    offline_zone_queued: 'Em fila, será enviado',
+    offline_remove_video: 'Retira o vídeo para pôr as fotos em fila ou volta a ligar-te para o enviar.',
     offline_saved_body: 'Suas fotos foram salvas neste dispositivo. Elas serão enviadas automaticamente quando você se reconectar.',
     online_uploading_body: 'Você está de volta online. Sua evidência está sendo enviada agora — isso leva apenas um momento.',
     syncing: 'SINCRONIZANDO',

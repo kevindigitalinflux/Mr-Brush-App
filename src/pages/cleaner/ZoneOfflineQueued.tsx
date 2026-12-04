@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
+import { useCleanerJob } from '../../hooks/useCleanerWork'
 
 function WifiOffIcon() {
   return (
@@ -34,33 +35,31 @@ export function ZoneOfflineQueued() {
   const [params] = useSearchParams()
   const jobId = params.get('jobId') ?? ''
   const zoneId = params.get('zoneId') ?? ''
+  const waitForConnection = params.has('waitForConnection')
   const { isOnline, completedZones, failedZones, retryOfflineQueue } = useApp()
   const tr = useTranslation()
 
-  const [phase, setPhase] = useState<Phase>(() => (isOnline ? 'uploading' : 'offline'))
+  const [started, setStarted] = useState(isOnline && !waitForConnection)
+  const { source } = useCleanerJob(jobId, waitForConnection)
+  const completed = completedZones.has(zoneId)
+  const phase: Phase = completed ? 'done' : !started ? 'offline' : failedZones.has(zoneId) ? 'failed' : 'uploading'
 
   // Transition offline → uploading when internet returns
   useEffect(() => {
-    if (!isOnline) return
-    setPhase((p) => (p === 'offline' ? 'uploading' : p))
-  }, [isOnline])
+    if (!isOnline || (waitForConnection && source !== 'live')) return
+    const timer = setTimeout(() => setStarted(true), 0)
+    return () => clearTimeout(timer)
+  }, [isOnline, source, waitForConnection])
 
   // Transition uploading → done + navigate when AppContext flush marks zone complete
   useEffect(() => {
-    if (!zoneId || !completedZones.has(zoneId)) return
-    setPhase('done')
+    if (!completed) return
     const timer = setTimeout(() => navigate(`/cleaner/job/${jobId}`), 1400)
     return () => clearTimeout(timer)
-  }, [completedZones, zoneId, jobId, navigate])
-
-  // Transition uploading → failed when AppContext flush marks zone failed
-  useEffect(() => {
-    if (!zoneId || !failedZones.has(zoneId)) return
-    setPhase((p) => (p === 'uploading' ? 'failed' : p))
-  }, [failedZones, zoneId])
+  }, [completed, jobId, navigate])
 
   function handleRetry() {
-    setPhase('uploading')
+    setStarted(true)
     retryOfflineQueue()
   }
 

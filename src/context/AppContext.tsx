@@ -1,8 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Language } from '../lib/i18n'
 import type { UserRole } from '../lib/auth'
 import { flushOfflineQueue } from '../lib/offlineQueue'
 import { supabase } from '../lib/supabase'
+import { loadSessionProfile } from '../lib/cleanerSession'
+import { cleanerCache } from '../lib/cleanerWork'
 
 interface User {
   id: string
@@ -55,7 +57,17 @@ function readStoredLang(): Language {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setCurrentUser] = useState<User | null>(null)
+  const currentId = useRef<string | null>(null)
+  const sessionVersion = useRef(0)
+  const setUser = useCallback((next: User | null) => {
+    sessionVersion.current++
+    currentId.current = next?.id ?? null
+    void cleanerCache.activate(next?.role === 'cleaner'
+      ? { id: next.id, display_id: next.display_id, name: next.name, company_id: next.company_id }
+      : null).catch((error: unknown) => console.error('Could not update saved cleaner work', error))
+    setCurrentUser(next)
+  }, [])
   const [sessionChecked, setSessionChecked] = useState(false)
   const [language, setLanguageState] = useState<Language>(readStoredLang)
 
@@ -80,32 +92,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // Rehydrate user from an existing Supabase session on page refresh.
-  // onAuthStateChange alone does not cover this case — when the page loads with
-  // a stored session, user starts as null and the INITIAL_SESSION event hits
-  // the handler below while prev is still null, so it returns null unchanged.
-  // getSession() fetches the live session and populates user from the profile.
   useEffect(() => {
-    void supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session?.user) { setSessionChecked(true); return }
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('display_id, role, full_name, company_id')
-        .eq('id', session.user.id)
-        .single()
-      if (!profile) { setSessionChecked(true); return }
-      const p = profile as { display_id: string; role: string; full_name: string | null; company_id: string }
-      setUser({
-        id: session.user.id,
-        display_id: p.display_id,
-        role: p.role as UserRole,
-        name: p.full_name ?? p.display_id,
-        language: readStoredLang(),
-        company_id: p.company_id ?? '',
-      })
-      setSessionChecked(true)
+    const controller = new AbortController()
+    const version = sessionVersion.current
+    const stillCurrent = () => !controller.signal.aborted && sessionVersion.current === version
+    void loadSessionProfile(controller.signal).then((profile) => {
+      if (!stillCurrent()) return
+      if (profile) setUser({ ...profile, language: readStoredLang() })
+      else setUser(null)
+    }).catch((error: unknown) => {
+      if (stillCurrent()) console.error('Could not restore the cleaner session', error)
+    }).finally(() => {
+      if (!controller.signal.aborted) setSessionChecked(true)
     })
-  }, [])
+    return () => controller.abort()
+  }, [setUser])
 
   // Clear app state when the Supabase session is signed out or replaced by a
   // different user (e.g. a cleaner logging in on another tab).
@@ -115,14 +116,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setUser(null)
         return
       }
-      setUser(prev => {
-        if (!prev) return prev
-        if (session?.user.id && session.user.id !== prev.id) return null
-        return prev
-      })
+      if (currentId.current && session?.user.id && session.user.id !== currentId.current) setUser(null)
     })
     return () => subscription.unsubscribe()
-  }, [])
+  }, [setUser])
 
   // Flush any queued offline submissions when connected and authenticated
   const runFlush = useCallback(() => {
@@ -142,10 +139,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     runFlush()
   }, [isOnline, user, runFlush])
 
-  function retryOfflineQueue() {
+  const retryOfflineQueue = useCallback(() => {
     setFailedZones(new Set())
     runFlush()
-  }
+  }, [runFlush])
 
   function markZoneComplete(zoneId: string) {
     setCompletedZones((prev) => new Set([...prev, zoneId]))
@@ -168,6 +165,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 }
 
+// Existing context API shared by the app's consumers.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useApp(): AppContextValue {
   const ctx = useContext(AppContext)
   if (!ctx) throw new Error('useApp must be used inside AppProvider')

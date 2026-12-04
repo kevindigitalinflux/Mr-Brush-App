@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { supabase } from '../../lib/supabase'
+import { cleanerCache, workDates } from '../../lib/cleanerWork'
 import { useApp } from '../../context/AppContext'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
@@ -55,8 +56,8 @@ function useShiftDetailData(shiftId: string | undefined) {
       const jr = job as { facility_id: string; scheduled_date: string; status: string }
 
       const [facilityRes, zonesRes, logsRes] = await Promise.all([
-        supabase.from('facilities').select('name').eq('id', jr.facility_id).single(),
-        supabase.from('job_zones').select('id, zone_name, status').eq('job_id', shiftId).eq('cleaner_id', user!.id).neq('status', 'deleted').order('created_at'),
+        supabase.from('facilities').select('name, address').eq('id', jr.facility_id).single(),
+        supabase.from('job_zones').select('id, zone_name, status, notes, priority').eq('job_id', shiftId).eq('cleaner_id', user!.id).neq('status', 'deleted').order('created_at'),
         supabase.from('cleaning_logs').select('job_zone_id, note, created_at').eq('job_id', shiftId).eq('cleaner_id', user!.id),
       ])
 
@@ -66,8 +67,9 @@ function useShiftDetailData(shiftId: string | undefined) {
         logMap[l.job_zone_id] = { note: l.note, at: l.created_at }
       }
 
-      type ZoneRow = { id: string; zone_name: string; status: string }
-      const zones: ZoneData[] = ((zonesRes.data ?? []) as unknown as ZoneRow[]).map((z) => ({
+      type ZoneRow = { id: string; zone_name: string; status: string; notes: string | null; priority: boolean }
+      const rows = (zonesRes.data ?? []) as ZoneRow[]
+      const zones: ZoneData[] = rows.map((z) => ({
         id: z.id,
         zone_name: z.zone_name,
         status: z.status as ZoneStatus,
@@ -76,8 +78,19 @@ function useShiftDetailData(shiftId: string | undefined) {
       }))
 
       if (!cancelled) {
+        const siteName = (facilityRes.data?.name as string | undefined) ?? 'Site'
+        if (!facilityRes.error && !zonesRes.error && !logsRes.error && rows.length && user?.role === 'cleaner'
+          && workDates().includes(jr.scheduled_date)) {
+          void cleanerCache.saveJob(user.id, {
+            id: shiftId!, date: jr.scheduled_date, status: jr.status, siteName,
+            address: (facilityRes.data?.address as string | null) ?? '',
+            zones: rows.map((zone) => ({
+              id: zone.id, name: zone.zone_name, status: zone.status, notes: zone.notes ?? '', priority: zone.priority,
+            })),
+          }).catch((error: unknown) => console.error('Could not save shift details', error))
+        }
         setData({
-          siteName: ((facilityRes.data as { name: string } | null)?.name) ?? 'Site',
+          siteName,
           scheduledDate: jr.scheduled_date,
           jobStatus: jr.status,
           zones,

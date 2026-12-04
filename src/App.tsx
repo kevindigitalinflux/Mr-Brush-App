@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AppProvider } from './context/AppContext'
 import { useApp } from './context/AppContext'
 import { ProfilePhotoProvider } from './context/ProfilePhotoProvider'
@@ -113,8 +113,10 @@ export default function App() {
 }
 
 function GlobalOfflineBanner() {
-  const { isOnline } = useApp()
-  if (isOnline) return null
+  const { isOnline, user } = useApp()
+  const { pathname } = useLocation()
+  const workScreen = /^\/cleaner\/(?:home|job\/[^/]+(?:\/zone\/[^/]+)?)\/?$/.test(pathname)
+  if (isOnline || (user?.role === 'cleaner' && workScreen)) return null
   return (
     <div className="fixed top-0 left-0 right-0 z-[200]">
       <OfflineBanner />

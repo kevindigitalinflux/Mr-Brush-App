@@ -1,5 +1,4 @@
-import { todayString } from '../../lib/dateRange'
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { PortalHeader } from '../../components/PortalHeader'
@@ -7,7 +6,8 @@ import { BottomNav } from '../../components/BottomNav'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { TutorialVideo } from '../../components/cleaner/TutorialVideo'
 import { GuideEntryCard } from '../../components/guide/GuideEntryCard'
-import { supabase } from '../../lib/supabase'
+import { SavedWorkNotice } from '../../components/cleaner/SavedWorkNotice'
+import { useCleanerDays } from '../../hooks/useCleanerWork'
 import { useTranslation } from '../../lib/useTranslation'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { useUnreadNotifCount } from '../../hooks/useUnreadNotifCount'
@@ -43,84 +43,22 @@ function LocationIcon() {
 
 // ─── Live data hook ───────────────────────────────────────────────────────────
 
-function useJobData(userId: string | undefined) {
-  const [jobs, setJobs] = useState<DisplayJob[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    if (!userId) return
-
-    async function load() {
-      setLoading(true)
-      const today = todayString()
-
-      // Round 1: all zones assigned to this cleaner
-      const { data: zoneRows } = await supabase
-        .from('job_zones')
-        .select('id, job_id, status')
-        .eq('cleaner_id', userId)
-        .neq('status', 'deleted')
-
-      const myZones = (zoneRows ?? []) as { id: string; job_id: string; status: string | null }[]
-      if (myZones.length === 0) { setJobs([]); setLoading(false); return }
-
-      const jobIds = [...new Set(myZones.map((z) => z.job_id))]
-
-      // Round 2: jobs scheduled for today
-      const { data: jobRows } = await supabase
-        .from('jobs')
-        .select('id, facility_id, status')
-        .in('id', jobIds)
-        .eq('scheduled_date', today)
-
-      const todayJobs = (jobRows ?? []) as { id: string; facility_id: string; status: string }[]
-      if (todayJobs.length === 0) { setJobs([]); setLoading(false); return }
-
-      // Round 3: facility names and addresses
-      const facilityIds = [...new Set(todayJobs.map((j) => j.facility_id))]
-      const { data: facilityRows } = await supabase
-        .from('facilities')
-        .select('id, name, address')
-        .in('id', facilityIds)
-
-      const facilityMap: Record<string, { name: string; address: string }> = Object.fromEntries(
-        (facilityRows ?? []).map((f) => {
-          const row = f as { id: string; name: string; address: string | null }
-          return [row.id, { name: row.name, address: row.address ?? '' }]
-        })
-      )
-
-      const doneStatuses = new Set(['completed', 'flagged_no_photo'])
-
-      const result: DisplayJob[] = todayJobs.map((j) => {
-        const zones = myZones.filter((z) => z.job_id === j.id)
-        const facility = facilityMap[j.facility_id]
-        const validStatuses = ['not_started', 'in_progress', 'completed'] as const
-        const status: JobStatus = validStatuses.includes(j.status as JobStatus)
-          ? (j.status as JobStatus)
-          : 'not_started'
-        return {
-          id: j.id,
-          siteName: facility?.name ?? 'Site',
-          address: facility?.address ?? '',
-          status,
-          zonesTotal: zones.length,
-          zonesDone: zones.filter((z) => doneStatuses.has(z.status ?? '')).length,
-        }
-      })
-
-      setJobs(result)
-      setLoading(false)
-    }
-
-    void load()
-  }, [userId])
-
-  const totalZones = jobs.reduce((sum, j) => sum + j.zonesTotal, 0)
-  const doneZones = jobs.reduce((sum, j) => sum + j.zonesDone, 0)
-  const allDone = jobs.length > 0 && doneZones === totalZones
-
-  return { jobs, totalZones, doneZones, allDone, loading }
+function useJobData() {
+  const { data, source } = useCleanerDays()
+  const { completedZones } = useApp()
+  const jobs: DisplayJob[] = data.map((job) => ({
+    id: job.id, siteName: job.siteName, address: job.address,
+    status: job.status === 'completed' || job.status === 'in_progress' ? job.status : 'not_started',
+    zonesTotal: job.zones.length,
+    zonesDone: job.zones.filter((zone) => zone.status === 'completed' || zone.status === 'flagged_no_photo'
+      || completedZones.has(zone.id)).length,
+  }))
+  const totalZones = jobs.reduce((sum, job) => sum + job.zonesTotal, 0)
+  const doneZones = jobs.reduce((sum, job) => sum + job.zonesDone, 0)
+  return {
+    jobs, totalZones, doneZones, allDone: jobs.length > 0 && doneZones === totalZones,
+    loading: source === 'loading', source,
+  }
 }
 
 // ─── Mobile-only components ───────────────────────────────────────────────────
@@ -200,9 +138,8 @@ function DesktopJobCard({ job, onPress }: { job: DisplayJob; onPress: () => void
 // ─── Desktop Home ─────────────────────────────────────────────────────────────
 
 function DesktopHome() {
-  const { user } = useApp()
   const navigate = useNavigate()
-  const { jobs, totalZones, doneZones, loading } = useJobData(user?.id)
+  const { jobs, totalZones, doneZones, loading, source } = useJobData()
   const containerRef = useRef<HTMLDivElement>(null)
   const t = useTranslation()
 
@@ -224,8 +161,9 @@ function DesktopHome() {
         <div ref={containerRef} className="max-w-5xl mx-auto px-10 py-10 flex flex-col gap-10">
 
           <PortalHeader role="cleaner" desktop unread={unreadCount} className="dh-header" />
+          <SavedWorkNotice source={source} />
 
-          {loading ? (
+          {source === 'unavailable' ? null : loading ? (
             <div className="grid grid-cols-3 gap-6">
               {[1, 2, 3].map((i) => <div key={i} className="h-[140px] bg-white border border-[#E3E3DD] rounded-[12px] animate-pulse" />)}
             </div>
@@ -248,7 +186,7 @@ function DesktopHome() {
               <div className="grid grid-cols-2 gap-5">
                 {[1, 2].map((i) => <div key={i} className="h-[140px] bg-white border border-[#E3E3DD] rounded-[12px] animate-pulse" />)}
               </div>
-            ) : jobs.length === 0 ? (
+            ) : source === 'unavailable' ? null : jobs.length === 0 ? (
               <div className="bg-white border border-[#E3E3DD] rounded-[12px] p-12 flex flex-col items-center gap-2 shadow-sm">
                 <p className="font-['Poppins',sans-serif] font-semibold text-xl text-[#1A1C19]">{t('home_no_jobs')}</p>
                 <p className="font-['Lato',sans-serif] text-base text-[#737874]">{t('home_no_jobs_body')}</p>
@@ -271,9 +209,8 @@ function DesktopHome() {
 // ─── Mobile Home ──────────────────────────────────────────────────────────────
 
 function MobileHome() {
-  const { user } = useApp()
   const navigate = useNavigate()
-  const { jobs, totalZones, doneZones, allDone, loading } = useJobData(user?.id)
+  const { jobs, totalZones, doneZones, allDone, loading, source } = useJobData()
   const t = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -295,8 +232,9 @@ function MobileHome() {
         <div className="flex flex-col gap-4 pt-10">
 
           <PortalHeader role="cleaner" unread={unreadCount} className="home-greeting px-6" />
+          <div className="empty:hidden px-6"><SavedWorkNotice source={source} /></div>
 
-          <div className="home-stats w-full px-6">
+          {source !== 'unavailable' && <div className="home-stats w-full px-6">
             {loading ? (
               <div className="h-[86px] bg-white border border-[#C3C8C2] rounded-[12px] animate-pulse" />
             ) : (
@@ -308,7 +246,7 @@ function MobileHome() {
                 <StatBubble value={String(totalZones - doneZones)} label={t('remaining')} ring="gray" />
               </div>
             )}
-          </div>
+          </div>}
 
           <div className="w-full px-6 flex flex-col gap-4">
             <TutorialVideo />
@@ -323,7 +261,7 @@ function MobileHome() {
             <div className="w-full px-6 flex flex-col gap-4">
               {[1, 2].map((i) => <div key={i} className="h-[130px] bg-white border border-[#C3C8C2] rounded-[12px] animate-pulse" />)}
             </div>
-          ) : jobs.length === 0 ? (
+          ) : source === 'unavailable' ? null : jobs.length === 0 ? (
             <div className="w-full px-6">
               <div className="bg-white border border-[#C3C8C2] rounded-[12px] flex flex-col items-center p-[33px]">
                 <h3 className="font-['Poppins',sans-serif] font-semibold text-2xl text-[#1A1C19] text-center mb-2">{t('home_no_jobs')}</h3>
@@ -332,17 +270,14 @@ function MobileHome() {
                 </p>
               </div>
             </div>
-          ) : allDone ? (
-            <div className="w-full px-6">
-              <div className="bg-white border border-[#C3C8C2] rounded-[12px] flex flex-col items-center p-[33px]">
+          ) : (
+            <div className="w-full px-6 flex flex-col gap-4">
+              {allDone && <div className="bg-white border border-[#C3C8C2] rounded-[12px] flex flex-col items-center p-[33px]">
                 <h3 className="font-['Poppins',sans-serif] font-semibold text-2xl text-[#1A1C19] text-center mb-2">{t('home_all_done')}</h3>
                 <p className="font-['Lato',sans-serif] text-base text-[#6B5D36] text-center leading-[1.6]">
                   {t('home_all_done_body')}
                 </p>
-              </div>
-            </div>
-          ) : (
-            <div className="w-full px-6 flex flex-col gap-4">
+              </div>}
               {jobs.map((job) => (
                 <MobileJobCard key={job.id} job={job} onPress={() => navigate(`/cleaner/job/${job.id}`)} />
               ))}
