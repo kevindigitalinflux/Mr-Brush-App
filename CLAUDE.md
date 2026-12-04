@@ -547,42 +547,39 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 
 ---
 
-## Current state (2026-12-01) — read this first; it supersedes "Current Status (as of 2026-08-20)"
+## Current state (2026-12-04) — read this first; it supersedes "Current Status (as of 2026-08-20)" and every dated update above
 
-Detail and history: `docs/HANDOFF.md` (authoritative). Cover plan: `docs/COVER-AUTOMATION-PLAN.md` (stages 0-6).
+Detail and history: `docs/HANDOFF.md` (authoritative, newest at the bottom). Cover plan: `docs/COVER-AUTOMATION-PLAN.md` (stages 0-6). Vault copy of status: `DI Dreamlabs Context Brain/Mr Brush & Co/` (Handoff, Status, Decisions, Log, Backlog).
 
-**Roles:** Claude architects and reviews, Codex builds (Kevin carries the prompts and reports). The Fable model is no longer available; stronger review means Codex, or Opus with the fable runbook.
+**How we work:** Kevin directs. Claude architects and reviews, Codex builds; Kevin carries prompts and reports between them. Fable is no longer available: stronger review means Codex, or Opus with the fable runbook. Every live release is preceded by a checkpoint tag (`pre-<name>-<date>`, pushed) and merges happen only with Kevin's OK. Database changes follow one routine: Codex drafts the SQL in `docs/sql/`, Claude reviews it and builds a trial script that runs inside a transaction ending in a deliberate error (nothing saved), Kevin runs the trial and the apply script in the Supabase SQL Editor (long scripts go to his clipboard), Claude verifies the result. Claude's database tool is blocked by the permission classifier for writes Kevin did not just ask for; when blocked, hand the SQL to Kevin. A SQL trial cannot reproduce Storage's operation labels or real uploads: check `storage_logs` (the `operation` field) and test real uploads before calling Storage-policy work done.
 
-**Live on `main`**
-- Profile security hardening (`docs/sql/2026-11-26-profiles-hardening.sql`).
-- Evidence auto-approves when a pay record is created (trigger `approve_pending_logs_on_pay_record`; not yet seen firing on a real shift). The 113-row backlog approval has an exact undo in `docs/sql/2026-11-26-backlog-approval-undo.sql`.
-- Client portal: no future-dated tasks, History shows real zone counts (merge `7c96f9f`; rollback tag `pre-client-fixes-20261127`).
+**Live on `main` (2026-12-04, up to `61e2287`)**
+- Cover automation stage 1: replacement pool (12 contacts) and existing cleaners' cover details, ranked candidates with tick / untick / tick all / untick all, delete request, facility nearest station (Journey = Cambridge Heath), commute time from cached TfL data (45 stations plus Old Kent Road to Cambridge Heath, arrive 06:30; table `commute_times`, fallback straight-line distance; TfL credit shown). NO SMS can be sent yet: sending is not built.
+- Journey site guide for cleaners, supervisors and (new) client logins, including door codes. First Floor A and B, "scramble the numbers" wording. Content lives in `facility_guide_sections`; photos in the private `facility-guide` bucket.
+- Client portal: "Your assigned staff" with photos (RPC `client_facility_team`, scoped to the client's own facilities, window today-7 to today+14), live status grouped by the assigned cleaner's name.
+- Profile screens (`/cleaner/profile`, `/supervisor/profile`, `/client/profile`): name, role, photo upload; supervisors can also set a cleaner's photo from the cleaner's profile. Photos: private bucket `profile-photos` (1 MB cap, JPEG, path `<company>/<profile>.jpg`), registered through RPC `set_profile_photo` and `get_my_profile_photo`.
+- One shared portal header (supervisor style: small greeting, first name, 40 px round icons; Profile icon becomes the person's photo).
+- Uploads shrink in the browser (photos 2048 px, JPEG 0.82; video about 2 Mbps). Existing photos were shrunk once (481 files, 1.3 GB to 0.2 GB).
+- Storage purge function `purge-storage` (Supabase Edge Function, Vault secret header, `verify_jwt` false). Orphan clean-up done (172 files, 368 MB removed). Retention (90 days) is ON, run weekly (Sundays 03:30 London) by pg_cron; cap 400 files per run; photos tied to complaints or reclean requests are exempt; audit in `storage_purge_log`; removed photos show "Photo removed after 3 months to maintain platform performance". The shrink pass re-saved every photo on 2026-12-03, and age is measured from the last-saved date, so the first retention candidates appear around 2027-03-03. Review the first real retention dry run before then (call the function with `{"mode":"retention"}` for a dry run).
 
-**Cover automation, stage 1 (branch `feature/cover-ranking`, reviewed to `37fdd64`)**
-- Database: APPLIED to the live project 2026-12-01 (`2026-11-27-cover-stage1.sql` and the station seed). White Hart Lane (`910GWHHRTLA`) was added live as a 45th station.
-- Screens: MERGED and LIVE 2026-12-01 (`c6f3345`; checkpoint tag `pre-cover-stage1-20261201`). Kevin tested it; the fixes (back arrow, collapsible people, clearer distance, delete request) were released the same day (checkpoint `pre-cover-ux-20261201`). Delete-request SQL is applied.
-- "Tick all / Untick all" buttons and the White Hart Lane seed row: built by Codex (`37fdd64`), reviewed by Claude (type check, 10 tests and build pass). Not tested against live writes.
-- For stage 3: a candidate who appears after "Untick all" still gets the default tick, so sending must show and confirm the final recipient list.
-- Data loaded: 12 replacement pool contacts and cover details for the existing cleaners. Phone numbers exist only in the database.
-- `C0004` (Kevin's own cleaner account) is enabled for cover for testing only. Switch it off after testing.
-- No SMS can be sent: sending is not built.
+**Storage and plan:** about 377 MB used on the free 1 GB plan (evidence photos 214 MB, videos 160 MB). The Pro upgrade was not needed; Kevin chose to measure usage first. Free-plan limits to remember: no backups, no point-in-time recovery.
 
-**Requirements for later stages**
-- Kevin must be able to tick and untick any ranked candidate; default ticks are only a suggestion; nothing sends without approval.
-- Stage 3 must have a server-side test mode with a recipient allowlist before any real send (testing = Kevin's number only).
-- SMS provider: The SMS Works. Message limit 160 characters.
-- Later: "master accounts" above supervisors (account creation and higher-authority actions), cover approval by the facility's supervisor or Kevin, a client "Your cleaning team" screen (name and photo only), notifications.
-- Later: photo retention (clear photos older than 2 months, Storage API, dry-run list first) together with compression at upload. Two months of uploads (about 1.1 GB) exceeds the 1 GB free tier on its own.
+**Data and accounts:** `C0003` and `C0008` were deleted entirely (names, pay records, payslips and file paths are kept in `private_archive.deleted_accounts`, unreachable from the app API). `C0004` (Kevin's own cleaner account) is enabled for cover for testing only: switch it off afterwards. Demo Cleaner `C0005` has a TEST job on 2026-12-04 at F0002 (jobs.notes starts with "TEST shift") for the offline-photo check. Phone numbers live only in the database.
 
-**Accounts:** `C0003` and `C0008` were deleted entirely on 2026-12-01 (replaces the 2026-09-27 note that `C0008` was banned and kept). Names, pay records, payslips and photo file paths are in `private_archive.deleted_accounts`, unreachable from the app API. Their storage files are still to be removed.
-
-**Open gates**
-- Supabase storage was over the free quota (1.59 of 1 GB); restriction starts 2026-12-12. Kevin is upgrading to Pro; not confirmed done.
-- Journey cover by `R001` starts 2026-12-07.
-- Journey client answers (sent 2026-11-24) are not recorded as received.
+**In progress / next**
+- Security: narrow the profiles policy so a client can read only the cleaners who worked at the client's own facilities (helper `client_can_see_cleaner`). Status: SQL drafted, trial pending. After it is applied, commit `docs/sql/2026-12-04-client-reads-assigned-cleaners.sql`.
+- Kevin to test offline photo upload (rewritten queue) on a real phone with the Demo Cleaner; R001 (Ze Roberto Mejia) starts at Journey on 2026-12-07 (to 12-18, then 2027-01-04 to 01-15).
+- Next features: cover stage 2 (cleaners report absences, supervisor drafts offers, SMS preview that sends nothing, `sms_log` dry runs), stage 3 sending through n8n and The SMS Works with a server-side test mode and recipient allowlist (testing = Kevin's number only; a candidate added after "untick all" still gets the default tick, so show and confirm the final list). Later: master accounts above supervisors, notifications.
+- Journey client has not yet answered the six questions sent on 2026-11-24 (alarm key, paid hours and rate, handover day, 18 Dec times, "change code", big bins).
 
 **Gotchas learned**
-- `public.profiles` has column-level grants: every new column needs an explicit `GRANT SELECT` (and `UPDATE` if users edit it).
-- `job_zones` has two foreign keys to `profiles`; embeds must name `profiles!job_zones_cleaner_id_fkey`, or PostgREST returns PGRST201 and the screen shows nothing.
-- Storage files cannot be deleted with SQL (`protect_objects_delete`); use the Storage API.
-- Future jobs can be pre-created holding only some cleaners' zones, so schedule logic must work per cleaner, not per job.
+- `public.profiles` has column-level grants: every new column needs an explicit `GRANT SELECT`.
+- `job_zones` has two foreign keys to `profiles`: name the embed `profiles!job_zones_cleaner_id_fkey` or PostgREST returns PGRST201.
+- Storage files cannot be deleted with SQL (`protect_objects_delete`); use the Storage API (the purge function does).
+- A Storage download first makes an info lookup labelled `object.get_authenticated_info`; restrictive policies must allow that label as well as `storage.object.get_authenticated`.
+- TfL's API rejects Python's default User-Agent with 403: send a plain client name. TfL needs coordinates, not hub IDs, for journeys.
+- A future job can be pre-created holding only some cleaners' zones, so schedule logic works per cleaner, not per job.
+- ESLint reports 4 `react-hooks/set-state-in-effect` errors in `Evidence.tsx` and `EvidenceFeed.tsx` that were already on the live version; do not treat them as regressions.
+- `evidence-photos` is a public bucket (unguessable paths); consider signed URLs in a later security pass.
+
+**Tools:** `/di-dreamlabs-maintenance-cleaner` (global skill: scans for leftovers, deletes only approved groups to the Recycle Bin). `C:/Users/kevin/.claude/scripts/recompress-evidence.py` (one-off photo shrinker, service key at a hidden prompt, keep for reuse). SMS provider decision: The SMS Works (160 characters, review before send).
