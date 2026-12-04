@@ -1,9 +1,10 @@
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom'
 import { AppProvider } from './context/AppContext'
 import { useApp } from './context/AppContext'
 import { ProfilePhotoProvider } from './context/ProfilePhotoProvider'
 import { OfflineBanner } from './components/OfflineBanner'
 import { RequireAuth } from './components/RequireAuth'
+import { OfflineAppUpdate } from './components/cleaner/OfflineAppUpdate'
 import { SplashScreen } from './pages/cleaner/SplashScreen'
 import { LanguageSelect } from './pages/cleaner/LanguageSelect'
 import { Login } from './pages/cleaner/Login'
@@ -51,9 +52,10 @@ export default function App() {
       <ProfilePhotoProvider>
         <BrowserRouter>
           <GlobalOfflineBanner />
+          <OfflineAppUpdate />
           <Routes>
             {/* Public */}
-            <Route path="/" element={<SplashScreen />} />
+            <Route path="/" element={<AppLaunch />} />
             <Route path="/language" element={<LanguageSelect />} />
             <Route path="/login" element={<Login />} />
 
@@ -122,4 +124,9 @@ function GlobalOfflineBanner() {
       <OfflineBanner />
     </div>
   )
+}
+
+function AppLaunch() {
+  const { isOnline, user } = useApp()
+  return !isOnline && user?.role === 'cleaner' ? <Navigate to="/cleaner/home" replace /> : <SplashScreen />
 }
