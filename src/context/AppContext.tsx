@@ -5,6 +5,8 @@ import { flushOfflineQueue } from '../lib/offlineQueue'
 import { supabase } from '../lib/supabase'
 import { loadSessionProfile } from '../lib/cleanerSession'
 import { cleanerCache } from '../lib/cleanerWork'
+import { cancelCleanerGuideRefresh } from '../lib/cleanerGuide'
+import { clearGuideChecks } from '../lib/facilityGuide'
 
 interface User {
   id: string
@@ -62,10 +64,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const sessionVersion = useRef(0)
   const setUser = useCallback((next: User | null) => {
     sessionVersion.current++
+    if (currentId.current && currentId.current !== next?.id) cancelCleanerGuideRefresh(currentId.current)
     currentId.current = next?.id ?? null
     void cleanerCache.activate(next?.role === 'cleaner'
       ? { id: next.id, display_id: next.display_id, name: next.name, company_id: next.company_id }
-      : null).catch((error: unknown) => console.error('Could not update saved cleaner work', error))
+      : null).then((previousCleaner) => {
+        if (previousCleaner) clearGuideChecks(previousCleaner)
+      }).catch(() => console.error('Could not update saved cleaner work.'))
     setCurrentUser(next)
   }, [])
   const [sessionChecked, setSessionChecked] = useState(false)
