@@ -1,5 +1,3 @@
-import type { GuideSectionData } from './facilityGuide'
-
 export type CleanerIdentity = {
   id: string
   company_id: string
@@ -28,16 +26,6 @@ type Lock = <T>(operation: () => Promise<T>) => Promise<T>
 
 const ownerKey = 'owner'
 const dayKey = (owner: string, date: string) => `${owner}/${date}`
-const guideKey = (owner: string) => `guide/${owner}`
-const guideLifetime = 60 * 24 * 60 * 60 * 1000
-
-export type GuideCopy = {
-  hash: string
-  savedAt: number
-  sections: GuideSectionData[]
-  photos: Record<string, Blob>
-}
-type GuideEntry = { revision: string; copy: GuideCopy | null; expired?: boolean }
 
 /** Keeps only the active cleaner's identity and date-keyed work in a dedicated store. */
 export function createCleanerCache(store: Store, lock: Lock = (operation) => operation()) {
@@ -51,48 +39,14 @@ export function createCleanerCache(store: Store, lock: Lock = (operation) => ope
   return {
     activate(owner: CleanerIdentity | null) {
       return serial(async () => {
-        const previous = await getOwner()
-        if (!owner || previous?.id !== owner.id) await store.clear()
+        if (!owner || (await getOwner())?.id !== owner.id) await store.clear()
         if (owner) await store.setItem(ownerKey, owner)
-        return previous?.id !== owner?.id ? previous?.id : undefined
       })
     },
     identity(userId: string) {
       return serial(async () => {
         const owner = await getOwner()
         return owner?.id === userId ? owner : null
-      })
-    },
-    guide(userId: string, now = Date.now()) {
-      return serial(async () => {
-        if ((await getOwner())?.id !== userId) return { copy: null, expired: false }
-        const key = guideKey(userId)
-        const entry = await store.getItem<GuideEntry>(key)
-        if (entry?.copy && now - entry.copy.savedAt >= guideLifetime) {
-          await store.setItem<GuideEntry>(key, { revision: entry.revision, copy: null, expired: true })
-          return { copy: null, expired: true }
-        }
-        return { copy: entry?.copy ?? null, expired: entry?.expired ?? false }
-      })
-    },
-    beginGuideRefresh(userId: string, revision: string) {
-      return serial(async () => {
-        if ((await getOwner())?.id !== userId) return false
-        const key = guideKey(userId)
-        const entry = await store.getItem<GuideEntry>(key)
-        await store.setItem<GuideEntry>(key, { copy: null, ...entry, revision })
-        return true
-      })
-    },
-    saveGuide(userId: string, revision: string, copy: GuideCopy | null) {
-      return serial(async () => {
-        if ((await getOwner())?.id !== userId) return false
-        const key = guideKey(userId)
-        const entry = await store.getItem<GuideEntry>(key)
-        if (entry?.revision !== revision) return false
-        if (copy) await store.setItem<GuideEntry>(key, { revision, copy })
-        else await store.removeItem(key)
-        return true
       })
     },
     day(userId: string, date: string) {
@@ -113,7 +67,7 @@ export function createCleanerCache(store: Store, lock: Lock = (operation) => ope
     saveDays(userId: string, dates: string[], jobs: WorkJob[]) {
       return serial(async () => {
         if ((await getOwner())?.id !== userId) return
-        const keep = new Set([guideKey(userId), ...dates.map((date) => dayKey(userId, date))])
+        const keep = new Set(dates.map((date) => dayKey(userId, date)))
         for (const key of await store.keys()) {
           if (key !== ownerKey && !keep.has(key)) await store.removeItem(key)
         }

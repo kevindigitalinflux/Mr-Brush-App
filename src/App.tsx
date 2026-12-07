@@ -117,7 +117,7 @@ export default function App() {
 function GlobalOfflineBanner() {
   const { isOnline, user } = useApp()
   const { pathname } = useLocation()
-  const workScreen = /^\/cleaner\/(?:home|guide|job\/[^/]+(?:\/zone\/[^/]+)?)\/?$/.test(pathname)
+  const workScreen = /^\/cleaner\/(?:home|job\/[^/]+(?:\/zone\/[^/]+)?)\/?$/.test(pathname)
   if (isOnline || (user?.role === 'cleaner' && workScreen)) return null
   return (
     <div className="fixed top-0 left-0 right-0 z-[200]">

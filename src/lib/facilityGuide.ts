@@ -67,7 +67,7 @@ export function useFacilityGuide(userId: string | undefined) {
       const { data, error: err } = await supabase
         .from('facility_guide_sections').select('id, facility_id, sort, slug, title, summary, time_label, steps').order('sort')
       if (cancelled) return
-      if (err) { console.error('Facility guide load failed.'); setError(true); setLoading(false); return }
+      if (err) { console.error('facility guide load failed', err); setError(true); setLoading(false); return }
       const rows = (data ?? []) as GuideSectionData[]
       setSections(rows)
       setLoading(false)
@@ -75,7 +75,7 @@ export function useFacilityGuide(userId: string | undefined) {
       if (paths.length === 0) return
       const { data: signed, error: signErr } = await supabase.storage.from('facility-guide').createSignedUrls(paths, 3600)
       if (cancelled) return
-      if (signErr) { console.error('Guide photo signing failed.'); return }
+      if (signErr) { console.error('guide photo signing failed', signErr); return }
       const map: Record<string, string> = {}
       for (const s of signed ?? []) if (s.path && s.signedUrl) map[s.path] = s.signedUrl
       setPhotoUrls(map)
@@ -104,18 +104,6 @@ export function useGuideChecks(userId: string | undefined) {
   }, [key])
 
   return { done, toggle }
-}
-
-/** Removes the departing cleaner's daily guide checklists from this device. */
-export function clearGuideChecks(userId: string) {
-  try {
-    for (let index = localStorage.length - 1; index >= 0; index--) {
-      const key = localStorage.key(index)
-      if (key?.startsWith(`guide-done:${userId}:`)) localStorage.removeItem(key)
-    }
-  } catch {
-    console.warn('Could not clear the saved guide checklist.')
-  }
 }
 
 function readDone(key: string): Set<string> {

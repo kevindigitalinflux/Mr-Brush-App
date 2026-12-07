@@ -1,45 +1,30 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
-import { useCleanerGuide } from '../../hooks/useCleanerGuide'
 import { supabase } from '../../lib/supabase'
 import { useTranslation } from '../../lib/useTranslation'
 
 /** Links to the guide page when the signed-in user can read a guide under row-level security. */
 export function GuideEntryCard({ to }: { to: string }) {
   const { user } = useApp()
-  return to === '/cleaner/guide' && user?.role === 'cleaner'
-    ? <CleanerGuideEntryCard to={to} />
-    : <OnlineGuideEntryCard to={to} userId={user?.id} />
-}
-
-function CleanerGuideEntryCard({ to }: { to: string }) {
-  const { copy, source } = useCleanerGuide(true)
-  return copy?.sections.length || source === 'expired' ? <GuideLink to={to} /> : null
-}
-
-function OnlineGuideEntryCard({ to, userId }: { to: string; userId?: string }) {
+  const t = useTranslation()
+  const navigate = useNavigate()
   const [hasGuide, setHasGuide] = useState(false)
 
   useEffect(() => {
-    if (!userId) return
+    if (!user?.id) return
     let cancelled = false
     async function check() {
       const { data, error } = await supabase.from('facility_guide_sections').select('id').limit(1)
       if (cancelled) return
-      if (error) { console.error('Guide availability check failed.'); return }
+      if (error) { console.error('guide check failed', error); return }
       setHasGuide((data ?? []).length > 0)
     }
     void check()
     return () => { cancelled = true }
-  }, [userId])
+  }, [user?.id])
 
-  return hasGuide ? <GuideLink to={to} /> : null
-}
-
-function GuideLink({ to }: { to: string }) {
-  const t = useTranslation()
-  const navigate = useNavigate()
+  if (!hasGuide) return null
 
   return (
     <button onClick={() => navigate(to)} className="w-full bg-white border border-[#D0CFCA] rounded-[12px] p-4 flex items-center gap-4 text-left cursor-pointer hover:bg-[#F4F4EE] transition-colors">
