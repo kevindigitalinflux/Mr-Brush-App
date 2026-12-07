@@ -6,6 +6,7 @@ import { BottomNav } from '../../components/BottomNav'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { TutorialVideo } from '../../components/cleaner/TutorialVideo'
 import { GuideEntryCard } from '../../components/guide/GuideEntryCard'
+import { CameraCheckCard } from '../../components/cleaner/CameraCheckCard'
 import { SavedWorkNotice } from '../../components/cleaner/SavedWorkNotice'
 import { useCleanerDays } from '../../hooks/useCleanerWork'
 import { useTranslation } from '../../lib/useTranslation'
@@ -175,6 +176,7 @@ function DesktopHome() {
             </div>
           )}
 
+          <CameraCheckCard />
           <TutorialVideo />
           <GuideEntryCard to="/cleaner/guide" />
 
@@ -249,6 +251,7 @@ function MobileHome() {
           </div>}
 
           <div className="w-full px-6 flex flex-col gap-4">
+            <CameraCheckCard />
             <TutorialVideo />
             <GuideEntryCard to="/cleaner/guide" />
           </div>

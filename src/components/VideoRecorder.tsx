@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '../lib/useTranslation'
+import { problemFromError, type CameraProblem as Problem } from '../lib/cameraAccess'
+import { CameraProblem } from './CameraProblem'
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024 // 50 MB safety ceiling
 const MAX_DURATION_MS = 15000
@@ -56,6 +58,7 @@ export function VideoRecorder({ onCapture, onCancel }: Props) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewBlob, setPreviewBlob] = useState<Blob | null>(null)
   const [error, setError] = useState('')
+  const [problem, setProblem] = useState<Problem>('unknown')
 
   function stopStream() {
     streamRef.current?.getTracks().forEach((track) => track.stop())
@@ -82,7 +85,7 @@ export function VideoRecorder({ onCapture, onCancel }: Props) {
       .catch((err: unknown) => {
         const name = err instanceof DOMException ? err.name : 'UnknownError'
         console.error('getUserMedia failed:', name, err)
-        setError(`${t('camera_permission_denied')} (${name})`)
+        setProblem(navigator.mediaDevices ? problemFromError(name) : 'unsupported')
         setStage('error')
       })
   }
@@ -221,9 +224,8 @@ export function VideoRecorder({ onCapture, onCancel }: Props) {
       )}
 
       {stage === 'error' && (
-        <div className="max-w-xs text-center px-6">
-          <p className="font-['Lato',sans-serif] text-white text-base">{error}</p>
-        </div>
+        <CameraProblem problem={problem} dark onClose={handleCancel}
+          onRetry={() => { setStage('requesting'); startCamera() }} />
       )}
 
       {(stage === 'live' || stage === 'recording') && (
