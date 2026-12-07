@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { supabase } from '../../lib/supabase'
 import { useTranslation } from '../../lib/useTranslation'
@@ -27,6 +27,8 @@ function VerifiedIcon() {
 export function ZoneSubmissionSuccess() {
   const { jobId, zoneId } = useParams<{ jobId: string; zoneId: string }>()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const noPhoto = params.has('noPhoto')
   const t = useTranslation()
   const [zoneName, setZoneName] = useState('Zone')
   const containerRef = useRef<HTMLDivElement>(null)
@@ -90,7 +92,7 @@ export function ZoneSubmissionSuccess() {
         {/* Zone name + status */}
         <div className="zss-heading flex flex-col items-center gap-1">
           <h2 className="font-['Poppins',sans-serif] font-bold text-[32px] tracking-[-0.8px] text-[#496456] text-center leading-10">
-            {zoneName}<br />{t('completed')}
+            {zoneName}<br />{t(noPhoto ? 'no_photo_submitted' : 'completed')}
           </h2>
           <p className="font-['Lato',sans-serif] text-lg text-[#605E5D] text-center">
             {t('zone_submitted_success')}
@@ -98,7 +100,7 @@ export function ZoneSubmissionSuccess() {
         </div>
 
         {/* Photo preview placeholder */}
-        <div className="zss-preview w-full border border-[#CDC6B7] rounded-[8px] h-48 overflow-hidden relative bg-[#F4F4EE] flex items-center justify-center">
+        {!noPhoto && <div className="zss-preview w-full border border-[#CDC6B7] rounded-[8px] h-48 overflow-hidden relative bg-[#F4F4EE] flex items-center justify-center">
           <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
           <div className="absolute bottom-2 left-2 z-10">
             <div className="bg-[#2F4A3D] flex items-center gap-1 px-2 py-1 rounded-full">
@@ -113,7 +115,7 @@ export function ZoneSubmissionSuccess() {
             <circle cx="8.5" cy="8.5" r="1.5" stroke="#3D3B3A" strokeWidth="1.5" />
             <path d="m21 15-5-5L5 21" stroke="#3D3B3A" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
-        </div>
+        </div>}
 
         {/* Auto-redirect progress + button */}
         <div className="zss-footer w-full flex flex-col gap-4">

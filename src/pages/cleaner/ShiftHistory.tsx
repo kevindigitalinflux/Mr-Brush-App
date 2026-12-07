@@ -34,12 +34,14 @@ interface Shift {
 
 function useShiftHistoryData(filterMonth: string) {
   const { user } = useApp()
-  const [shifts, setShifts] = useState<Shift[]>([])
-  const [loading, setLoading] = useState(true)
+  const key = `${user?.id}/${filterMonth}`
+  const [result, setResult] = useState<{ key: string; shifts: Shift[] }>()
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal: AbortSignal) => {
     if (!user || !filterMonth) return
-    setLoading(true)
+    const save = (shifts: Shift[]) => {
+      if (!signal.aborted) setResult({ key, shifts })
+    }
 
     const { start: from, end: to } = monthRange(filterMonth)
 
@@ -48,8 +50,9 @@ function useShiftHistoryData(filterMonth: string) {
       .select('job_id, status')
       .eq('cleaner_id', user.id)
       .neq('status', 'deleted')
+      .abortSignal(signal)
 
-    if (!zoneRows?.length) { setShifts([]); setLoading(false); return }
+    if (!zoneRows?.length) { save([]); return }
 
     const allJobIds = [...new Set(zoneRows.map((z) => (z as { job_id: string }).job_id))]
 
@@ -60,13 +63,14 @@ function useShiftHistoryData(filterMonth: string) {
       .gte('scheduled_date', from)
       .lte('scheduled_date', to)
       .order('scheduled_date', { ascending: false })
+      .abortSignal(signal)
 
-    if (!jobRows?.length) { setShifts([]); setLoading(false); return }
+    if (!jobRows?.length) { save([]); return }
 
     const monthJobIds = new Set(jobRows.map((j) => j.id as string))
     const facilityIds = [...new Set(jobRows.map((j) => j.facility_id as string))]
     const { data: facilityRows } = await supabase
-      .from('facilities').select('id, name').in('id', facilityIds)
+      .from('facilities').select('id, name').in('id', facilityIds).abortSignal(signal)
 
     type FacRow = { id: string; name: string }
     const facilityMap: Record<string, string> = Object.fromEntries(
@@ -79,7 +83,7 @@ function useShiftHistoryData(filterMonth: string) {
       if (!monthJobIds.has(zr.job_id)) continue
       if (!zoneCounts[zr.job_id]) zoneCounts[zr.job_id] = { total: 0, done: 0 }
       zoneCounts[zr.job_id].total++
-      if (zr.status === 'completed') zoneCounts[zr.job_id].done++
+      if (zr.status === 'completed' || zr.status === 'flagged_no_photo') zoneCounts[zr.job_id].done++
     }
 
     type JobRow = { id: string; facility_id: string; scheduled_date: string; status: string }
@@ -95,13 +99,16 @@ function useShiftHistoryData(filterMonth: string) {
       }
     })
 
-    setShifts(result)
-    setLoading(false)
-  }, [user, filterMonth])
+    save(result)
+  }, [user, filterMonth, key])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
+  }, [load])
 
-  return { shifts, loading }
+  return { shifts: result?.key === key ? result.shifts : [], loading: result?.key !== key }
 }
 
 // ─── Icons ───────────────────────────────────────────────────────────────────

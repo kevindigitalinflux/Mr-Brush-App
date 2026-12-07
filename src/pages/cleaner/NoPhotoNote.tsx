@@ -5,13 +5,11 @@ import { useTranslation } from '../../lib/useTranslation'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
-
-const ZONE_NAMES: Record<string, string> = {
-  z1: 'Main Lobby', z2: 'Executive Washrooms', z3: 'Conference Room A',
-  z4: 'Open Plan Desks (N)', z5: 'Break Room / Kitchen', z6: 'Server Room',
-  z7: 'Main Entrance', z8: 'Reception Area', z9: 'Lifts / Elevators',
-  z10: 'Ground Floor WC', z11: 'Lobby Seating Area', z12: 'Security Desk Area',
-}
+import { retryQueuedPhotosOnRecovery, useCleanerJob, useQueuedZones } from '../../hooks/useCleanerWork'
+import { SavedWorkNotice } from '../../components/cleaner/SavedWorkNotice'
+import { enqueueOfflineSubmission } from '../../lib/offlineQueue'
+import { noPhotoPayload } from '../../lib/noPhotoPayload'
+import { postNoPhotoReport } from '../../lib/postNoPhotoReport'
 
 const MIN_CHARS = 20
 
@@ -53,32 +51,66 @@ function SendIcon() {
 
 // ─── Shared logic ─────────────────────────────────────────────────────────────
 
-function useNoPhotoState() {
-  const { jobId, zoneId } = useParams<{ jobId: string; zoneId: string }>()
+function useNoPhotoState(jobId: string | undefined, zoneId: string | undefined) {
   const navigate = useNavigate()
-  const { markZoneComplete } = useApp()
+  const { user, isOnline, completedZones, markZoneComplete, retryOfflineQueue } = useApp()
+  const { job, source } = useCleanerJob(jobId)
+  const queued = useQueuedZones(jobId)
+  const zone = job?.zones.find((entry) => entry.id === zoneId)
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState(false)
+  const inFlight = useRef(false)
 
-  const zoneName = ZONE_NAMES[zoneId ?? ''] ?? 'Zone'
   const charCount = reason.trim().length
   const isValid = charCount >= MIN_CHARS
+  const isQueued = !!zoneId && queued?.has(zoneId)
+  const isDone = !!zone && (['completed', 'flagged_no_photo'].includes(zone.status) || completedZones.has(zone.id))
+  const canReport = !!(user && zone && queued && !isQueued && !isDone)
 
   async function handleSubmit() {
-    if (!isValid) return
+    if (!isValid || !canReport || !user || !jobId || !zoneId || inFlight.current) return
+    inFlight.current = true
     setSubmitting(true)
-    await new Promise((r) => setTimeout(r, 900))
-    markZoneComplete(zoneId!)
-    navigate(`/cleaner/job/${jobId}/zone/${zoneId}/success`)
+    setSubmitError(false)
+    const payload = noPhotoPayload({
+      cleaner_id: user.id, company_id: user.company_id, job_id: jobId, zone_id: zoneId,
+      note: reason, timestamp: new Date().toISOString(),
+    })
+    try {
+      if (!isOnline || !navigator.onLine || source === 'saved') {
+        const weakSignal = isOnline && navigator.onLine
+        await enqueueOfflineSubmission({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          cleanerId: user.id, companyId: user.company_id, jobId, zoneId,
+          photos: [], note: payload.note, timestamp: payload.timestamp,
+        })
+        if (weakSignal) retryQueuedPhotosOnRecovery(user.id)
+        const params = new URLSearchParams({ jobId, zoneId, noPhoto: '1' })
+        if (weakSignal) params.set('waitForConnection', '1')
+        navigate(`/cleaner/offline-queued?${params}`, { replace: true })
+        if (!weakSignal && navigator.onLine) retryOfflineQueue()
+        return
+      }
+      await postNoPhotoReport(payload)
+      markZoneComplete(zoneId, true)
+      navigate(`/cleaner/job/${jobId}/zone/${zoneId}/success?noPhoto=1`, { replace: true })
+    } catch (error) {
+      console.error('No-photo report failed:', error)
+      setSubmitError(true)
+      setSubmitting(false)
+      inFlight.current = false
+    }
   }
 
-  return { navigate, reason, setReason, submitting, zoneName, charCount, isValid, handleSubmit }
+  return { navigate, reason, setReason, submitting, submitError, zone, source, canReport,
+    isQueued, isDone, loading: source === 'loading' || (!!zone && !queued), charCount, isValid, handleSubmit }
 }
 
 // ─── Shared form ──────────────────────────────────────────────────────────────
 
 function NoPhotoForm({ state, idSuffix }: { state: ReturnType<typeof useNoPhotoState>; idSuffix: string }) {
-  const { reason, setReason, submitting, charCount, isValid, handleSubmit } = state
+  const { reason, setReason, submitting, submitError, charCount, isValid, handleSubmit } = state
   const t = useTranslation()
   return (
     <>
@@ -90,6 +122,7 @@ function NoPhotoForm({ state, idSuffix }: { state: ReturnType<typeof useNoPhotoS
         <textarea
           id={`noPhotoReason-${idSuffix}`}
           value={reason}
+          disabled={submitting}
           onChange={(e) => setReason(e.target.value)}
           rows={5}
           placeholder={t('explain_no_photo')}
@@ -108,7 +141,13 @@ function NoPhotoForm({ state, idSuffix }: { state: ReturnType<typeof useNoPhotoS
         </div>
       </div>
 
+      {submitError && (
+        <p role="alert" className="rounded-[10px] border border-[#BA1A1A]/20 bg-[#FDECEA] px-4 py-3 text-sm font-bold text-[#BA1A1A]">
+          {t('no_photo_send_failed')}
+        </p>
+      )}
       <button
+        type="button"
         onClick={handleSubmit}
         disabled={!isValid || submitting}
         className={[
@@ -116,7 +155,7 @@ function NoPhotoForm({ state, idSuffix }: { state: ReturnType<typeof useNoPhotoS
           isValid && !submitting ? 'bg-[#B8A77A] cursor-pointer hover:bg-[#a8976a]' : 'bg-[#B8A77A] opacity-50 cursor-not-allowed',
         ].join(' ')}
       >
-        {submitting ? t('submitting') : t('submit_without_photo')}
+        {submitting ? t('submitting') : submitError ? t('retry') : t('submit_without_photo')}
         {!submitting && <SendIcon />}
       </button>
     </>
@@ -125,9 +164,8 @@ function NoPhotoForm({ state, idSuffix }: { state: ReturnType<typeof useNoPhotoS
 
 // ─── Desktop layout ───────────────────────────────────────────────────────────
 
-function DesktopNoPhotoNote() {
-  const state = useNoPhotoState()
-  const { navigate, zoneName } = state
+function DesktopNoPhotoNote({ state }: { state: ReturnType<typeof useNoPhotoState> }) {
+  const { navigate, zone } = state
   const t = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -151,7 +189,7 @@ function DesktopNoPhotoNote() {
               <BackIcon />
             </button>
             <h1 className="font-['Poppins',sans-serif] font-semibold text-[32px] tracking-[-0.5px] text-[#1A1C19]">
-              {zoneName} — {t('no_photo_label')}
+              {zone?.name} — {t('no_photo_label')}
             </h1>
           </div>
 
@@ -177,6 +215,7 @@ function DesktopNoPhotoNote() {
           </div>
 
           <div className="dnpn-form flex flex-col gap-5">
+            <SavedWorkNotice source={state.source} />
             <NoPhotoForm state={state} idSuffix="d" />
           </div>
 
@@ -188,9 +227,8 @@ function DesktopNoPhotoNote() {
 
 // ─── Mobile layout ────────────────────────────────────────────────────────────
 
-function MobileNoPhotoNote() {
-  const state = useNoPhotoState()
-  const { navigate, zoneName } = state
+function MobileNoPhotoNote({ state }: { state: ReturnType<typeof useNoPhotoState> }) {
+  const { navigate, zone } = state
   const t = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -207,13 +245,13 @@ function MobileNoPhotoNote() {
     <div className="fixed inset-0 bg-[#FAFAF4] overflow-y-auto">
       <div ref={containerRef} className="w-full max-w-[480px] mx-auto flex flex-col">
 
-        <div className="npn-header sticky top-0 bg-[#FAFAF4] z-10 flex items-center h-16 px-8">
+        <div className="npn-header sticky top-0 bg-[#FAFAF4] z-10 flex items-center min-h-16 px-8 py-2">
           <button onClick={() => navigate(-1)} aria-label="Go back"
             className="p-2 rounded-full hover:bg-[#E3E3DD] transition-colors cursor-pointer mr-4 shrink-0">
             <BackIcon />
           </button>
-          <h1 className="font-['Poppins',sans-serif] font-semibold text-2xl tracking-[-0.6px] text-[#1A1C19] whitespace-nowrap">
-            {zoneName} — {t('no_photo_label')}
+          <h1 className="min-w-0 break-words font-['Poppins',sans-serif] font-semibold text-2xl tracking-[-0.6px] text-[#1A1C19]">
+            {zone?.name} — {t('no_photo_label')}
           </h1>
         </div>
 
@@ -240,6 +278,7 @@ function MobileNoPhotoNote() {
           </div>
 
           <div className="npn-form flex flex-col gap-5">
+            <SavedWorkNotice source={state.source} />
             <NoPhotoForm state={state} idSuffix="m" />
           </div>
         </div>
@@ -253,6 +292,26 @@ function MobileNoPhotoNote() {
 
 /** No-photo exemption form — requires a written reason to proceed. */
 export function NoPhotoNote() {
+  const { jobId, zoneId } = useParams()
+  return <NoPhotoNoteForZone key={`${jobId}/${zoneId}`} jobId={jobId} zoneId={zoneId} />
+}
+
+function NoPhotoNoteForZone({ jobId, zoneId }: { jobId?: string; zoneId?: string }) {
   const isDesktop = useIsDesktop()
-  return isDesktop ? <DesktopNoPhotoNote /> : <MobileNoPhotoNote />
+  const state = useNoPhotoState(jobId, zoneId)
+  const t = useTranslation()
+  if (!state.canReport && !state.submitting) {
+    return (
+      <main className="mx-auto max-w-[480px] space-y-5 px-6 py-8">
+        <button type="button" onClick={() => state.navigate(`/cleaner/job/${jobId}`)}
+          className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 hover:bg-[#E3E3DD]">
+          <BackIcon />{t('guide_back')}
+        </button>
+        <SavedWorkNotice source={state.source} />
+        {state.source !== 'unavailable' && <p role="status">{t(state.isQueued ? 'offline_zone_queued'
+          : state.isDone ? 'completed' : state.loading ? 'loading' : 'offline_work_missing')}</p>}
+      </main>
+    )
+  }
+  return isDesktop ? <DesktopNoPhotoNote state={state} /> : <MobileNoPhotoNote state={state} />
 }

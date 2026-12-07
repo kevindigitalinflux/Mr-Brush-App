@@ -276,6 +276,10 @@ export const strings: Record<Language, Record<string, string>> = {
     // Zone list
     in_progress: 'In Progress',
     no_photo_submitted: 'No Photo Submitted',
+    no_photo_send_failed: 'Could not confirm your reason was saved. Check your connection and retry.',
+    no_photo_offline_saved: 'Your reason is saved on this device and waiting to send. It will send automatically when you reconnect.',
+    no_photo_offline_sending: 'You’re back online. Sending your reason to the supervisor.',
+    no_photo_offline_sent: 'Your reason was submitted successfully. Returning to your shift…',
 
     // Zone submission
     zone_photo: 'Zone photo',
@@ -414,7 +418,7 @@ export const strings: Record<Language, Record<string, string>> = {
 
     // Shift completed
     shift_completed_title: 'Shift Completed!',
-    shift_completed_body: 'All zones have been verified and submitted successfully. Your supervisor has been notified. Great work today!',
+    shift_completed_body: 'All zones have been reported for this shift. Great work today!',
     log_out: 'Log Out',
 
     // Language names
@@ -924,6 +928,10 @@ export const strings: Record<Language, Record<string, string>> = {
     // Zone list
     in_progress: 'En progreso',
     no_photo_submitted: 'Sin foto enviada',
+    no_photo_send_failed: 'No pudimos confirmar que se guardó el motivo. Comprueba tu conexión y vuelve a intentarlo.',
+    no_photo_offline_saved: 'El motivo está guardado en este dispositivo y pendiente de envío. Se enviará automáticamente cuando vuelvas a conectarte.',
+    no_photo_offline_sending: 'Ya tienes conexión. Enviando el motivo a tu supervisor.',
+    no_photo_offline_sent: 'Tu motivo se ha enviado correctamente. Volviendo a tu turno…',
 
     // Zone submission
     zone_photo: 'Foto de zona',
@@ -1062,7 +1070,7 @@ export const strings: Record<Language, Record<string, string>> = {
 
     // Shift completed
     shift_completed_title: '¡Turno completado!',
-    shift_completed_body: 'Todas las zonas han sido verificadas y enviadas correctamente. Tu supervisor ha sido notificado. ¡Buen trabajo hoy!',
+    shift_completed_body: 'Se enviaron los informes de todas las zonas de este turno. ¡Buen trabajo hoy!',
     log_out: 'Cerrar sesión',
 
     // Language names
@@ -1567,6 +1575,10 @@ export const strings: Record<Language, Record<string, string>> = {
     // Zone list
     in_progress: 'Em andamento',
     no_photo_submitted: 'Sem foto enviada',
+    no_photo_send_failed: 'Não foi possível confirmar se o motivo foi salvo. Verifique a conexão e tente novamente.',
+    no_photo_offline_saved: 'O motivo está salvo neste dispositivo e aguarda o envio. Ele será enviado automaticamente quando você se reconectar.',
+    no_photo_offline_sending: 'Você está de volta online. Enviando o motivo ao seu supervisor.',
+    no_photo_offline_sent: 'Seu motivo foi enviado com sucesso. Voltando ao seu turno…',
 
     // Zone submission
     zone_photo: 'Foto da zona',
@@ -1705,7 +1717,7 @@ export const strings: Record<Language, Record<string, string>> = {
 
     // Shift completed
     shift_completed_title: 'Turno concluído!',
-    shift_completed_body: 'Todas as zonas foram verificadas e enviadas com sucesso. Seu supervisor foi notificado. Ótimo trabalho hoje!',
+    shift_completed_body: 'Os relatórios de todas as zonas deste turno foram enviados. Ótimo trabalho hoje!',
     log_out: 'Sair',
 
     // Language names

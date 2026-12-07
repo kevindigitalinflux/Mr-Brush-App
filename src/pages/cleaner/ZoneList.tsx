@@ -55,13 +55,14 @@ function PriorityIcon() {
 function useZoneListData() {
   const { jobId } = useParams<{ jobId: string }>()
   const navigate = useNavigate()
-  const { completedZones } = useApp()
+  const { completedZones, noPhotoZones } = useApp()
   const t = useTranslation()
   const { job, source } = useCleanerJob(jobId)
   const queued = useQueuedZones(jobId)
   const zones: DisplayZone[] = (job?.zones ?? []).map((zone) => {
     let status: ZoneStatus = 'not_started'
     if (zone.status === 'completed' || zone.status === 'flagged_no_photo') status = zone.status
+    else if (noPhotoZones.has(zone.id)) status = 'flagged_no_photo'
     else if (completedZones.has(zone.id)) status = 'completed'
     else if (queued?.has(zone.id)) status = 'queued'
     else if (zone.status === 'in_progress') status = 'in_progress'

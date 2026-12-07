@@ -35,6 +35,7 @@ export function ZoneOfflineQueued() {
   const [params] = useSearchParams()
   const jobId = params.get('jobId') ?? ''
   const zoneId = params.get('zoneId') ?? ''
+  const noPhoto = params.has('noPhoto')
   const waitForConnection = params.has('waitForConnection')
   const { isOnline, completedZones, failedZones, retryOfflineQueue } = useApp()
   const tr = useTranslation()
@@ -68,14 +69,14 @@ export function ZoneOfflineQueued() {
       icon: <WifiOffIcon />,
       iconBg: 'bg-[#F4F4EE] border border-[#D0CFCA]',
       title: tr('offline_saved'),
-      body: tr('offline_saved_body'),
+      body: tr(noPhoto ? 'no_photo_offline_saved' : 'offline_saved_body'),
       pill: null,
     },
     uploading: {
       icon: <WifiIcon />,
       iconBg: 'bg-[#D0E8D7]',
       title: tr('uploading'),
-      body: tr('online_uploading_body'),
+      body: tr(noPhoto ? 'no_photo_offline_sending' : 'online_uploading_body'),
       pill: (
         <div className="flex items-center gap-2 bg-[#F1DEAD] border border-[#D7C596]/30 rounded-full px-3 py-1.5">
           <div className="w-2 h-2 rounded-full bg-[#B8A77A] animate-pulse" />
@@ -92,7 +93,7 @@ export function ZoneOfflineQueued() {
       ),
       iconBg: 'bg-[#D0E8D7]',
       title: tr('uploaded'),
-      body: tr('uploaded_body'),
+      body: tr(noPhoto ? 'no_photo_offline_sent' : 'uploaded_body'),
       pill: null,
     },
     failed: {
