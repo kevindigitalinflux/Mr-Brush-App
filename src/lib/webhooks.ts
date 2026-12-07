@@ -20,11 +20,12 @@ export interface ShiftCompletePayload {
   supervisor_id: string
 }
 
-/** POST a zone submission event to the n8n webhook. No-ops if the URL is not yet configured. */
-export async function postZoneSubmission(payload: ZoneSubmissionPayload): Promise<void> {
-  if (!N8N_WEBHOOK_URL) return
+/** POST a zone submission event to the configured n8n webhook. */
+export async function postZoneSubmission(payload: ZoneSubmissionPayload, signal?: AbortSignal): Promise<void> {
+  if (!N8N_WEBHOOK_URL) throw new Error('Zone submission webhook URL is not configured.')
   const res = await fetch(N8N_WEBHOOK_URL, {
     method: 'POST',
+    signal,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })

@@ -1,6 +1,8 @@
 import localforage from 'localforage'
 import { supabase } from './supabase'
 import { postZoneSubmission } from './webhooks'
+import { noPhotoPayload } from './noPhotoPayload'
+import { postNoPhotoReport } from './postNoPhotoReport'
 import { shrinkImage } from './shrinkImage'
 
 const QUEUE_KEY = 'offline_queue_v2'
@@ -51,44 +53,56 @@ export async function getOfflineQueue(): Promise<OfflineEntry[]> {
 
 /** Queues reconnect and retry flushes so one entry is uploaded once per attempt. */
 export function flushOfflineQueue(
-  onZoneComplete: (zoneId: string) => void,
+  cleanerId: string,
+  onZoneComplete: (zoneId: string, noPhoto: boolean) => void,
   onZoneFailed: (zoneId: string) => void = () => {}
 ): Promise<void> {
-  pendingFlush = pendingFlush.then(() => uploadQueuedSubmissions(onZoneComplete, onZoneFailed))
+  pendingFlush = pendingFlush.then(() => uploadQueuedSubmissions(cleanerId, onZoneComplete, onZoneFailed))
     .catch((error: unknown) => { console.error('Offline queue flush failed:', error) })
   return pendingFlush
 }
 
-async function uploadQueuedSubmissions(onZoneComplete: (zoneId: string) => void, onZoneFailed: (zoneId: string) => void) {
-  const queue = await getOfflineQueue()
+async function uploadQueuedSubmissions(
+  cleanerId: string, onZoneComplete: (zoneId: string, noPhoto: boolean) => void, onZoneFailed: (zoneId: string) => void,
+) {
+  const queue = (await getOfflineQueue()).filter((entry) => entry.cleanerId === cleanerId)
   if (queue.length === 0) return
   const completedIds = new Set<string>()
   for (const entry of queue) {
     try {
-      const imageUrls = await Promise.all(
-        entry.photoBase64s.map(async (dataUrl, i) => {
-          const blob = await fetch(dataUrl).then((r) => r.blob())
-          const ext = blob.type.split('/')[1] ?? 'jpg'
-          const path = `${entry.companyId}/${entry.jobId}/${entry.zoneId}/${entry.id}_${i}.${ext}`
-          const { error } = await supabase.storage
-            .from('evidence-photos')
-            .upload(path, blob, { contentType: blob.type, upsert: true })
-          if (error) throw error
-          return supabase.storage.from('evidence-photos').getPublicUrl(path).data.publicUrl
-        })
-      )
-      await postZoneSubmission({
+      const report = {
         cleaner_id: entry.cleanerId,
         job_id: entry.jobId,
         zone_id: entry.zoneId,
         company_id: entry.companyId,
-        image_urls: imageUrls,
-        video_url: null,
-        note: entry.note,
         timestamp: entry.timestamp,
-      })
+      }
+      const noPhoto = entry.photoBase64s.length === 0
+      if (noPhoto) {
+        if (!entry.note?.trim()) throw new Error('Queued no-photo report has no reason.')
+        await postNoPhotoReport(noPhotoPayload({ ...report, note: entry.note }))
+      } else {
+        const imageUrls = await Promise.all(
+          entry.photoBase64s.map(async (dataUrl, i) => {
+            const blob = await fetch(dataUrl).then((r) => r.blob())
+            const ext = blob.type.split('/')[1] ?? 'jpg'
+            const path = `${entry.companyId}/${entry.jobId}/${entry.zoneId}/${entry.id}_${i}.${ext}`
+            const { error } = await supabase.storage
+              .from('evidence-photos')
+              .upload(path, blob, { contentType: blob.type, upsert: true })
+            if (error) throw error
+            return supabase.storage.from('evidence-photos').getPublicUrl(path).data.publicUrl
+          })
+        )
+        await postZoneSubmission({
+          ...report,
+          image_urls: imageUrls,
+          video_url: null,
+          note: entry.note,
+        })
+      }
       completedIds.add(entry.id)
-      onZoneComplete(entry.zoneId)
+      onZoneComplete(entry.zoneId, noPhoto)
     } catch (error) {
       console.error('Queued submission upload failed:', error)
       onZoneFailed(entry.zoneId)

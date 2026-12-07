@@ -37,7 +37,8 @@ interface AppContextValue {
   setActiveJobId: (id: string | null) => void
   isOnline: boolean
   completedZones: Set<string>
-  markZoneComplete: (zoneId: string) => void
+  noPhotoZones: Set<string>
+  markZoneComplete: (zoneId: string, noPhoto?: boolean) => void
   failedZones: Set<string>
   retryOfflineQueue: () => void
   completedJobs: CompletedJob[]
@@ -60,8 +61,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setCurrentUser] = useState<User | null>(null)
   const currentId = useRef<string | null>(null)
   const sessionVersion = useRef(0)
+  const [noPhotoZones, setNoPhotoZones] = useState<Set<string>>(new Set())
   const setUser = useCallback((next: User | null) => {
     sessionVersion.current++
+    if (currentId.current !== next?.id) setNoPhotoZones(new Set())
     currentId.current = next?.id ?? null
     void cleanerCache.activate(next?.role === 'cleaner'
       ? { id: next.id, display_id: next.display_id, name: next.name, company_id: next.company_id }
@@ -122,17 +125,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [setUser])
 
   // Flush any queued offline submissions when connected and authenticated
+  const markZoneComplete = useCallback((zoneId: string, noPhoto = false) => {
+    if (noPhoto) setNoPhotoZones((prev) => new Set([...prev, zoneId]))
+    setCompletedZones((prev) => new Set([...prev, zoneId]))
+  }, [])
+
   const runFlush = useCallback(() => {
+    const cleanerId = currentId.current
+    if (!cleanerId) return
     void flushOfflineQueue(
-      (zoneId) => {
-        setCompletedZones((prev) => new Set([...prev, zoneId]))
+      cleanerId,
+      (zoneId, noPhoto) => {
+        if (currentId.current !== cleanerId) return
+        markZoneComplete(zoneId, noPhoto)
         setFailedZones((prev) => { if (!prev.has(zoneId)) return prev; const next = new Set(prev); next.delete(zoneId); return next })
       },
       (zoneId) => {
+        if (currentId.current !== cleanerId) return
         setFailedZones((prev) => new Set([...prev, zoneId]))
       }
     )
-  }, [])
+  }, [markZoneComplete])
 
   useEffect(() => {
     if (!isOnline || !user) return
@@ -144,10 +157,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     runFlush()
   }, [runFlush])
 
-  function markZoneComplete(zoneId: string) {
-    setCompletedZones((prev) => new Set([...prev, zoneId]))
-  }
-
   function markJobComplete(job: CompletedJob) {
     setCompletedJobs((prev) => {
       if (prev.some((j) => j.id === job.id)) return prev
@@ -158,7 +167,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppContext.Provider value={{
       user, setUser, sessionChecked, language, setLanguage, activeJobId, setActiveJobId, isOnline,
-      completedZones, markZoneComplete, failedZones, retryOfflineQueue, completedJobs, markJobComplete,
+      completedZones, noPhotoZones, markZoneComplete, failedZones, retryOfflineQueue, completedJobs, markJobComplete,
     }}>
       {children}
     </AppContext.Provider>
