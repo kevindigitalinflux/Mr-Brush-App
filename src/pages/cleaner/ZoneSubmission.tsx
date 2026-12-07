@@ -9,6 +9,7 @@ import { enqueueOfflineSubmission } from '../../lib/offlineQueue'
 import { shrinkImage } from '../../lib/shrinkImage'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { VideoRecorder } from '../../components/VideoRecorder'
+import { PhotoCamera } from '../../components/PhotoCamera'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { retryQueuedPhotosOnRecovery, useCleanerJob, useQueuedZones, type WorkSource } from '../../hooks/useCleanerWork'
 import { SavedWorkNotice } from '../../components/cleaner/SavedWorkNotice'
@@ -91,7 +92,6 @@ interface PhotoEntry { preview: string; file: File }
 interface VideoEntry { preview: string; file: File }
 
 const MAX_PHOTOS = 5
-const MAX_FILE_BYTES = 10 * 1024 * 1024 // 10 MB
 
 // ─── Shared state hook ────────────────────────────────────────────────────────
 
@@ -99,10 +99,10 @@ function useZoneSubmissionState(source: WorkSource) {
   const { jobId, zoneId } = useParams<{ jobId: string; zoneId: string }>()
   const navigate = useNavigate()
   const { user, markZoneComplete, retryOfflineQueue, isOnline: connected } = useApp()
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const [photos, setPhotos] = useState<PhotoEntry[]>([])
   const [video, setVideo] = useState<VideoEntry | null>(null)
   const [showRecorder, setShowRecorder] = useState(false)
+  const [showPhotoCamera, setShowPhotoCamera] = useState(false)
   const isOnline = connected && source === 'live'
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -110,7 +110,8 @@ function useZoneSubmissionState(source: WorkSource) {
 
   const canSubmit = isOnline ? photos.length > 0 || video !== null : photos.length > 0 && video === null
 
-  function handleAddPhoto() { fileInputRef.current?.click() }
+  function handleAddPhoto() { setShowPhotoCamera(true) }
+  function handleCancelPhotoCamera() { setShowPhotoCamera(false) }
 
   function handleOpenRecorder() { if (isOnline) setShowRecorder(true) }
   function handleCancelRecorder() { setShowRecorder(false) }
@@ -124,16 +125,9 @@ function useZoneSubmissionState(source: WorkSource) {
     setVideo(null)
   }
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []).filter((f) => {
-      if (!f.type.startsWith('image/')) return false
-      if (f.size > MAX_FILE_BYTES) return false
-      return true
-    })
-    files.slice(0, MAX_PHOTOS - photos.length).forEach((file) => {
-      setPhotos((prev) => [...prev, { preview: URL.createObjectURL(file), file }])
-    })
-    e.target.value = ''
+  function handlePhotoCaptured(file: File) {
+    setShowPhotoCamera(false)
+    setPhotos((prev) => (prev.length >= MAX_PHOTOS ? prev : [...prev, { preview: URL.createObjectURL(file), file }]))
   }
 
   function handleRemovePhoto(idx: number) {
@@ -221,8 +215,8 @@ function useZoneSubmissionState(source: WorkSource) {
   }
 
   return {
-    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, fileInputRef, canSubmit,
-    handleAddPhoto, handleFileChange, handleRemovePhoto, handleSubmit,
+    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, canSubmit,
+    handleAddPhoto, handlePhotoCaptured, handleCancelPhotoCamera, showPhotoCamera, handleRemovePhoto, handleSubmit,
     video, showRecorder, isOnline, handleOpenRecorder, handleCancelRecorder, handleVideoCaptured, handleRemoveVideo,
   }
 }
@@ -321,8 +315,8 @@ function SubmitError() {
 function DesktopZoneSubmission({ source, zone }: ZoneScreenProps) {
   const state = useZoneSubmissionState(source)
   const {
-    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, fileInputRef, canSubmit,
-    handleAddPhoto, handleFileChange, handleRemovePhoto, handleSubmit,
+    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, canSubmit,
+    handleAddPhoto, handlePhotoCaptured, handleCancelPhotoCamera, showPhotoCamera, handleRemovePhoto, handleSubmit,
     video, showRecorder, isOnline, handleOpenRecorder, handleCancelRecorder, handleVideoCaptured, handleRemoveVideo,
   } = state
   const t = useTranslation()
@@ -395,8 +389,7 @@ function DesktopZoneSubmission({ source, zone }: ZoneScreenProps) {
               onRecord={handleOpenRecorder} onRemove={handleRemoveVideo} />
           </div>
 
-          <input ref={fileInputRef} type="file" accept="image/*" capture="environment"
-            multiple className="hidden" onChange={handleFileChange} />
+          {showPhotoCamera && <PhotoCamera onCapture={handlePhotoCaptured} onCancel={handleCancelPhotoCamera} />}
 
           {showRecorder && <VideoRecorder onCapture={handleVideoCaptured} onCancel={handleCancelRecorder} />}
 
@@ -437,8 +430,8 @@ function DesktopZoneSubmission({ source, zone }: ZoneScreenProps) {
 
 function MobileZoneSubmission({ source, zone }: ZoneScreenProps) {
   const {
-    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, fileInputRef, canSubmit,
-    handleAddPhoto, handleFileChange, handleRemovePhoto, handleSubmit,
+    jobId, zoneId, navigate, photos, note, setNote, submitting, submitError, canSubmit,
+    handleAddPhoto, handlePhotoCaptured, handleCancelPhotoCamera, showPhotoCamera, handleRemovePhoto, handleSubmit,
     video, showRecorder, isOnline, handleOpenRecorder, handleCancelRecorder, handleVideoCaptured, handleRemoveVideo,
   } = useZoneSubmissionState(source)
   const t = useTranslation()
@@ -466,7 +459,7 @@ function MobileZoneSubmission({ source, zone }: ZoneScreenProps) {
 
   return (
     <div className="fixed inset-0 bg-[#FAFAF4] overflow-y-auto">
-      <div ref={containerRef} className="w-full max-w-[480px] mx-auto pt-8 px-4 pb-36 flex flex-col gap-8">
+      <div ref={containerRef} className="w-full max-w-[480px] mx-auto pt-8 px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] flex flex-col gap-8 [@media(max-height:760px)]:pt-5 [@media(max-height:760px)]:gap-4">
 
         <div className="zs-header flex items-center relative">
           <button onClick={() => navigate(-1)} aria-label="Go back"
@@ -510,8 +503,7 @@ function MobileZoneSubmission({ source, zone }: ZoneScreenProps) {
             onRecord={handleOpenRecorder} onRemove={handleRemoveVideo} />
         </div>
 
-        <input ref={fileInputRef} type="file" accept="image/*" capture="environment"
-          multiple className="hidden" onChange={handleFileChange} />
+          {showPhotoCamera && <PhotoCamera onCapture={handlePhotoCaptured} onCancel={handleCancelPhotoCamera} />}
 
         {showRecorder && <VideoRecorder onCapture={handleVideoCaptured} onCancel={handleCancelRecorder} />}
 
@@ -536,7 +528,7 @@ function MobileZoneSubmission({ source, zone }: ZoneScreenProps) {
 
       </div>
 
-      <div className="zs-submit fixed bottom-0 left-0 right-0 max-w-[480px] mx-auto bg-gradient-to-t from-[#FAFAF4] via-[#FAFAF4] to-transparent pt-4 pb-8 px-4 z-50">
+      <div className="zs-submit fixed bottom-0 left-0 right-0 max-w-[480px] mx-auto bg-gradient-to-t from-[#FAFAF4] via-[#FAFAF4] to-transparent pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] [@media(max-height:760px)]:pb-[max(1rem,env(safe-area-inset-bottom))] px-4 z-50">
         <button onClick={handleSubmit} disabled={!canSubmit || submitting}
           className={[
             'w-full py-4 rounded-[12px] font-["Poppins",sans-serif] font-semibold text-base text-[#F8F8F2] flex items-center justify-center gap-2 shadow-lg transition-colors',
