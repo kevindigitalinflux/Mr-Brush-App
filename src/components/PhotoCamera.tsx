@@ -86,7 +86,9 @@ export function PhotoCamera({ onCapture, onCancel }: Props) {
       </button>
 
       {problem && <CameraProblem problem={problem} dark onRetry={retry} onClose={close} />}
-      {!problem && stage === 'requesting' && <p className="font-['Lato',sans-serif] text-base text-white">{t('loading')}</p>}
+      {!problem && stage === 'requesting' && (
+        <p className="max-w-[320px] px-6 text-center font-['Poppins',sans-serif] text-lg font-semibold text-white">{t('cam_allow_hint')}</p>
+      )}
 
       {!problem && stage === 'live' && (
         <div className="relative flex h-full w-full items-center justify-center">

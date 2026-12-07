@@ -220,7 +220,7 @@ export function VideoRecorder({ onCapture, onCancel }: Props) {
       </button>
 
       {stage === 'requesting' && (
-        <p className="font-['Lato',sans-serif] text-white text-base">{t('loading')}</p>
+        <p className="max-w-[320px] px-6 text-center font-['Poppins',sans-serif] text-lg font-semibold text-white">{t('cam_allow_hint')}</p>
       )}
 
       {stage === 'error' && (
