@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { readCleanerWork, type WorkJob } from '../lib/cleanerCache'
 import { cleanerCache, fetchCleanerDays, fetchCleanerJob, workDates } from '../lib/cleanerWork'
+import { localizeZoneTitles, refreshZoneTitles } from '../lib/cleanerZoneTitles'
 import { getOfflineQueue } from '../lib/offlineQueue'
 import { supabase } from '../lib/supabase'
 
@@ -15,11 +16,12 @@ export function retryQueuedPhotosOnRecovery(userId: string) {
 }
 
 function useWork(jobId?: string, enabled = true) {
-  const { user, isOnline, retryOfflineQueue } = useApp()
+  const { user, language, isOnline, retryOfflineQueue } = useApp()
   const userId = user?.role === 'cleaner' && enabled ? user.id : undefined
+  const companyId = user?.company_id ?? ''
   const [revision, setRevision] = useState(0)
   const today = workDates()[0]
-  const key = `${userId}/${today}/${jobId ?? ''}`
+  const key = `${userId}/${companyId}/${today}/${jobId ?? ''}/${language}`
   const [result, setResult] = useState<{ key: string; data: WorkJob[]; source: WorkSource }>()
 
   useEffect(() => {
@@ -59,7 +61,27 @@ function useWork(jobId?: string, enabled = true) {
           if (cacheWrite) await cacheWrite.catch((error: unknown) => console.error('Could not save cleaner work', error))
         }
         if (controller.signal.aborted) return
-        setResult({ key, data: jobId ? data : data.filter((job) => job.date === today), source: response.source })
+        const saved = language === 'en' ? new Map<string, string>() : await cleanerCache.zoneTitles(id, companyId, language)
+          .catch(() => {
+            console.warn('Could not read locally saved zone titles.')
+            return new Map<string, string>()
+          })
+        if (controller.signal.aborted) return
+        const visible = jobId ? data : data.filter((job) => job.date === today)
+        setResult({ key, data: localizeZoneTitles(visible, saved), source: response.source })
+        if (response.source === 'live') {
+          void refreshZoneTitles(data, companyId, language, saved, async (translations) => {
+            if (controller.signal.aborted || !translations.size) return
+            await cleanerCache.saveZoneTitles(id, companyId, language, translations).catch(() => {
+              console.warn('Could not save zone titles for offline use.')
+            })
+            if (controller.signal.aborted) return
+            for (const [title, translated] of translations) saved.set(title, translated)
+            setResult({ key, data: localizeZoneTitles(visible, saved), source: response.source })
+          }, controller.signal).catch(() => {
+            if (!controller.signal.aborted) console.warn('Could not refresh translated zone titles.')
+          })
+        }
         if (isOnline && response.source !== 'live') retry = setTimeout(() => setRevision((value) => value + 1), 15000)
       } catch (error) {
         if (controller.signal.aborted) return
@@ -69,7 +91,7 @@ function useWork(jobId?: string, enabled = true) {
     }
     void load(userId)
     return () => { controller.abort(); clearTimeout(retry) }
-  }, [isOnline, jobId, key, retryOfflineQueue, revision, today, userId])
+  }, [companyId, isOnline, jobId, key, language, retryOfflineQueue, revision, today, userId])
 
   useEffect(() => {
     if (!userId || !jobId || !isOnline) return

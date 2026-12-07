@@ -5,7 +5,7 @@ export type CleanerIdentity = {
   name: string
 }
 
-export type WorkZone = { id: string; name: string; notes: string; status: string; priority: boolean }
+export type WorkZone = { id: string; name: string; notes: string; status: string; priority: boolean; sortOrder?: number }
 export type WorkJob = {
   id: string
   date: string
@@ -26,6 +26,7 @@ type Lock = <T>(operation: () => Promise<T>) => Promise<T>
 
 const ownerKey = 'owner'
 const dayKey = (owner: string, date: string) => `${owner}/${date}`
+const titlesKey = (language: string) => `titles/${language}`
 
 /** Keeps only the active cleaner's identity and date-keyed work in a dedicated store. */
 export function createCleanerCache(store: Store, lock: Lock = (operation) => operation()) {
@@ -39,7 +40,8 @@ export function createCleanerCache(store: Store, lock: Lock = (operation) => ope
   return {
     activate(owner: CleanerIdentity | null) {
       return serial(async () => {
-        if (!owner || (await getOwner())?.id !== owner.id) await store.clear()
+        const previous = await getOwner()
+        if (!owner || previous?.id !== owner.id || previous.company_id !== owner.company_id) await store.clear()
         if (owner) await store.setItem(ownerKey, owner)
       })
     },
@@ -64,12 +66,29 @@ export function createCleanerCache(store: Store, lock: Lock = (operation) => ope
         return null
       })
     },
+    zoneTitles(userId: string, companyId: string, language: string) {
+      return serial(async () => {
+        const owner = await getOwner()
+        if (owner?.id !== userId || owner.company_id !== companyId) return new Map<string, string>()
+        return new Map(await store.getItem<[string, string][]>(titlesKey(language)))
+      })
+    },
+    saveZoneTitles(userId: string, companyId: string, language: string, titles: ReadonlyMap<string, string>) {
+      return serial(async () => {
+        const owner = await getOwner()
+        if (owner?.id !== userId || owner.company_id !== companyId) return
+        const key = titlesKey(language)
+        const saved = new Map(await store.getItem<[string, string][]>(key))
+        for (const [source, translated] of titles) saved.set(source, translated)
+        await store.setItem(key, [...saved])
+      })
+    },
     saveDays(userId: string, dates: string[], jobs: WorkJob[]) {
       return serial(async () => {
         if ((await getOwner())?.id !== userId) return
         const keep = new Set(dates.map((date) => dayKey(userId, date)))
         for (const key of await store.keys()) {
-          if (key !== ownerKey && !keep.has(key)) await store.removeItem(key)
+          if (key.startsWith(`${userId}/`) && !keep.has(key)) await store.removeItem(key)
         }
         for (const date of dates) await store.setItem(dayKey(userId, date), jobs.filter((job) => job.date === date))
       })

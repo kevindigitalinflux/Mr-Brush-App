@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { gsap, useGSAP } from '../../lib/gsap'
-import { supabase } from '../../lib/supabase'
+import { useCleanerJob } from '../../hooks/useCleanerWork'
 import { useTranslation } from '../../lib/useTranslation'
 
 const AUTO_REDIRECT_MS = 3000
@@ -30,20 +30,9 @@ export function ZoneSubmissionSuccess() {
   const [params] = useSearchParams()
   const noPhoto = params.has('noPhoto')
   const t = useTranslation()
-  const [zoneName, setZoneName] = useState('Zone')
+  const { job } = useCleanerJob(jobId)
+  const zoneName = job?.zones.find((zone) => zone.id === zoneId)?.name ?? t('sv_add_zone')
   const containerRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!zoneId) return
-    void supabase
-      .from('job_zones')
-      .select('zone_name')
-      .eq('id', zoneId)
-      .single()
-      .then(({ data }) => {
-        if (data) setZoneName((data as { zone_name: string }).zone_name)
-      })
-  }, [zoneId])
 
   const [progress, setProgress] = useState(0)
 
