@@ -382,6 +382,7 @@ export const strings: Record<Language, Record<string, string>> = {
     cam_check_button: 'Check my camera',
     cam_check_ok: 'Your camera is ready.',
     cam_checking: 'Checking…',
+    cam_allow_hint: 'Your phone will ask to use the camera. Tap “Allow”.',
 
     // No photo note
     no_photo_warning_body: 'Missing photos can affect quality assurance records. Please provide a detailed reason below to proceed with the report.',
@@ -1029,6 +1030,7 @@ export const strings: Record<Language, Record<string, string>> = {
     cam_check_button: 'Comprobar mi cámara',
     cam_check_ok: 'Tu cámara está lista.',
     cam_checking: 'Comprobando…',
+    cam_allow_hint: 'Tu teléfono te pedirá usar la cámara. Toca «Permitir».',
 
     // No photo note
     no_photo_warning_body: 'La falta de fotos puede afectar los registros de control de calidad. Proporcione una razón detallada a continuación para continuar con el informe.',
@@ -1671,6 +1673,7 @@ export const strings: Record<Language, Record<string, string>> = {
     cam_check_button: 'Verificar a minha câmera',
     cam_check_ok: 'A sua câmera está pronta.',
     cam_checking: 'Verificando…',
+    cam_allow_hint: 'O seu telefone vai pedir para usar a câmera. Toque em “Permitir”.',
 
     // No photo note
     no_photo_warning_body: 'A falta de fotos pode afetar os registros de controle de qualidade. Forneça um motivo detalhado abaixo para prosseguir com o relatório.',
