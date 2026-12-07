@@ -547,7 +547,7 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 
 ---
 
-## Current state (2026-12-04) — read this first; it supersedes "Current Status (as of 2026-08-20)" and every dated update above
+## Current state (2026-12-07) — read this first; it supersedes "Current Status (as of 2026-08-20)" and every dated update above
 
 Detail and history: `docs/HANDOFF.md` (authoritative, newest at the bottom). Cover plan: `docs/COVER-AUTOMATION-PLAN.md` (stages 0-6). Vault copy of status: `DI Dreamlabs Context Brain/Mr Brush & Co/` (Handoff, Status, Decisions, Log, Backlog).
 
@@ -568,10 +568,11 @@ Detail and history: `docs/HANDOFF.md` (authoritative, newest at the bottom). Cov
 
 **In progress / next**
 - DONE 2026-12-04: the profiles policy now lets a client read only cleaners who worked at the client's own facilities (helper `client_can_see_cleaner`; SQL in `docs/sql/2026-12-04-client-reads-assigned-cleaners.sql`).
-- Offline-first is LIVE and tested (main `b945319`, tag `pre-offline-first-20261204`): cleaners can open Home, today's job and its zones and queue photos with no signal (saved copy plus a service worker limited to `/` and `/cleaner/*`; kill switch: a build without the offline marker retires the worker). History, pay and notifications still need signal. The Journey guide is also saved offline for cleaners (merged `f52861f`, tag `pre-offline-guide-20261204`; supervisors not yet; readiness feature briefed). R001 (Ze Roberto Mejia) starts at Journey on 2026-12-07 (to 12-18, then 2027-01-04 to 01-15).
+- Offline-first is LIVE and tested (main `b945319`, tag `pre-offline-first-20261204`): cleaners can open Home, today's job and its zones and queue photos with no signal (saved copy plus a service worker limited to `/` and `/cleaner/*`; kill switch: a build without the offline marker retires the worker). History, pay and notifications still need signal. The Journey guide saved offline for cleaners (merged `f52861f`) was ROLLED BACK on 2026-12-07 (revert `98c1bbb`, tag `pre-guide-rollback-20261207`): photos were broken on Roberto's iPhone. Cleaners see the guide with live photos, like before; it needs signal. See the incident below. R001 (Ze Roberto Mejia) starts at Journey on 2026-12-07 (to 12-18, then 2027-01-04 to 01-15).
 - Next features: cover stage 2 (cleaners report absences, supervisor drafts offers, SMS preview that sends nothing, `sms_log` dry runs), stage 3 sending through n8n and The SMS Works with a server-side test mode and recipient allowlist (testing = Kevin's number only; a candidate added after "untick all" still gets the default tick, so show and confirm the final list). Later: master accounts above supervisors, notifications.
 - Journey client has not yet answered the six questions sent on 2026-11-24 (alarm key, paid hours and rate, handover day, 18 Dec times, "change code", big bins).
 
+**Incident 2026-12-07 (read before touching the offline guide again):** on Roberto's first shift (iPhone, iOS Chrome = WebKit) every guide photo showed as a broken image and tapping one opened a `blob:` address with ERR_FAILED; Kevin's Android phone was fine. Cause: the cleaner guide showed photos ONLY from saved copies (Blobs kept in IndexedDB), even with signal, and iOS read those Blobs back broken; the app thought they were saved so it never re-downloaded them. Storage logs showed no photo requests from Roberto's phone. Codex's tests ran in Chromium only. Rolled back the same morning. **Forward fix (not done):** live signed URLs when online, saved copy only when offline; store photos as ArrayBuffer plus mime type and rebuild the Blob at display time; check each saved photo decodes and re-download it if not; fall back to the live URL on an image error; test in WebKit (Playwright webkit) and on a real iPhone before merging. **On hold until then:** the guide readiness feature (branch eature/guide-readiness, Codex) and the supervisor offline guide. **Rule:** anything stored on a phone (Blobs, caches, service workers) must be tested on an iPhone engine, and a saved copy must never replace a working live path.
 **Gotchas learned**
 - `public.profiles` has column-level grants: every new column needs an explicit `GRANT SELECT`.
 - `job_zones` has two foreign keys to `profiles`: name the embed `profiles!job_zones_cleaner_id_fkey` or PostgREST returns PGRST201.
@@ -580,6 +581,7 @@ Detail and history: `docs/HANDOFF.md` (authoritative, newest at the bottom). Cov
 - TfL's API rejects Python's default User-Agent with 403: send a plain client name. TfL needs coordinates, not hub IDs, for journeys.
 - A future job can be pre-created holding only some cleaners' zones, so schedule logic works per cleaner, not per job.
 - ESLint reports 4 `react-hooks/set-state-in-effect` errors in `Evidence.tsx` and `EvidenceFeed.tsx` that were already on the live version; do not treat them as regressions.
+- iOS (WebKit) can return broken Blobs from IndexedDB: store bytes (ArrayBuffer) and rebuild the Blob, and never show only the saved copy when a live URL works.
 - `evidence-photos` is a public bucket (unguessable paths); consider signed URLs in a later security pass.
 
 **Tools:** `/di-dreamlabs-maintenance-cleaner` (global skill: scans for leftovers, deletes only approved groups to the Recycle Bin). `C:/Users/kevin/.claude/scripts/recompress-evidence.py` (one-off photo shrinker, service key at a hidden prompt, keep for reuse). SMS provider decision: The SMS Works (160 characters, review before send).
