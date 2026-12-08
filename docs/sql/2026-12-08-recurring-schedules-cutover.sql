@@ -104,6 +104,13 @@ begin
 end;
 $function$;
 
+-- 5. The client confirmed Roberto does no fruit tasks: retire the ones not yet started (history is kept).
+update public.job_zones z set status = 'deleted'
+from public.jobs j
+where j.id = z.job_id and j.scheduled_date >= (now() at time zone 'Europe/London')::date
+  and z.cleaner_id = (select id from public.profiles where display_id = 'R001')
+  and z.zone_name ~* 'fruit' and z.status = 'not_started';
+
 commit;
 
 -- Rollback of the data step (before the structural rollback):
