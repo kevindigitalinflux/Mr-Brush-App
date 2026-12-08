@@ -55,6 +55,8 @@ function GuideContent({ checks, data }: { checks?: Checks; data: GuideData }) {
   const { language } = useApp()
   const t = useTranslation()
   const { sections, photoUrls, loading, error, savedPhotos, photosPending, offlineSince, expired } = data
+  const [noticeDate, setNoticeDate] = useState<number>()
+  if (offlineSince !== undefined && offlineSince !== noticeDate) setNoticeDate(offlineSince)
   const [lang, setLang] = useState<GuideLang>(() => checks ? readGuideLang(language) : 'en')
 
   function chooseLang(code: GuideLang) {
@@ -76,10 +78,12 @@ function GuideContent({ checks, data }: { checks?: Checks; data: GuideData }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {offlineSince !== undefined && <p role="status" className="pointer-events-none fixed bottom-24 left-1/2 z-30 w-max max-w-[90vw] -translate-x-1/2 rounded-lg bg-[#F1DEAD] px-3 py-2 text-sm text-[#6F613A] shadow-md">
+      {/* Once shown, the notice keeps its space so the page does not jump when the live guide arrives. */}
+      {noticeDate !== undefined && <p role="status" aria-hidden={offlineSince === undefined}
+        className={`rounded-lg bg-[#F1DEAD] px-3 py-2 text-sm text-[#6F613A] ${offlineSince === undefined ? 'invisible' : ''}`}>
         {t('guide_offline_saved').replace('{date}', new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
           dateStyle: 'medium',
-        }).format(offlineSince))}
+        }).format(noticeDate))}
       </p>}
       <div className="flex gap-2" role="group" aria-label={t('guide_language')}>
         {LANG_BUTTONS.map((b) => (
