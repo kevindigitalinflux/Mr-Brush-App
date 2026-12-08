@@ -471,3 +471,9 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 
 ## 2026-12-08 (Claude): cleaner photos in zone blocks merged and live
 - Reviewed Codex `acf8dd9`: one query for all cleaner photo paths, in-memory object URLs revoked on leave, initials fallback, neutral Unassigned. tsc, 51 tests, build, lint ok; screenshot reviewed. Merged `50a31f9`, tag `pre-cleaner-photos-20261208`, live verified. Not tested on a real phone or against live Storage permissions. Only C0005 has a photo today.
+
+## 2026-12-08 (Claude): Journey guide text updated (database only), with Kevin's approval
+- Ground floor: step 6 is now "Open the door and put a door stop to keep it from closing." (es: "Abre la puerta y pon un tope para que no se cierre."); the old step 7 (unlatching with the studio key, which is no longer used) was removed.
+- Fruit removed: the 06:45 fruit task and the "where things are" fruit line deleted; task title now "Dishwashers and desks"; the "where things are" summary no longer mentions fruit bowls.
+- Backup of the previous rows: `private_archive.guide_sections_backup_20261208`. Fruit and studio-key photos stay in the bucket, unused.
+- Codex is working on the hybrid offline guide brief.
