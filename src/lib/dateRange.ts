@@ -20,6 +20,19 @@ export function todayString(): string {
   return toDateString(new Date())
 }
 
+/** Calendar date in London, independent of the device timezone. */
+export function londonTodayString(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date)
+  return ['year', 'month', 'day'].map((type) => parts.find((part) => part.type === type)?.value).join('-')
+}
+
+/** Displays a date-only value without shifting it through the device timezone. */
+export function formatCalendarDate(date: string, locale: string, options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+}
+
 /** Current local month as `YYYY-MM`. */
 export function currentMonthKey(): string {
   return todayString().slice(0, 7)

@@ -1,7 +1,7 @@
 import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from '../../lib/useTranslation'
 import { applyZoneOrder, moveZone } from '../../lib/zoneOrder'
 
@@ -9,9 +9,10 @@ type SortableZone = { id: string; label: string; detail?: string }
 
 const control = 'flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#F4F4EE] text-[#1A1C19] hover:bg-[#E3E3DD] focus-visible:ring-2 focus-visible:ring-[#2F4A3D] disabled:opacity-35'
 
-function SortableRow({ zone, index, total, saving, move, remove }: {
+function SortableRow({ zone, index, total, saving, move, remove, actions }: {
   zone: SortableZone; index: number; total: number; saving: boolean; move: (from: number, to: number) => void
   remove?: (id: string) => void
+  actions?: ReactNode
 }) {
   const t = useTranslation()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
@@ -19,7 +20,7 @@ function SortableRow({ zone, index, total, saving, move, remove }: {
   return (
     <li ref={setNodeRef}
       style={{ transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined, transition }}
-      className={`relative flex items-center gap-2 rounded-[10px] border border-[#D0CFCA] bg-white p-2 ${isDragging ? 'z-10 shadow-lg' : ''}`}>
+      className={`relative flex items-center gap-2 rounded-[10px] border border-[#D0CFCA] bg-white p-2 ${actions ? 'flex-wrap' : ''} ${isDragging ? 'z-10 shadow-lg' : ''}`}>
       <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners}
         aria-label={t('sv_zone_drag').replace('{zone}', zone.label)}
         aria-disabled={saving} disabled={saving} className={`${control} touch-none cursor-grab active:cursor-grabbing`}>
@@ -43,14 +44,17 @@ function SortableRow({ zone, index, total, saving, move, remove }: {
         aria-label={t('sv_zone_remove').replace('{zone}', zone.label)} onClick={() => remove(zone.id)}>
         <span aria-hidden="true">×</span>
       </button>}
+      {actions && <div className="flex w-full flex-wrap gap-2 border-t border-[#E3E3DD] pt-2">{actions}</div>}
     </li>
   )
 }
 
 /** Shows the job-wide order, with an optimistic move and rollback on a failed save. */
-export function SortableZoneList({ zones, save, remove }: {
+export function SortableZoneList({ zones, save, remove, hint, renderActions }: {
   zones: SortableZone[]; save: (expected: string[], ordered: string[]) => Promise<void>
   remove?: (id: string) => void
+  hint?: string
+  renderActions?: (id: string, saving: boolean) => ReactNode
 }) {
   const t = useTranslation()
   const [pending, setPending] = useState<string[] | null>(null)
@@ -86,7 +90,7 @@ export function SortableZoneList({ zones, save, remove }: {
 
   return (
     <section aria-label={t('sv_zone_order')} className="space-y-3">
-      <p className="text-sm text-[#434B4D]">{t('sv_zone_order_hint')}</p>
+      <p className="text-sm text-[#434B4D]">{hint ?? t('sv_zone_order_hint')}</p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => setDragging(true)}
         onDragCancel={() => setDragging(false)} onDragEnd={({ active, over }) => {
         setDragging(false)
@@ -95,7 +99,8 @@ export function SortableZoneList({ zones, save, remove }: {
         <SortableContext items={ordered.map((zone) => zone.id)} strategy={verticalListSortingStrategy}>
           <ol className="space-y-2" aria-busy={pending !== null}>
             {ordered.map((zone, index) => <SortableRow key={zone.id} zone={zone} index={index} total={ordered.length}
-              saving={pending !== null} move={(from, to) => { void move(from, to) }} remove={remove} />)}
+              saving={pending !== null} move={(from, to) => { void move(from, to) }} remove={remove}
+              actions={renderActions?.(zone.id, pending !== null || dragging)} />)}
           </ol>
         </SortableContext>
       </DndContext>
