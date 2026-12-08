@@ -650,7 +650,7 @@ function ShiftBuilderScreen({ facilityId }: { facilityId: string }) {
             <h2 className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.2px] text-[#737874] uppercase mb-1">
               {t('sv_zones_added')} ({zones.length})
             </h2>
-            {jobId && <CleanerZoneGroups key={jobId} zones={zones} remove={removeZone}
+            {jobId && <CleanerZoneGroups key={`${user?.id}/${jobId}`} zones={zones} remove={removeZone}
               save={async (expected, ordered) => {
                 await saveJobZoneOrder(jobId, expected, ordered)
                 setZones((current) => applyZoneOrder(current, ordered))
@@ -1333,7 +1333,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
             <p className="font-['Lato',sans-serif] text-[13px] text-[#9E9E9E]">{t('sv_no_zones_body')}</p>
           </div>
         ) : (
-          <CleanerZoneGroups key={jobId} zones={zones}
+          <CleanerZoneGroups key={`${user?.id}/${jobId}`} zones={zones}
             save={reordering ? async (expected, ordered) => {
               await saveJobZoneOrder(jobId, expected, ordered)
               setZones((current) => applyZoneOrder(current, ordered))
