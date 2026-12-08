@@ -495,3 +495,7 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - TEMPORARY: `cleaner_facility_hours` row added for C0004 at Journey (expected_hours 1) so Kevin can test the guide. REMOVE after the test.
 - The Journey guide now references 26 photos.
 - Proposed after Kevin's Pixel test: add R001 to the allowlist in `src/lib/guidePolicy.ts` and ask him to read the Profile line (26 of 26 means his iPhone saved and decoded all photos). Kevin to decide.
+
+## 2026-12-08 (Claude): Kevin's Pixel test of the offline guide passed
+- Online, offline (airplane mode) and back to live all worked. The temporary C0004 Journey access row was removed and verified (0 rows).
+- Roberto is NOT switched on yet. Kevin: maybe Friday 11 Dec if there is time. Then: add `R001` to `OFFLINE_GUIDE_IDS` in `src/lib/guidePolicy.ts`, release, and ask him to open Profile with signal and report the line (26 of 26).
