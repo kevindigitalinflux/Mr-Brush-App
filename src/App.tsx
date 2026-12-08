@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-route
 import { AppProvider } from './context/AppContext'
 import { useApp } from './context/AppContext'
 import { ProfilePhotoProvider } from './context/ProfilePhotoProvider'
+import { canSaveGuide } from './lib/guidePolicy'
 import { OfflineBanner } from './components/OfflineBanner'
 import { RequireAuth } from './components/RequireAuth'
 import { AppUpdate } from './components/AppUpdate'
@@ -118,7 +119,8 @@ function GlobalOfflineBanner() {
   const { isOnline, user } = useApp()
   const { pathname } = useLocation()
   const workScreen = /^\/cleaner\/(?:home|job\/[^/]+(?:\/zone\/[^/]+)?)\/?$/.test(pathname)
-  if (isOnline || (user?.role === 'cleaner' && workScreen)) return null
+  const guideScreen = /^\/cleaner\/guide\/?$/.test(pathname) && canSaveGuide(user)
+  if (isOnline || guideScreen || (user?.role === 'cleaner' && workScreen)) return null
   return (
     <div className="fixed top-0 left-0 right-0 z-[200]">
       <OfflineBanner />
