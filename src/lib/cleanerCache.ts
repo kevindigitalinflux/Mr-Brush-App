@@ -38,6 +38,13 @@ export function createCleanerCache(store: Store, lock: Lock = (operation) => ope
   }
   const getOwner = () => store.getItem<CleanerIdentity>(ownerKey)
   return {
+    clearLegacyGuide() {
+      return serial(async () => {
+        for (const key of await store.keys()) {
+          if (key.startsWith('guide/')) await store.removeItem(key)
+        }
+      })
+    },
     activate(owner: CleanerIdentity | null) {
       return serial(async () => {
         const previous = await getOwner()

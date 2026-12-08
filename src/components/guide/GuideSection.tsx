@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { GuidePhotoBytes } from '../../lib/guidePhotoBytes'
 import { GuideStep } from './GuideStep'
 import { pick, TASK_SORT_START } from '../../lib/facilityGuide'
 import type { GuideLang, GuideSectionData, useGuideChecks } from '../../lib/facilityGuide'
@@ -8,12 +9,13 @@ interface Props {
   lang: GuideLang
   checks?: ReturnType<typeof useGuideChecks>
   photoUrls: Record<string, string>
-  onOpenPhoto: (src: string) => void
+  savedPhotos?: Record<string, GuidePhotoBytes>
+  photosPending: boolean
   doneLabel: string
 }
 
 /** Shows one collapsible section, with task progress when checks are enabled. */
-export function GuideSection({ section, lang, checks, photoUrls, onOpenPhoto, doneLabel }: Props) {
+export function GuideSection({ section, lang, checks, photoUrls, savedPhotos, photosPending, doneLabel }: Props) {
   const [open, setOpen] = useState(false)
   const isTask = checks !== undefined && section.sort >= TASK_SORT_START
   const ids = section.steps.map((_, i) => `${section.slug}:${i}`)
@@ -55,9 +57,12 @@ export function GuideSection({ section, lang, checks, photoUrls, onOpenPhoto, do
               number={i + 1}
               checkable={isTask}
               checked={checks?.done.has(ids[i]) ?? false}
-              photoUrls={(step.photos ?? []).map((p) => photoUrls[`${section.facility_id}/${p}`]).filter((u): u is string => Boolean(u))}
+              photos={(step.photos ?? []).map((name) => {
+                const path = `${section.facility_id}/${name}`
+                return { path, live: photoUrls[path], saved: savedPhotos?.[path] }
+              })}
+              photosPending={photosPending}
               onToggle={() => checks?.toggle(ids[i])}
-              onOpenPhoto={onOpenPhoto}
             />
           ))}
         </ol>

@@ -6,6 +6,9 @@ import { holdAppUpdate } from '../lib/appUpdateWork'
 import { supabase } from '../lib/supabase'
 import { loadSessionProfile } from '../lib/cleanerSession'
 import { cleanerCache } from '../lib/cleanerWork'
+import { cleanerGuideStore, removeLegacyGuideCopies } from '../lib/cleanerGuideStorage'
+import { cancelGuideRefresh } from '../lib/cleanerGuide'
+import { canSaveGuide } from '../lib/guidePolicy'
 
 interface User {
   id: string
@@ -66,7 +69,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setUser = useCallback((next: User | null) => {
     sessionVersion.current++
     if (currentId.current !== next?.id) setNoPhotoZones(new Set())
+    if (currentId.current && (currentId.current !== next?.id || !canSaveGuide(next))) cancelGuideRefresh(currentId.current)
     currentId.current = next?.id ?? null
+    void cleanerGuideStore.activate(next && canSaveGuide(next) ? next.id : null)
+      .catch(() => console.warn('Could not update the offline guide owner.'))
     void cleanerCache.activate(next?.role === 'cleaner'
       ? { id: next.id, display_id: next.display_id, name: next.name, company_id: next.company_id }
       : null).catch((error: unknown) => console.error('Could not update saved cleaner work', error))
@@ -100,6 +106,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     const version = sessionVersion.current
     const stillCurrent = () => !controller.signal.aborted && sessionVersion.current === version
+    void removeLegacyGuideCopies().catch(() => console.warn('Could not remove the previous offline guide.'))
     void loadSessionProfile(controller.signal).then((profile) => {
       if (!stillCurrent()) return
       if (profile) setUser({ ...profile, language: readStoredLang() })

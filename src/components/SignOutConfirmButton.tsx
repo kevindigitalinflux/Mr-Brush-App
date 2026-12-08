@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { supabase } from '../lib/supabase'
+import { signOutCleaner } from '../lib/cleanerSession'
 import { useTranslation } from '../lib/useTranslation'
 import { HeaderIconButton } from './HeaderIconButton'
 
@@ -28,7 +29,7 @@ export function SignOutConfirmButton({
   const t = useTranslation()
   const Trigger = header ? HeaderIconButton : 'button'
   const label = header ? t('header_sign_out') : 'Sign out'
-  const { setUser } = useApp()
+  const { user, setUser } = useApp()
   const navigate = useNavigate()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
@@ -87,7 +88,15 @@ export function SignOutConfirmButton({
           <div className="flex flex-col gap-2">
             <button
               type="button"
-              onClick={() => { void supabase.auth.signOut().finally(() => { setUser(null); navigate('/login') }) }}
+              onClick={() => {
+                if (user?.role === 'cleaner') {
+                  setUser(null)
+                  void signOutCleaner().catch(() => console.warn('Could not confirm cleaner sign-out.'))
+                    .finally(() => navigate('/login'))
+                } else {
+                  void supabase.auth.signOut().finally(() => { setUser(null); navigate('/login') })
+                }
+              }}
               className="w-full h-9 rounded-[8px] bg-[#3D3B3A] text-white font-['Lato'] text-[13px] font-semibold"
             >
               {label}

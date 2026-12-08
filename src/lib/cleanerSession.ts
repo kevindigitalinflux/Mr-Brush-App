@@ -16,6 +16,20 @@ export function storedSessionUserId(): string | null {
   }
 }
 
+/** Clears the local Auth session even when the cleaner signs out offline. */
+export async function signOutCleaner(scope: 'global' | 'local' = 'global') {
+  if (navigator.onLine) {
+    try {
+      const result = await withNetworkTimeout(() => supabase.auth.signOut({ scope }))
+      if (!result.error) return
+    } catch {
+      console.warn('Could not confirm cleaner sign-out online.')
+    }
+  }
+  localStorage.removeItem(authStorageKey)
+  await supabase.auth.signOut({ scope: 'local' })
+}
+
 async function loadLiveProfile(signal: AbortSignal) {
   const { data: { session }, error: authError } = await supabase.auth.getSession()
   if (authError && isAuthRetryableFetchError(authError)) throw authError

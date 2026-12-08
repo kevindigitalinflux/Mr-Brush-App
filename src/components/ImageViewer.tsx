@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 interface Props {
@@ -6,6 +6,7 @@ interface Props {
   alt?: string
   type?: 'image' | 'video'
   onClose: () => void
+  imageContent?: ReactNode
 }
 
 async function downloadImage(src: string, fallbackName: string) {
@@ -27,7 +28,7 @@ async function downloadImage(src: string, fallbackName: string) {
 }
 
 /** Full-screen image/video overlay. Click anywhere or press Escape to dismiss. */
-export function ImageViewer({ src, alt = 'Image', type = 'image', onClose }: Props) {
+export function ImageViewer({ src, alt = 'Image', type = 'image', onClose, imageContent }: Props) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', handler)
@@ -49,7 +50,7 @@ export function ImageViewer({ src, alt = 'Image', type = 'image', onClose }: Pro
       aria-label="Image viewer"
     >
       {/* Download button */}
-      <button
+      {src && <button
         onClick={(e) => { e.stopPropagation(); void downloadImage(src, type === 'video' ? 'evidence-video.webm' : 'evidence-photo.jpg') }}
         aria-label={type === 'video' ? 'Download video' : 'Download image'}
         className="absolute top-5 right-[72px] w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
@@ -57,7 +58,7 @@ export function ImageViewer({ src, alt = 'Image', type = 'image', onClose }: Pro
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M12 3v13m0 0l-4-4m4 4l4-4M5 21h14" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-      </button>
+      </button>}
 
       {/* Close button */}
       <button
@@ -81,7 +82,7 @@ export function ImageViewer({ src, alt = 'Image', type = 'image', onClose }: Pro
           className="max-w-full max-h-full object-contain"
           style={{ maxWidth: 'min(100vw, 1200px)', maxHeight: '90vh' }}
         />
-      ) : (
+      ) : imageContent ?? (
         <img
           src={src}
           alt={alt}

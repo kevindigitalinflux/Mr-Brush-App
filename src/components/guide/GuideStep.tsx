@@ -1,3 +1,5 @@
+import { GuidePhoto } from './GuidePhoto'
+import type { GuidePhotoBytes } from '../../lib/guidePhotoBytes'
 import { pick } from '../../lib/facilityGuide'
 import type { GuideLang, GuideStepData } from '../../lib/facilityGuide'
 
@@ -7,9 +9,9 @@ interface Props {
   number: number
   checkable: boolean
   checked: boolean
-  photoUrls: string[]
+  photos: { path: string; live?: string; saved?: GuidePhotoBytes }[]
+  photosPending: boolean
   onToggle: () => void
-  onOpenPhoto: (src: string) => void
 }
 
 function CodePill({ code, label }: { code: string; label: string }) {
@@ -47,7 +49,7 @@ function Marker({ checkable, checked, number, onToggle }: Pick<Props, 'checkable
 }
 
 /** One instruction in a guide section: text, optional code, warning, contact and photos. */
-export function GuideStep({ step, lang, number, checkable, checked, photoUrls, onToggle, onOpenPhoto }: Props) {
+export function GuideStep({ step, lang, number, checkable, checked, photos, photosPending, onToggle }: Props) {
   return (
     <li className="flex gap-3 py-3 border-t border-[#E3E3DD] first:border-t-0">
       <Marker checkable={checkable} checked={checked} number={number} onToggle={onToggle} />
@@ -68,12 +70,10 @@ export function GuideStep({ step, lang, number, checkable, checked, photoUrls, o
             <a className="text-[#2F4A3D] underline break-all" href={`mailto:${step.contact.email}`}>{step.contact.email}</a>
           </div>
         )}
-        {photoUrls.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {photoUrls.map((src) => (
-              <button key={src} onClick={() => onOpenPhoto(src)} className="shrink-0 cursor-pointer">
-                <img src={src} alt="" loading="lazy" className="h-24 w-24 object-cover rounded-[8px] border border-[#D0CFCA]" />
-              </button>
+        {photos.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto pb-1 empty:hidden">
+            {photos.map(({ path, live, saved }) => (
+              <GuidePhoto key={path} live={live} saved={saved} pending={photosPending} hint={pick(step.t, lang)} />
             ))}
           </div>
         )}

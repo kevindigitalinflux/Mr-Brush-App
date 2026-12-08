@@ -5,7 +5,7 @@ import { MOCK_JOBS } from '../../lib/mockJobs'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { useTranslation } from '../../lib/useTranslation'
-import { supabase } from '../../lib/supabase'
+import { signOutCleaner } from '../../lib/cleanerSession'
 import type { Language } from '../../lib/i18n'
 
 const DATE_LOCALE: Record<Language, string> = { en: 'en-GB', es: 'es-ES', pt: 'pt-BR' }
@@ -131,7 +131,8 @@ export function ShiftCompleted() {
           <button
             onClick={() => {
               setUser(null)
-              void supabase.auth.signOut({ scope: 'local' }).finally(() => navigate('/login'))
+              void signOutCleaner('local').catch(() => console.warn('Could not confirm cleaner sign-out.'))
+                .finally(() => navigate('/login'))
             }}
             className="sc-btn w-full h-[56px] rounded-[12px] font-['Poppins',sans-serif] font-semibold text-base text-white/50 cursor-pointer hover:text-white/80 transition-colors"
           >

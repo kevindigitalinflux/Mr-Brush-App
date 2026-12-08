@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
-import { ImageViewer } from '../ImageViewer'
+import { useCleanerGuide } from '../../hooks/useCleanerGuide'
+import { canSaveGuide } from '../../lib/guidePolicy'
+import type { GuidePhotoBytes } from '../../lib/guidePhotoBytes'
 import { GuideSection } from './GuideSection'
 import { readGuideLang, saveGuideLang, TASK_SORT_START, useFacilityGuide, useGuideChecks } from '../../lib/facilityGuide'
 import type { GuideLang } from '../../lib/facilityGuide'
@@ -23,20 +25,37 @@ function Notice({ title, body }: { title: string; body: string }) {
 /** Shows the facility guide with optional daily checks for staff. */
 export function GuideView() {
   const { user } = useApp()
-  return user?.role === 'client' ? <GuideContent /> : <StaffGuide userId={user?.id} />
+  if (user && canSaveGuide(user)) return <OfflineGuide key={user.id} id={user.id} />
+  return <OnlineGuide key={user?.id} id={user?.id} writable={user?.role !== 'client'} />
 }
 
-function StaffGuide({ userId }: { userId: string | undefined }) {
-  const checks = useGuideChecks(userId)
-  return <GuideContent checks={checks} />
+type Checks = ReturnType<typeof useGuideChecks>
+type GuideData = ReturnType<typeof useFacilityGuide> & {
+  savedPhotos?: Record<string, GuidePhotoBytes>
+  offlineSince?: number
+  expired?: boolean
 }
 
-function GuideContent({ checks }: { checks?: ReturnType<typeof useGuideChecks> }) {
-  const { user, language } = useApp()
+function OfflineGuide({ id }: { id: string }) {
+  const checks = useGuideChecks(id)
+  const guide = useCleanerGuide(id)
+  return <GuideContent checks={checks} data={{
+    ...guide, loading: guide.waiting, error: guide.source === 'error',
+    offlineSince: guide.source === 'saved' ? guide.savedAt : undefined,
+  }} />
+}
+
+function OnlineGuide({ id, writable }: { id?: string; writable: boolean }) {
+  const checks = useGuideChecks(id)
+  const data = useFacilityGuide(id)
+  return <GuideContent checks={writable ? checks : undefined} data={data} />
+}
+
+function GuideContent({ checks, data }: { checks?: Checks; data: GuideData }) {
+  const { language } = useApp()
   const t = useTranslation()
-  const { sections, photoUrls, loading, error } = useFacilityGuide(user?.id)
+  const { sections, photoUrls, loading, error, savedPhotos, photosPending, offlineSince, expired } = data
   const [lang, setLang] = useState<GuideLang>(() => checks ? readGuideLang(language) : 'en')
-  const [photo, setPhoto] = useState<string | null>(null)
 
   function chooseLang(code: GuideLang) {
     setLang(code)
@@ -47,15 +66,21 @@ function GuideContent({ checks }: { checks?: ReturnType<typeof useGuideChecks> }
   const tasks = sections.filter((s) => s.sort >= TASK_SORT_START)
   const render = (list: typeof sections) => list.map((s) => (
     <GuideSection key={s.id} section={s} lang={lang} checks={checks} photoUrls={photoUrls}
-      onOpenPhoto={setPhoto} doneLabel={t('guide_done_label')} />
+      savedPhotos={savedPhotos} photosPending={photosPending} doneLabel={t('guide_done_label')} />
   ))
 
   if (loading) return <div className="flex flex-col gap-3">{[1, 2, 3].map((i) => <div key={i} className="h-[72px] bg-white border border-[#D0CFCA] rounded-[12px] animate-pulse" />)}</div>
+  if (error && expired) return <Notice title={t('guide_expired_title')} body={t('guide_expired_body')} />
   if (error) return <Notice title={t('guide_error_title')} body={t('guide_error_body')} />
   if (sections.length === 0) return <Notice title={t('guide_empty_title')} body={t('guide_empty_body')} />
 
   return (
     <div className="flex flex-col gap-6">
+      {offlineSince !== undefined && <p role="status" className="pointer-events-none fixed bottom-24 left-1/2 z-30 w-max max-w-[90vw] -translate-x-1/2 rounded-lg bg-[#F1DEAD] px-3 py-2 text-sm text-[#6F613A] shadow-md">
+        {t('guide_offline_saved').replace('{date}', new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, {
+          dateStyle: 'medium',
+        }).format(offlineSince))}
+      </p>}
       <div className="flex gap-2" role="group" aria-label={t('guide_language')}>
         {LANG_BUTTONS.map((b) => (
           <button key={b.code} onClick={() => chooseLang(b.code)} aria-pressed={lang === b.code}
@@ -76,7 +101,6 @@ function GuideContent({ checks }: { checks?: ReturnType<typeof useGuideChecks> }
         {render(tasks)}
       </div>
 
-      {photo && <ImageViewer src={photo} onClose={() => setPhoto(null)} />}
     </div>
   )
 }

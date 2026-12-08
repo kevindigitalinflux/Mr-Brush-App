@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { guideAccessEnded, guidePhotoPaths } from './guidePolicy'
 import { todayString } from './dateRange'
 import type { Language } from './i18n'
 
@@ -53,38 +54,71 @@ export function saveGuideLang(lang: GuideLang) {
   try { localStorage.setItem(LANG_KEY, lang) } catch (err) { console.error('guide lang save failed', err) }
 }
 
-/** Loads the guide sections the signed-in user may read (row-level security decides which) and signed photo URLs. */
-export function useFacilityGuide(userId: string | undefined) {
-  const [sections, setSections] = useState<GuideSectionData[]>([])
-  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
+export class GuideAccessError extends Error {}
 
+export async function readGuideSections(signal: AbortSignal) {
+  const { data, error, status } = await supabase.from('facility_guide_sections')
+    .select('id, facility_id, sort, slug, title, summary, time_label, steps').order('sort').abortSignal(signal)
+  if (guideAccessEnded(status)) throw new GuideAccessError()
+  if (error) throw new Error('Guide sections could not be read')
+  return (data ?? []) as GuideSectionData[]
+}
+
+export async function readGuidePhotoUrls(sections: GuideSectionData[]) {
+  const paths = guidePhotoPaths(sections)
+  if (!paths.length) return {}
+  const { data, error } = await supabase.storage.from('facility-guide').createSignedUrls(paths, 3600)
+  if (error) {
+    const status = error.status ?? Number(error.statusCode)
+    if (guideAccessEnded(status)) throw new GuideAccessError()
+    throw new Error('Guide photos could not be signed')
+  }
+  const urls: Record<string, string> = {}
+  for (const item of data ?? []) if (item.path && item.signedUrl) urls[item.path] = item.signedUrl
+  return urls
+}
+
+type OnlineGuide = {
+  sections: GuideSectionData[]
+  photoUrls: Record<string, string>
+  loading: boolean
+  photosPending: boolean
+  error: boolean
+}
+const initial: OnlineGuide = { sections: [], photoUrls: {}, loading: true, photosPending: true, error: false }
+
+/** Loads the live guide and signs its photos under the current user's permissions. */
+export function useFacilityGuide(userId: string | undefined) {
+  const [state, setState] = useState<{ id: string; data: OnlineGuide }>()
   useEffect(() => {
     if (!userId) return
-    let cancelled = false
+    const id = userId
+    const controller = new AbortController()
+    const { signal } = controller
+    const publish = (data: OnlineGuide) => { if (!signal.aborted) setState({ id, data }) }
     async function load() {
-      const { data, error: err } = await supabase
-        .from('facility_guide_sections').select('id, facility_id, sort, slug, title, summary, time_label, steps').order('sort')
-      if (cancelled) return
-      if (err) { console.error('facility guide load failed', err); setError(true); setLoading(false); return }
-      const rows = (data ?? []) as GuideSectionData[]
-      setSections(rows)
-      setLoading(false)
-      const paths = [...new Set(rows.flatMap((s) => s.steps.flatMap((st) => (st.photos ?? []).map((p) => `${s.facility_id}/${p}`))))]
-      if (paths.length === 0) return
-      const { data: signed, error: signErr } = await supabase.storage.from('facility-guide').createSignedUrls(paths, 3600)
-      if (cancelled) return
-      if (signErr) { console.error('guide photo signing failed', signErr); return }
-      const map: Record<string, string> = {}
-      for (const s of signed ?? []) if (s.path && s.signedUrl) map[s.path] = s.signedUrl
-      setPhotoUrls(map)
+      let sections: GuideSectionData[]
+      try {
+        sections = await readGuideSections(signal)
+      } catch {
+        if (!signal.aborted) console.warn('Guide sections could not be read.')
+        publish({ ...initial, loading: false, error: true })
+        return
+      }
+      publish({ ...initial, sections, loading: false })
+      if (signal.aborted) return
+      try {
+        const photoUrls = await readGuidePhotoUrls(sections)
+        publish({ ...initial, sections, photoUrls, loading: false, photosPending: false })
+      } catch {
+        if (!signal.aborted) console.warn('Guide photos could not be signed.')
+        publish({ ...initial, sections, loading: false, photosPending: false })
+      }
     }
     void load()
-    return () => { cancelled = true }
+    return () => controller.abort()
   }, [userId])
-
-  return { sections, photoUrls, loading, error }
+  return state?.id === userId ? state?.data ?? initial : initial
 }
 
 /** Per-device, per-day tick state for the task list. Resets automatically each day. */
