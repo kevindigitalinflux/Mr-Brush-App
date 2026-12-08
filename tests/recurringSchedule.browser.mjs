@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { chromium, devices, webkit } from 'playwright'
 import { londonTodayString } from '../src/lib/dateRange.ts'
 const origin = 'http://127.0.0.1:4254'
@@ -22,17 +22,24 @@ execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--out
 const uid = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 const boss = uid(1), company = uid(2), facility = uid(3), cleaner = uid(4)
 const primary = uid(5), paused = uid(6)
-const route = '/supervisor/jobs?facility=' + facility + '&action=recurring'
+const jobRoute = '/supervisor/jobs?facility=' + facility
+const route = jobRoute + '&action=recurring'
+const job = uid(50)
+const cleaners = [cleanerProfileFixture(cleaner, 'A'), cleanerProfileFixture(uid(51), 'B'), cleanerProfileFixture(uid(52), 'C')]
+const initialJobZones = [
+  [60, 'Entry', cleaner, 'completed'], [61, 'Kitchen', uid(51)], [62, 'Hall', cleaner],
+  [63, 'Studio', uid(52), 'flagged_no_photo'], [64, 'Break room', uid(51)], [65, 'Stairs', cleaner],
+  [66, 'Storage', null],
+].map(([id, zone_name, cleaner_id, status = 'not_started']) => ({
+  id: uid(id), zone_name, cleaner_id, status, notes: null,
+}))
+const screenshots = 'zone-list-polish-screenshots.local'
 const today = londonTodayString()
 function inDays(days) {
   return londonTodayString(new Date(Date.now() + days * 86_400_000))
 }
-const cleanerProfile = {
-  id: cleaner,
-  display_id: 'C9000',
-  full_name: 'Fixture Cleaner',
-  role: 'cleaner',
-  company_id: company,
+function cleanerProfileFixture(id, label) {
+  return { id, display_id: 'C900' + label, full_name: 'Fixture Cleaner ' + label, role: 'cleaner', company_id: company }
 }
 const supervisorProfile = {
   id: boss,
@@ -43,11 +50,12 @@ const supervisorProfile = {
 }
 const csp = (await readFile(site + '/_headers', 'utf8')).match(/Content-Security-Policy: (.+)/)[1]
 const manifest = JSON.parse(await readFile(site + '/version.json', 'utf8'))
-let version, count, rows, rejectOrder, forceCleanerError, requests, syncs, serverErrors
+let version, count, rows, jobZones, rejectOrder, forceCleanerError, requests, syncs, serverErrors
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 function reset() {
   version = manifest
   count = 30
+  jobZones = initialJobZones.slice()
   rejectOrder = false
   forceCleanerError = false
   requests = []
@@ -116,11 +124,24 @@ const server = createServer(async (req, res) => {
       return
     }
     if (path === '/rest/v1/profiles') {
-      send(search('id') ? supervisorProfile : [cleanerProfile])
+      send(search('id') ? supervisorProfile : cleaners)
       return
     }
     if (path === '/rest/v1/facilities') {
-      send({ name: 'Fixture Facility' })
+      send({ id: facility, name: 'Fixture Facility' })
+      return
+    }
+    if (path === '/rest/v1/jobs') {
+      assert.equal(req.method, 'GET')
+      assert.equal(search('facility_id'), facility)
+      assert.equal(url.searchParams.get('job_zones.order'), 'sort_order.asc,created_at.asc,zone_name.asc,id.asc')
+      send([{ id: job, status: 'in_progress', job_zones: jobZones }])
+      return
+    }
+    if (path === '/rest/v1/job_zones') {
+      assert.equal(req.method, 'GET')
+      assert.equal(search('job_id'), job)
+      send(jobZones)
       return
     }
     if (path === '/rest/v1/recurring_schedules') {
@@ -235,6 +256,23 @@ const server = createServer(async (req, res) => {
         send(null)
         return
       }
+      if (name === 'supervisor_reorder_job_zones') {
+        assert.equal(input.p_job_id, job)
+        assert.deepEqual(Object.keys(input).sort(), ['p_expected_zone_ids', 'p_job_id', 'p_zone_ids'])
+        assert.deepEqual(input.p_expected_zone_ids, jobZones.map((zone) => zone.id))
+        assert.equal(new Set(input.p_zone_ids).size, jobZones.length)
+        const byId = new Map(jobZones.map((zone) => [zone.id, zone]))
+        const next = input.p_zone_ids.map((id) => byId.get(id))
+        assert.deepEqual(next.map((zone) => zone.cleaner_id), jobZones.map((zone) => zone.cleaner_id))
+        if (rejectOrder) {
+          rejectOrder = false
+          send({ code: '40001', message: 'Fixture stale job order' }, 409)
+          return
+        }
+        jobZones = next
+        send(null)
+        return
+      }
       if (name === 'reorder_schedule_rules') {
         assert.deepEqual(input.p_expected, schedule.recurring_zone_rules.map((rule) => rule.id))
         assert.deepEqual(Object.keys(input).sort(), ['p_expected', 'p_ids', 'p_schedule'])
@@ -269,7 +307,6 @@ const server = createServer(async (req, res) => {
     if (ext === 'html') {
       data = data.toString().replace(/<link[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>/g, '')
     }
-    if (ext === 'css') data = data.toString().replace(/@import[^;]*fonts\.googleapis\.com[^;]*;/g, '')
     res.writeHead(200, {
       'content-type': types[ext] ?? 'application/octet-stream',
       'content-security-policy': csp,
@@ -317,8 +354,7 @@ const loads = (page) => page.evaluate(() => Number(sessionStorage.getItem('sched
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const card = (page, name) => page.locator('article').filter({ has: button(page, name) })
 const ruleNames = (card) => card.locator('ol > li > div:nth-child(2) > p:first-child')
-async function drag(ctx, page, engine, scope) {
-  const source = button(scope, 'Drag Desk'), target = button(scope, 'Drag Lobby')
+async function drag(ctx, page, engine, source, target) {
   await source.scrollIntoViewIfNeeded()
   const s = await source.boundingBox(), t = await target.boundingBox()
   assert(s && t)
@@ -360,11 +396,137 @@ async function drag(ctx, page, engine, scope) {
     await emit('touchend', end)
   }
 }
+async function noArrowButtons(scope) {
+  assert.equal(await scope.getByRole('button', { name: /^Move .* (?:up|down)$/ }).count(), 0)
+}
+
+const cleanerBlock = (page, label) => page.getByRole('button', { name: new RegExp('^' + label + ' ') })
+const jobOrders = () => requests.filter(([, name]) => name === 'supervisor_reorder_job_zones')
+
+async function jobMobile(browser, profile, engine, screenshotPrefix) {
+  reset()
+  const { ctx, page } = await setup(browser, profile)
+  try {
+    await page.goto(origin + jobRoute)
+    const recurring = button(page, 'Recurring Schedule')
+    const reorder = button(page, 'Reorder zones')
+    const a = cleanerBlock(page, 'Fixture Cleaner A')
+    const others = ['Fixture Cleaner B', 'Fixture Cleaner C', 'Unassigned'].map((name) => cleanerBlock(page, name))
+    await a.waitFor()
+    const [recurringBox, reorderBox] = await Promise.all([recurring.boundingBox(), reorder.boundingBox()])
+    assert.equal(recurringBox.height, 40)
+    assert.equal(reorderBox.height, 40)
+    assert.equal(recurringBox.y, reorderBox.y)
+    assert.equal(await a.getAttribute('aria-expanded'), 'false')
+    for (const block of others) assert.equal(await block.getAttribute('aria-expanded'), 'false')
+    assert.match(await a.innerText(), /1 of 3 done/)
+    assert.match(await others[1].innerText(), /1 of 1 done/)
+    await others[0].click()
+    await page.getByText('Kitchen', { exact: true }).waitFor()
+    await others[0].click()
+    await a.click()
+    await page.getByText('Entry', { exact: true }).waitFor()
+    await button(page, 'Mark Complete').waitFor()
+    await page.screenshot({ path: screenshots + '/' + screenshotPrefix + '-normal.png', animations: 'disabled' })
+
+    await reorder.click()
+    await button(page, 'Drag Entry').waitFor()
+    assert.equal(await a.getAttribute('aria-expanded'), 'true')
+    assert.equal(await others[0].getAttribute('aria-expanded'), 'false')
+    await noArrowButtons(page)
+    const handle = await button(page, 'Drag Entry').boundingBox()
+    assert(handle.width >= 40 && handle.height >= 40)
+    await page.screenshot({ path: screenshots + '/' + screenshotPrefix + '-reorder.png', animations: 'disabled' })
+
+    // Open another cleaner and drop there. It must not submit a reordered job.
+    await others[0].click()
+    await drag(ctx, page, engine, button(page, 'Drag Entry'), button(page, 'Drag Kitchen'))
+    await delay(150)
+    assert.equal(jobOrders().length, 0)
+    await others[0].click()
+
+    await drag(ctx, page, engine, button(page, 'Drag Stairs'), button(page, 'Drag Entry'))
+    await page.getByText('Zone order saved.').waitFor()
+    const initial = initialJobZones.map((z) => z.id)
+    const saved = [65, 61, 60, 63, 64, 62, 66].map(uid)
+    assert.deepEqual(jobOrders()[0][2].p_expected_zone_ids, initial)
+    assert.deepEqual(jobOrders()[0][2].p_zone_ids, saved)
+    assert.deepEqual(await page.locator('ol > li > div > p').allTextContents(),
+      ['Stairs', 'Entry', 'Hall', 'Kitchen', 'Break room', 'Studio', 'Storage'])
+    rejectOrder = true
+    await drag(ctx, page, engine, button(page, 'Drag Hall'), button(page, 'Drag Stairs'))
+    await page.getByRole('alert').filter({ hasText: 'previous order was restored' }).waitFor()
+    assert.deepEqual(jobOrders()[1][2].p_expected_zone_ids, saved)
+    assert.deepEqual(jobZones.map((z) => z.id), saved)
+    assert.deepEqual(await page.locator('ol > li > div > p').allTextContents().then((names) => names.slice(0, 3)),
+      ['Stairs', 'Entry', 'Hall'])
+    await button(page, 'Done reordering').click()
+    assert.equal(await a.getAttribute('aria-expanded'), 'true')
+    await button(page, 'Mark Complete').waitFor()
+    const viewport = page.viewportSize()
+    await page.setViewportSize({ width: 320, height: viewport.height })
+    for (const ctl of [recurring, reorder]) {
+      const box = await ctl.boundingBox()
+      assert.equal(box.height, 40)
+      assert(box.x >= 0 && box.x + box.width <= 320)
+    }
+    await page.setViewportSize(viewport)
+    await page.reload()
+    assert.equal(await a.getAttribute('aria-expanded'), 'false')
+    await button(page, 'Reorder zones').click()
+    await a.click()
+    assert.deepEqual(await page.locator('ol > li > div > p').allTextContents().then((names) => names.slice(0, 3)),
+      ['Stairs', 'Entry', 'Hall'])
+
+    await page.goto(origin + jobRoute + '&action=build')
+    await page.evaluate((jobId) => history.replaceState({ ...history.state, usr: { jobId } }, ''), job)
+    await page.reload()
+    const unassigned = cleanerBlock(page, 'Unassigned')
+    await unassigned.waitFor()
+    assert.equal(await a.getAttribute('aria-expanded'), 'false')
+    await unassigned.click()
+    await button(page, 'Remove Storage').waitFor()
+    await noArrowButtons(page)
+    assert.deepEqual(serverErrors, [])
+    console.log(screenshotPrefix + ' job groups, matching toolbar, drag, cross-group drop, rollback, reload and Shift Builder passed.')
+  } finally {
+    await ctx.close()
+  }
+}
+
+async function jobDesktop(browser) {
+  reset()
+  jobZones = jobZones.filter((zone) => zone.cleaner_id === cleaner || zone.cleaner_id === null)
+  const { ctx, page } = await setup(browser, { viewport: { width: 1440, height: 940 } })
+  try {
+    await page.goto(origin + jobRoute)
+    const a = cleanerBlock(page, 'Fixture Cleaner A')
+    await a.waitFor()
+    assert.equal(await a.getAttribute('aria-expanded'), 'true')
+    assert.equal(await cleanerBlock(page, 'Unassigned').getAttribute('aria-expanded'), 'false')
+    await button(page, 'Reorder zones').click()
+    const grip = button(page, 'Drag Hall')
+    await grip.focus()
+    await grip.press('Space')
+    await delay(200)
+    await page.keyboard.press('ArrowUp')
+    await delay(200)
+    await page.keyboard.press('Space')
+    await page.getByText('Zone order saved.').waitFor()
+    assert.deepEqual(jobZones.map((z) => z.zone_name), ['Hall', 'Entry', 'Stairs', 'Storage'])
+    await noArrowButtons(page)
+    assert.deepEqual(serverErrors, [])
+    console.log('Desktop keyboard drag and default-open single cleaner passed.')
+  } finally {
+    await ctx.close()
+  }
+}
+
 async function assignmentForm(card) {
   await button(card, 'Assign someone').click()
   const form = card.getByRole('form', { name: 'Assign someone' })
   await button(form, 'Choose a cleaner').click()
-  await form.getByRole('button', { name: /Fixture Cleaner/ }).click()
+  await form.getByRole('button', { name: /Fixture Cleaner A/ }).click()
   return form
 }
 async function mobile(browser, profile, engine) {
@@ -382,17 +544,15 @@ async function mobile(browser, profile, engine) {
     await toggle.click()
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
     await toggle.click()
-    await button(main, 'Move Desk up').click()
-    await main.getByText('Zone order saved.').waitFor()
-    assert.deepEqual(await ruleNames(main).allTextContents(), ['Desk', 'Lobby'])
-    await button(main, 'Move Desk down').click()
-    await main.getByText('Zone order saved.').waitFor()
-    assert.deepEqual(await ruleNames(main).allTextContents(), ['Lobby', 'Desk'])
+    await noArrowButtons(main)
+    const syncBox = await button(page, "Sync Today's Zones Now").boundingBox()
+    const addBox = await button(page, 'Add schedule').boundingBox()
+    assert.equal(syncBox.height, addBox.height)
     rejectOrder = true
-    await button(main, 'Move Desk up').click()
+    await drag(ctx, page, engine, button(main, 'Drag Desk'), button(main, 'Drag Lobby'))
     await main.getByRole('alert').filter({ hasText: 'previous order was restored' }).waitFor()
     assert.deepEqual(await ruleNames(main).allTextContents(), ['Lobby', 'Desk'])
-    await drag(ctx, page, engine, main)
+    await drag(ctx, page, engine, button(main, 'Drag Desk'), button(main, 'Drag Lobby'))
     await main.getByText('Zone order saved.').waitFor()
     assert.deepEqual(await ruleNames(main).allTextContents(), ['Desk', 'Lobby'])
     await page.reload()
@@ -400,7 +560,7 @@ async function mobile(browser, profile, engine) {
     assert.deepEqual(await ruleNames(main).allTextContents(), ['Desk', 'Lobby'])
     console.log(
       engine +
-        ' phone passed coverage chips, collapse/expand, touch drag, Up/Down, save rollback and reload persistence.',
+        ' phone passed coverage chips, collapse/expand, drag handle, save rollback and reload persistence.',
     )
     await button(page, 'Add schedule').click()
     const create = page.getByRole('form', { name: 'Add schedule' })
@@ -521,15 +681,19 @@ async function desktop(browser) {
   }
 }
 try {
+  await mkdir(screenshots, { recursive: true })
   const wk = await webkit.launch()
   try {
     await mobile(wk, devices['iPhone 13'], 'webkit')
+    await jobMobile(wk, devices['iPhone 13'], 'webkit', 'iphone-13-webkit')
   } finally {
     await wk.close()
   }
   const chrome = await chromium.launch({ channel: 'chrome' })
   try {
     await mobile(chrome, devices['Pixel 7'], 'chromium')
+    await jobMobile(chrome, devices['Pixel 7'], 'chromium', 'pixel-7-chromium')
+    await jobDesktop(chrome)
     await desktop(chrome)
   } finally {
     await chrome.close()
