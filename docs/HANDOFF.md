@@ -444,3 +444,12 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Check after the 9 Dec 04:00 run: Cristina's 9 zones created (Wednesday), nothing doubled for Roberto.
 - Note: assignments reference profiles without cascade, so deleting a cleaner account requires removing their assignments first.
 - Next: hybrid offline guide, supervisor notifications, readiness; PWA later. Open: Supabase decision 10 Dec; Roberto's two filming zones of 7 Dec.
+
+## 2026-12-08 (Codex) Supervisor zone list polish
+
+- Branch `feature/zone-list-polish` in `C:/Users/kevin/Projects/mr-brush-app-polish`, based on `origin/main` at `be1dd84`. The facility job toolbar uses matching 40 px buttons. The Back and Add zone controls are 40 px, as are the Mark Complete and Undo pair. Schedule Sync and Add schedule share the 44 px primary button style.
+- Jobs and Shift Builder show collapsible cleaner blocks. The sole assigned cleaner opens by default. With multiple assigned cleaners, all blocks start closed. Unassigned work has its own block. Expansion state persists between normal and reorder view. The shared sorter removes the Up and Down buttons everywhere and keeps the grip, keyboard drag, save feedback, and other row actions.
+- A drag updates the selected cleaner's slots in the existing full-job order. The RPC receives every non-deleted zone in the old and new ordering. Other cleaners retain their exact positions. The same call and optimistic rollback handle saves in Jobs and Shift Builder.
+- Job Evidence keeps its chronological pagination and separate per-cleaner completion cards. Client Overview's live panel groups zones by cleaner. Client Evidence shows per-zone tickets, and supervisor Workers shows one active zone per cleaner.
+- TypeScript, 51 unit tests, production build, and ESLint on changed files passed. Run `node tests/recurringSchedule.browser.mjs` for the loopback Playwright tests. iPhone 13 WebKit and Pixel 7 Chromium checked three cleaners plus unassigned zones, toolbar sizing at 320 px, drag, rejected saves, reload persistence, and Shift Builder. Desktop Chromium checked keyboard drag. The four screenshots are under `zone-list-polish-screenshots.local/` in the worktree.
+- The browser checks used synthetic data. Live saves and physical phones were not tested. No SQL was run and no change was pushed, tagged, or merged. Ready for Claude's review and Kevin's approval.

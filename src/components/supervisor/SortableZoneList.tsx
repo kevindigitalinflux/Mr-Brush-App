@@ -1,5 +1,5 @@
 import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
-import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
+import { closestCenter, DndContext, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from '../../lib/useTranslation'
@@ -9,21 +9,21 @@ type SortableZone = { id: string; label: string; detail?: string }
 
 const control = 'flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#F4F4EE] text-[#1A1C19] hover:bg-[#E3E3DD] focus-visible:ring-2 focus-visible:ring-[#2F4A3D] disabled:opacity-35'
 
-function SortableRow({ zone, index, total, saving, move, remove, actions }: {
-  zone: SortableZone; index: number; total: number; saving: boolean; move: (from: number, to: number) => void
+function SortableRow({ zone, disabled, remove, actions }: {
+  zone: SortableZone; disabled: boolean
   remove?: (id: string) => void
   actions?: ReactNode
 }) {
   const t = useTranslation()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id: zone.id, disabled: saving })
+    useSortable({ id: zone.id, disabled })
   return (
     <li ref={setNodeRef}
       style={{ transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined, transition }}
       className={`relative flex items-center gap-2 rounded-[10px] border border-[#D0CFCA] bg-white p-2 ${actions ? 'flex-wrap' : ''} ${isDragging ? 'z-10 shadow-lg' : ''}`}>
       <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners}
         aria-label={t('sv_zone_drag').replace('{zone}', zone.label)}
-        aria-disabled={saving} disabled={saving} className={`${control} touch-none cursor-grab active:cursor-grabbing`}>
+        aria-disabled={disabled} disabled={disabled} className={`${control} touch-none cursor-grab active:cursor-grabbing`}>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
           <path d="M9 4h2v3H9zm4 0h2v3h-2zM9 10h2v3H9zm4 0h2v3h-2zM9 16h2v3H9zm4 0h2v3h-2z" />
         </svg>
@@ -32,15 +32,7 @@ function SortableRow({ zone, index, total, saving, move, remove, actions }: {
         <p className="break-words text-sm font-semibold text-[#1A1C19]">{zone.label}</p>
         {zone.detail && <p className="break-words text-xs text-[#737874]">{zone.detail}</p>}
       </div>
-      <button type="button" className={control} disabled={saving || index === 0}
-        aria-label={t('sv_zone_up').replace('{zone}', zone.label)} onClick={() => move(index, index - 1)}>
-        <span aria-hidden="true">↑</span>
-      </button>
-      <button type="button" className={control} disabled={saving || index === total - 1}
-        aria-label={t('sv_zone_down').replace('{zone}', zone.label)} onClick={() => move(index, index + 1)}>
-        <span aria-hidden="true">↓</span>
-      </button>
-      {remove && <button type="button" className={control} disabled={saving}
+      {remove && <button type="button" className={control} disabled={disabled}
         aria-label={t('sv_zone_remove').replace('{zone}', zone.label)} onClick={() => remove(zone.id)}>
         <span aria-hidden="true">×</span>
       </button>}
@@ -49,11 +41,12 @@ function SortableRow({ zone, index, total, saving, move, remove, actions }: {
   )
 }
 
-/** Shows the job-wide order, with an optimistic move and rollback on a failed save. */
-export function SortableZoneList({ zones, save, remove, hint, renderActions }: {
+/** Shows a sortable list, with an optimistic move and rollback on a failed save. */
+export function SortableZoneList({ zones, save, remove, hint, renderActions, disabled = false }: {
   zones: SortableZone[]; save: (expected: string[], ordered: string[]) => Promise<void>
   remove?: (id: string) => void
   hint?: string
+  disabled?: boolean
   renderActions?: (id: string, saving: boolean) => ReactNode
 }) {
   const t = useTranslation()
@@ -72,7 +65,7 @@ export function SortableZoneList({ zones, save, remove, hint, renderActions }: {
 
   async function move(from: number, to: number) {
     const next = moveZone(ids, from, to)
-    if (saving.current || next === ids) return
+    if (disabled || saving.current || next === ids) return
     saving.current = true
     setPending(next)
     setMessage(null)
@@ -91,15 +84,16 @@ export function SortableZoneList({ zones, save, remove, hint, renderActions }: {
   return (
     <section aria-label={t('sv_zone_order')} className="space-y-3">
       <p className="text-sm text-[#434B4D]">{hint ?? t('sv_zone_order_hint')}</p>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => setDragging(true)}
+      <DndContext sensors={sensors} onDragStart={() => setDragging(true)}
+        collisionDetection={(args) => args.pointerCoordinates ? pointerWithin(args) : closestCenter(args)}
         onDragCancel={() => setDragging(false)} onDragEnd={({ active, over }) => {
         setDragging(false)
         if (over) void move(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)))
       }}>
         <SortableContext items={ordered.map((zone) => zone.id)} strategy={verticalListSortingStrategy}>
           <ol className="space-y-2" aria-busy={pending !== null}>
-            {ordered.map((zone, index) => <SortableRow key={zone.id} zone={zone} index={index} total={ordered.length}
-              saving={pending !== null} move={(from, to) => { void move(from, to) }} remove={remove}
+            {ordered.map((zone) => <SortableRow key={zone.id} zone={zone}
+              disabled={disabled || pending !== null} remove={remove}
               actions={renderActions?.(zone.id, pending !== null || dragging)} />)}
           </ol>
         </SortableContext>

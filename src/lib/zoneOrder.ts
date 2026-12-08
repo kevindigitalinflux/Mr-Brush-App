@@ -19,3 +19,20 @@ export function applyZoneOrder<T extends { id: string }>(rows: T[], ids: string[
   return rows.slice().sort((a, b) =>
     (positions.get(a.id) ?? unlisted) - (positions.get(b.id) ?? unlisted))
 }
+
+/** Replaces only one cleaner's positions in the full job order, including unassigned zones. */
+export function reorderCleanerZones(
+  zones: readonly { id: string; cleaner_id: string | null }[],
+  cleanerId: string | null,
+  expected: readonly string[],
+  ordered: readonly string[],
+) {
+  const current = zones.filter((zone) => zone.cleaner_id === cleanerId).map((zone) => zone.id)
+  const incoming = new Set(ordered)
+  if (current.length !== expected.length || current.length !== ordered.length
+    || current.length !== incoming.size || current.some((id, index) => id !== expected[index] || !incoming.has(id))) {
+    throw new Error('The cleaner’s zone list changed')
+  }
+  let slot = 0
+  return zones.map((zone) => zone.cleaner_id === cleanerId ? ordered[slot++] : zone.id)
+}

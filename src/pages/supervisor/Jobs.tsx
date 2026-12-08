@@ -11,7 +11,7 @@ import { SupervisorDesktopSidebar } from '../../components/supervisor/Supervisor
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { RecurringSchedule } from './RecurringSchedule'
-import { SortableZoneList } from '../../components/supervisor/SortableZoneList'
+import { CleanerZoneGroups } from '../../components/supervisor/CleanerZoneGroups'
 import { applyZoneOrder } from '../../lib/zoneOrder'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -41,10 +41,6 @@ async function saveJobZoneOrder(jobId: string, expected: string[], ordered: stri
     p_job_id: jobId, p_expected_zone_ids: expected, p_zone_ids: ordered,
   })
   if (error) throw error
-}
-
-function jobZoneRows(zones: Zone[], unassigned: string) {
-  return zones.map((zone) => ({ id: zone.id, label: zone.zone_name, detail: zone.cleaner_name ?? unassigned }))
 }
 
 // ─── Status pill ──────────────────────────────────────────────────────────────
@@ -654,7 +650,7 @@ function ShiftBuilderScreen({ facilityId }: { facilityId: string }) {
             <h2 className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.2px] text-[#737874] uppercase mb-1">
               {t('sv_zones_added')} ({zones.length})
             </h2>
-            {jobId && <SortableZoneList zones={jobZoneRows(zones, t('sv_unassigned'))} remove={removeZone}
+            {jobId && <CleanerZoneGroups key={jobId} zones={zones} remove={removeZone}
               save={async (expected, ordered) => {
                 await saveJobZoneOrder(jobId, expected, ordered)
                 setZones((current) => applyZoneOrder(current, ordered))
@@ -1035,10 +1031,10 @@ function ZoneRow({ zone, facilityId, jobId, hideCleanerName = false }: {
 
 // ─── Cleaner group section ────────────────────────────────────────────────────
 
-function CleanerGroupSection({ cleanerName, cleanerId, zones, jobId, facilityId, onMarkComplete, onMarkUndone, marking, markedComplete }: {
-  cleanerName: string | null
+function CleanerGroupSection({ cleanerId, zones, done, jobId, facilityId, onMarkComplete, onMarkUndone, marking, markedComplete }: {
   cleanerId: string | null
   zones: Zone[]
+  done: number
   jobId: string
   facilityId: string
   onMarkComplete: (id: string) => void
@@ -1047,69 +1043,51 @@ function CleanerGroupSection({ cleanerName, cleanerId, zones, jobId, facilityId,
   markedComplete: boolean
 }) {
   const t = useTranslation()
-  const doneCount = zones.filter((z) => z.status === 'completed' || z.status === 'flagged_no_photo').length
-  const allDone   = doneCount === zones.length && zones.length > 0
+  const allDone = done === zones.length
 
   return (
-    <div className="flex flex-col gap-3 mb-6">
-      {/* Cleaner header row */}
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 rounded-full bg-[#1A1C19] flex items-center justify-center shrink-0">
-            <span className="font-['Poppins',sans-serif] font-bold text-[11px] text-[#B8A77A]">
-              {(cleanerName ?? '').split(' ').filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?'}
-            </span>
-          </div>
-          <span className="font-['Poppins',sans-serif] font-semibold text-[13px] text-[#1A1C19] truncate">
-            {cleanerName ?? t('sv_unassigned_zones')}
+    <div className="flex flex-col gap-3">
+      {cleanerId && <div className="flex justify-end">
+        {markedComplete ? (
+          <span className="flex items-center gap-1 font-['Lato',sans-serif] font-bold text-[11px] tracking-[0.5px] text-[#2F4A3D] bg-[#D7E6DB] px-2.5 py-1 rounded-full shrink-0">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M20 6L9 17l-5-5" stroke="#2F4A3D" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            Pay logged
           </span>
-          <span className="font-['Lato',sans-serif] text-[12px] text-[#9E9E9E] shrink-0">
-            {doneCount}/{zones.length}
-          </span>
-        </div>
-
-        {cleanerId && (
-          markedComplete ? (
-            <span className="flex items-center gap-1 font-['Lato',sans-serif] font-bold text-[11px] tracking-[0.5px] text-[#2F4A3D] bg-[#D7E6DB] px-2.5 py-1 rounded-full shrink-0">
+        ) : allDone ? (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <span className="flex items-center gap-1 font-['Lato',sans-serif] font-bold text-[11px] tracking-[0.5px] text-[#2F4A3D] bg-[#D7E6DB] px-2.5 py-1 rounded-full">
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M20 6L9 17l-5-5" stroke="#2F4A3D" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
-              Pay logged
+              {t('sv_cleaner_shift_done')}
             </span>
-          ) : allDone ? (
-            <div className="shrink-0 flex items-center gap-1.5">
-              <span className="flex items-center gap-1 font-['Lato',sans-serif] font-bold text-[11px] tracking-[0.5px] text-[#2F4A3D] bg-[#D7E6DB] px-2.5 py-1 rounded-full">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M20 6L9 17l-5-5" stroke="#2F4A3D" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-                {t('sv_cleaner_shift_done')}
-              </span>
-              <button
-                onClick={() => onMarkUndone(cleanerId)}
-                disabled={marking}
-                className="h-7 px-2.5 border border-[#D0CFCA] rounded-[6px] font-['Poppins',sans-serif] font-semibold text-[11px] text-[#737874] hover:border-[#B8A77A] hover:text-[#1A1C19] transition-colors disabled:opacity-50"
-              >
-                {marking ? '…' : t('sv_undo_mark_complete')}
-              </button>
-              <button
-                onClick={() => onMarkComplete(cleanerId)}
-                disabled={marking}
-                className="shrink-0 h-9 px-4 bg-[#2F4A3D] rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] text-white hover:bg-[#3d6152] transition-colors disabled:opacity-50"
-              >
-                {marking ? '…' : t('sv_mark_cleaner_complete')}
-              </button>
-            </div>
-          ) : (
+            <button
+              onClick={() => onMarkUndone(cleanerId)}
+              disabled={marking}
+              className="h-10 px-3 border border-[#D0CFCA] rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] text-[#434844] hover:border-[#B8A77A] hover:text-[#1A1C19] transition-colors disabled:opacity-50"
+            >
+              {marking ? '…' : t('sv_undo_mark_complete')}
+            </button>
             <button
               onClick={() => onMarkComplete(cleanerId)}
               disabled={marking}
-              className="shrink-0 h-9 px-4 bg-[#2F4A3D] rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] text-white hover:bg-[#3d6152] transition-colors disabled:opacity-50"
+              className="shrink-0 h-10 px-4 bg-[#2F4A3D] rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] text-white hover:bg-[#3d6152] transition-colors disabled:opacity-50"
             >
               {marking ? '…' : t('sv_mark_cleaner_complete')}
             </button>
-          )
+          </div>
+        ) : (
+          <button
+            onClick={() => onMarkComplete(cleanerId)}
+            disabled={marking}
+            className="shrink-0 h-10 px-4 bg-[#2F4A3D] rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] text-white hover:bg-[#3d6152] transition-colors disabled:opacity-50"
+          >
+            {marking ? '…' : t('sv_mark_cleaner_complete')}
+          </button>
         )}
-      </div>
+      </div>}
 
       {/* Zone rows — cleaner name hidden since it's the group header */}
       {zones.map((z) => (
@@ -1253,19 +1231,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
     void load(true)
   }
 
-  // Group zones by cleaner — named cleaners first, unassigned last
-  const groupedZones = zones.reduce<Map<string | null, Zone[]>>((map, z) => {
-    const key = z.cleaner_id ?? null
-    if (!map.has(key)) map.set(key, [])
-    map.get(key)!.push(z)
-    return map
-  }, new Map())
-
-  const sortedGroups = [...groupedZones.entries()].sort(([a], [b]) => {
-    if (a === null) return 1
-    if (b === null) return -1
-    return 0
-  })
+  const zoneToolbarButton = "inline-flex h-10 items-center justify-center whitespace-nowrap rounded-lg border border-[#D0CFCA] bg-white px-3 font-['Poppins',sans-serif] text-[13px] font-semibold text-[#1A1C19] hover:border-[#B8A77A] focus-visible:ring-2 focus-visible:ring-[#2F4A3D]"
 
   return (
     <div className={panelMode ? 'bg-[#F4F4EE]' : 'fixed inset-0 bg-[#F4F4EE] overflow-y-auto'}>
@@ -1278,7 +1244,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
               <button
                 onClick={() => { if (onBack) onBack(); else navigate('/supervisor/jobs') }}
                 aria-label="Back to facilities"
-                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#E3E3DD] transition-colors shrink-0"
+                className="size-10 flex items-center justify-center rounded-full hover:bg-[#E3E3DD] transition-colors shrink-0"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M19 12H5M12 19l-7-7 7-7" stroke="#1A1C19" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -1302,7 +1268,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
             <button
               onClick={() => { if (onBack) onBack(); else navigate('/supervisor/jobs') }}
               aria-label="Back to facilities"
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#E3E3DD] transition-colors shrink-0"
+              className="size-10 flex items-center justify-center rounded-full hover:bg-[#E3E3DD] transition-colors shrink-0"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M19 12H5M12 19l-7-7 7-7" stroke="#1A1C19" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -1314,7 +1280,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
             {jobId && (
               <button
                 onClick={() => navigate(`/supervisor/jobs?facility=${facilityId}&action=add`, { state: { jobId } })}
-                className="shrink-0 flex items-center gap-1.5 h-9 px-4 bg-[#1A1C19] rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] text-white hover:bg-[#2e3130] transition-colors"
+                className="shrink-0 flex items-center gap-1.5 h-10 px-4 bg-[#1A1C19] rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] text-white hover:bg-[#2e3130] transition-colors"
               >
                 {t('sv_add_zone')}
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1325,19 +1291,18 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
           </div>
         )}
 
-        <button
-          onClick={() => navigate(`/supervisor/jobs?facility=${facilityId}&action=recurring`)}
-          className="h-9 px-4 border border-[#D0CFCA] rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] text-[#434844] hover:border-[#B8A77A] hover:text-[#1A1C19] transition-colors bg-white mb-4"
-        >
-          {t('sv_recurring_schedule_title')}
-        </button>
-
-        {!!jobId && zones.length > 1 && (
-          <button type="button" onClick={() => setReordering((value) => !value)} aria-pressed={reordering}
-            className="mb-4 min-h-10 rounded-lg border border-[#D0CFCA] bg-white px-4 text-sm font-semibold text-[#1A1C19]">
-            {t(reordering ? 'sv_zone_order_groups' : 'sv_zone_order')}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <button type="button" className={zoneToolbarButton}
+            onClick={() => navigate(`/supervisor/jobs?facility=${facilityId}&action=recurring`)}>
+            {t('sv_recurring_schedule_title')}
           </button>
-        )}
+          {!!jobId && zones.length > 1 && (
+            <button type="button" className={zoneToolbarButton} onClick={() => setReordering((value) => !value)}
+              aria-pressed={reordering}>
+              {t(reordering ? 'sv_zone_order_groups' : 'sv_zone_order')}
+            </button>
+          )}
+        </div>
         {loading ? (
           <div className="flex flex-col gap-2">
             {[1, 2, 3].map((i) => (
@@ -1367,19 +1332,17 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
             <p className="font-['Poppins',sans-serif] font-semibold text-[14px] text-[#737874]">{t('sv_no_zones_yet')}</p>
             <p className="font-['Lato',sans-serif] text-[13px] text-[#9E9E9E]">{t('sv_no_zones_body')}</p>
           </div>
-        ) : reordering ? (
-          <SortableZoneList key={jobId} zones={jobZoneRows(zones, t('sv_unassigned'))} save={async (expected, ordered) => {
-            await saveJobZoneOrder(jobId, expected, ordered)
-            setZones((current) => applyZoneOrder(current, ordered))
-          }} />
         ) : (
-          <div>
-            {sortedGroups.map(([cleanerId, groupZones]) => (
+          <CleanerZoneGroups key={jobId} zones={zones}
+            save={reordering ? async (expected, ordered) => {
+              await saveJobZoneOrder(jobId, expected, ordered)
+              setZones((current) => applyZoneOrder(current, ordered))
+            } : undefined}
+            renderGroup={(cleanerId, groupZones, done) => (
               <CleanerGroupSection
-                key={cleanerId ?? '__unassigned__'}
                 cleanerId={cleanerId}
-                cleanerName={groupZones[0]?.cleaner_name ?? null}
                 zones={groupZones}
+                done={done}
                 jobId={jobId}
                 facilityId={facilityId}
                 onMarkComplete={handleMarkCleanerComplete}
@@ -1387,8 +1350,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
                 marking={cleanerId !== null && markingCleaners.has(cleanerId)}
                 markedComplete={cleanerId !== null && markedCompleteCleaners.has(cleanerId)}
               />
-            ))}
-          </div>
+            )} />
         )}
       </div>
       {!panelMode && <SupervisorNav active="jobs" />}
