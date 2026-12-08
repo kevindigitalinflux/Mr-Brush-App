@@ -457,3 +457,7 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 ## 2026-12-08 (Claude): supervisor zone list polish merged and live
 - Reviewed Codex `cc3ea2d` (feature/zone-list-polish): collapsible cleaner blocks with progress (Jobs and Shift Builder), drag-handle-only ordering within a cleaner's own slots (`reorderCleanerZones` keeps other cleaners' positions and rejects a changed list), matching 40 px buttons. tsc, 51 tests, build, lint ok; screenshots reviewed. Merged `9d9da57`, rollback tag `pre-zone-polish-20261208`, live bundle verified. Not tested on a real phone with live data: Kevin to check.
 - Decision (Kevin): each cleaner has their own tasks (one schedule per person); no shared task lists.
+
+## 2026-12-08 (Claude): Kevin confirmed the polish works; photos brief; docs refreshed
+- Kevin tested the zone blocks and schedules on his phone: working. Request: cleaner profile photo next to the name. Brief for Codex: `docs/briefs/2026-12-08-cleaner-photos-in-zone-blocks.md`.
+- `CLAUDE.md` "Current state" rewritten for 2026-12-08 (replaces the 7 December section).

@@ -37,7 +37,9 @@ src/
 │   │   ├── SupervisorNav.tsx        # Mobile bottom nav (fixed)
 │   │   ├── SupervisorDesktopSidebar.tsx
 │   │   ├── LanguageSheet.tsx
-│   │   ├── RecurringRuleForm.tsx    # Add/edit a recurring zone rule
+│   │   ├── schedules/               # Named schedule cards, zones, assignments
+│   │   ├── SortableZoneList.tsx     # Drag-handle ordering
+│   │   ├── CleanerZoneGroups.tsx    # Collapsible per-cleaner zone blocks
 │   │   └── DayOfWeekPicker.tsx
 │   └── ui/                          # Base design system components
 ├── pages/
@@ -77,7 +79,6 @@ src/
 │   ├── useTranslation.ts
 │   ├── i18n/index.ts                # All UI strings — en / es / pt
 │   ├── webhooks.ts
-│   ├── translate.ts
 │   ├── offlineQueue.ts
 │   └── auth.ts
 ├── context/
@@ -402,7 +403,7 @@ All four are seeded directly via SQL (`crypt()` + `gen_salt('bf')` on `auth.user
 - WF-11: Evidence Feedback Notification ✓
 - WF-12: Reclean Acknowledgement ✓
 - WF-15: Weekly Report Compilation ✓
-- WF-16: Recurring Zone Auto-Assignment ✓ (built 2026-08-19, activated 2026-08-20 — daily 5am schedule + manual webhook trigger)
+- WF-16: Recurring Zone Auto-Assignment ✓ (since 2026-12-08 calls `recurring_zones_due`; 04:00 UTC schedule + manual webhook)
 - WF-A/B/C: WhatsApp absence flows — built, still need Google Sheets → Supabase node swap
 
 **Known plan limitations (free tier — revisit as Journey's usage grows):**
@@ -547,33 +548,29 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 
 ---
 
-## Current state (2026-12-07) — read this first; it supersedes "Current Status (as of 2026-08-20)" and every dated update above
+## Current state (2026-12-08) — read this first; it supersedes "Current Status (as of 2026-08-20)" and every dated update above
 
-Detail and history: `docs/HANDOFF.md` (authoritative, newest at the bottom). Cover plan: `docs/COVER-AUTOMATION-PLAN.md` (stages 0-6). Vault copy of status: `DI Dreamlabs Context Brain/Mr Brush & Co/` (Handoff, Status, Decisions, Log, Backlog).
+Detail and history: `docs/HANDOFF.md` (authoritative, newest at the bottom). Briefs for Codex: `docs/briefs/`. Cover plan: `docs/COVER-AUTOMATION-PLAN.md`. Vault copy of status: `DI Dreamlabs Context Brain/Mr Brush & Co/` (Handoff, Status, Decisions, Log, Backlog).
 
-**How we work:** Kevin directs. Claude architects and reviews, Codex builds; Kevin carries prompts and reports between them. Fable is no longer available: stronger review means Codex, or Opus with the fable runbook. Every live release is preceded by a checkpoint tag (`pre-<name>-<date>`, pushed) and merges happen only with Kevin's OK. Database changes follow one routine: Codex drafts the SQL in `docs/sql/`, Claude reviews it and builds a trial script that runs inside a transaction ending in a deliberate error (nothing saved), Kevin runs the trial and the apply script in the Supabase SQL Editor (long scripts go to his clipboard), Claude verifies the result. Claude's database tool is blocked by the permission classifier for writes Kevin did not just ask for; when blocked, hand the SQL to Kevin. A SQL trial cannot reproduce Storage's operation labels or real uploads: check `storage_logs` (the `operation` field) and test real uploads before calling Storage-policy work done.
+**How we work:** Kevin directs. Claude architects, writes briefs and reviews; Codex builds in its own git worktree from `origin/main` (never the main folder, which still has the unmerged `feature/guide-readiness` checked out); Kevin carries briefs and reports between them. Every live release gets a pushed rollback tag (`pre-<name>-<date>`) and Kevin's OK. Database changes: SQL in `docs/sql/`, Claude builds a rolled-back trial ending in "TRIAL FINISHED, NOTHING SAVED", Kevin runs trial then apply in the Supabase SQL Editor. Test phone-facing work in Playwright WebKit as well as Chromium (Roberto has an iPhone, Kevin a Pixel).
 
-**Live on `main` (2026-12-04, up to `61e2287`)**
-- Cover automation stage 1: replacement pool (12 contacts) and existing cleaners' cover details, ranked candidates with tick / untick / tick all / untick all, delete request, facility nearest station (Journey = Cambridge Heath), commute time from cached TfL data (45 stations plus Old Kent Road to Cambridge Heath, arrive 06:30; table `commute_times`, fallback straight-line distance; TfL credit shown). NO SMS can be sent yet: sending is not built.
-- Journey site guide for cleaners, supervisors and (new) client logins, including door codes. First Floor A and B, "scramble the numbers" wording. Content lives in `facility_guide_sections`; photos in the private `facility-guide` bucket.
-- Client portal: "Your assigned staff" with photos (RPC `client_facility_team`, scoped to the client's own facilities, window today-7 to today+14), live status grouped by the assigned cleaner's name.
-- Profile screens (`/cleaner/profile`, `/supervisor/profile`, `/client/profile`): name, role, photo upload; supervisors can also set a cleaner's photo from the cleaner's profile. Photos: private bucket `profile-photos` (1 MB cap, JPEG, path `<company>/<profile>.jpg`), registered through RPC `set_profile_photo` and `get_my_profile_photo`.
-- One shared portal header (supervisor style: small greeting, first name, 40 px round icons; Profile icon becomes the person's photo).
-- Uploads shrink in the browser (photos 2048 px, JPEG 0.82; video about 2 Mbps). Existing photos were shrunk once (481 files, 1.3 GB to 0.2 GB).
-- Storage purge function `purge-storage` (Supabase Edge Function, Vault secret header, `verify_jwt` false). Orphan clean-up done (172 files, 368 MB removed). Retention (90 days) is ON, run weekly (Sundays 03:30 London) by pg_cron; cap 400 files per run; photos tied to complaints or reclean requests are exempt; audit in `storage_purge_log`; removed photos show "Photo removed after 3 months to maintain platform performance". The shrink pass re-saved every photo on 2026-12-03, and age is measured from the last-saved date, so the first retention candidates appear around 2027-03-03. Review the first real retention dry run before then (call the function with `{"mode":"retention"}` for a dry run).
+**Live on `main` (2026-12-08)**
+- Cleaners: in-app live camera for photos and video with guided help when the camera is blocked (no photo library); "I can't submit a photo" really sends the reason (zone `flagged_no_photo`, supervisor notified); zones in the supervisor's order; zone titles translated to es/pt once and saved (edge function `translate-titles`, secret `GOOGLE_TRANSLATE_API_KEY`); offline Jobs screens and queue; Journey guide with live photos (online only).
+- Supervisors: named recurring schedules with dated or open-ended assignments; collapsible per-cleaner zone blocks with drag-only ordering; cover stage 1 (candidates, commute; no SMS yet); profiles and staff photos.
+- All roles: the app checks `/version.json` and updates itself at a safe moment.
+- Clients: assigned staff with photos, guide, live status.
 
-**Storage and plan:** about 377 MB used on the free 1 GB plan (evidence photos 214 MB, videos 160 MB). The Pro upgrade was not needed; Kevin chose to measure usage first. Free-plan limits to remember: no backups, no point-in-time recovery.
+**Recurring schedules today:** "Part time Wed/Thu" (C0007, open-ended), "Full time cover" (R001, 7 to 17 Dec and 4 to 15 Jan, no fruit task), "Demo test" (C0005) at two facilities. Each cleaner has their own task list (Kevin: no shared lists). WF-16 runs at 04:00 UTC (04:00 London in winter).
 
-**Data and accounts:** `C0003` and `C0008` were deleted entirely (names, pay records, payslips and file paths are kept in `private_archive.deleted_accounts`, unreachable from the app API). `C0004` (Kevin's own cleaner account) is the ONLY person switched on for cover (all other cleaners have `available_for_cover = false` and all 12 pool contacts are inactive) so SMS tests can reach only Kevin; restore SQL is in `docs/HANDOFF.md` (2026-12-04 evening). Demo Cleaner `C0005` has a TEST job on 2026-12-04 at F0002 (jobs.notes starts with "TEST shift") for the offline-photo check. Phone numbers live only in the database.
+**Open / next**
+- Next brief ready: cleaner photos in the supervisor zone blocks (`docs/briefs/2026-12-08-cleaner-photos-in-zone-blocks.md`).
+- 9 Dec: check WF-16's 04:00 run (Cristina's 9 zones created, nothing doubled for Roberto): first real creation through `recurring_zones_due`.
+- **Supabase plan deadline:** the dashboard shows Storage 1.449 GB against 395 MB of real files (replaced originals probably still counted) and warns of restriction from 12 Dec 2026. Support request sent 7 Dec; if not resolved by **10 Dec, Kevin upgrades to Pro**.
+- Then: hybrid offline guide (live first, saved copy as insurance, bytes not Blobs; rolled back 7 Dec), guide readiness (branch `feature/guide-readiness`, finished but waiting), supervisor notifications; PWA later.
+- Cover stages 2 and 3 (absence reports, SMS dry runs, sending with test mode); `C0004` is still the only person switched on for cover (restore SQL in HANDOFF, 4 Dec).
+- Follow-ups: global Pending Approvals hides flagged no-photo logs; the no-photo notification shows the original-language reason; Roberto's two filming zones of 7 Dec are unrecorded; Journey client has not answered the six questions of 24 Nov.
 
-**In progress / next**
-- DONE 2026-12-04: the profiles policy now lets a client read only cleaners who worked at the client's own facilities (helper `client_can_see_cleaner`; SQL in `docs/sql/2026-12-04-client-reads-assigned-cleaners.sql`).
-- Offline-first is LIVE and tested (main `b945319`, tag `pre-offline-first-20261204`): cleaners can open Home, today's job and its zones and queue photos with no signal (saved copy plus a service worker limited to `/` and `/cleaner/*`; kill switch: a build without the offline marker retires the worker). History, pay and notifications still need signal. The Journey guide saved offline for cleaners (merged `f52861f`) was ROLLED BACK on 2026-12-07 (revert `98c1bbb`, tag `pre-guide-rollback-20261207`): photos were broken on Roberto's iPhone. Cleaners see the guide with live photos, like before; it needs signal. See the incident below. R001 (Ze Roberto Mejia) starts at Journey on 2026-12-07 (to 12-18, then 2027-01-04 to 01-15).
-- Next features: cover stage 2 (cleaners report absences, supervisor drafts offers, SMS preview that sends nothing, `sms_log` dry runs), stage 3 sending through n8n and The SMS Works with a server-side test mode and recipient allowlist (testing = Kevin's number only; a candidate added after "untick all" still gets the default tick, so show and confirm the final list). Later: master accounts above supervisors, notifications.
-- Journey client has not yet answered the six questions sent on 2026-11-24 (alarm key, paid hours and rate, handover day, 18 Dec times, "change code", big bins).
-
-**Incident 2026-12-07 (read before touching the offline guide again):** on Roberto's first shift (iPhone, iOS Chrome = WebKit) every guide photo showed as a broken image and tapping one opened a `blob:` address with ERR_FAILED; Kevin's Android phone was fine. Cause: the cleaner guide showed photos ONLY from saved copies (Blobs kept in IndexedDB), even with signal, and iOS read those Blobs back broken; the app thought they were saved so it never re-downloaded them. Storage logs showed no photo requests from Roberto's phone. Codex's tests ran in Chromium only. Rolled back the same morning. **Forward fix (not done):** live signed URLs when online, saved copy only when offline; store photos as ArrayBuffer plus mime type and rebuild the Blob at display time; check each saved photo decodes and re-download it if not; fall back to the live URL on an image error; test in WebKit (Playwright webkit) and on a real iPhone before merging. **On hold until then:** the guide readiness feature (branch eature/guide-readiness, Codex) and the supervisor offline guide. **Rule:** anything stored on a phone (Blobs, caches, service workers) must be tested on an iPhone engine, and a saved copy must never replace a working live path.
-**Camera fix 2026-12-07 (live, main `e5da580`; tags `pre-camera-access-20261207`, `pre-camera-hint-20261207`; confirmed by Roberto on his iPhone in Safari):** photos showed a black iOS camera and the video recorder said "no permission" because Safari had the camera blocked for the site; Chrome on the same phone worked. After he allowed it, everything works. Changes: photos are taken in our own live camera (`src/components/PhotoCamera.tsx`, getUserMedia then canvas to JPEG, max side 2048) with NO photo library or file picker, so old pictures cannot be uploaded; `src/components/CameraProblem.tsx` replaces black screens and bare errors (photo and video) with guided steps for iOS Safari, iOS Chrome, Android and other browsers, plus Try again and "tell your supervisor"; a plain "Tap Allow" message shows while the browser's own prompt is open; an optional one-time `CameraCheckCard` on cleaner Home (localStorage `mb-camera-checked`). Logic and tests: `src/lib/cameraAccess.ts`, `tests/cameraAccess.test.ts`. Texts `cam_*` in en/es/pt. iPhone layout: `viewport-fit=cover`, safe-area padding on the Submit bar, tighter spacing under 760 px screen height. A web page cannot switch a blocked camera on by itself: it asks at the tap and guides. Open: Roberto's Safari screenshot of the upload screen (a layout difference he saw was not reproduced in iPhone WebKit on Windows). **Next:** hybrid offline guide (live photos always first, saved copy only as insurance, bytes not Blobs, WebKit tests), then guide readiness and supervisor notifications. A PWA (installable app) idea is being discussed with Kevin (2026-12-07); nothing built.
+**Incidents worth remembering (7 Dec, Roberto's first shift, iPhone):** saved guide photos broke on iOS (rolled back); Safari had the camera blocked (fixed with the in-app camera and guidance); a fix looked broken because an open tab ran old code (fixed by the version check). Rules: anything stored on a phone is tested on an iPhone engine; a saved copy never replaces a working live path; never show success for something not saved.
 
 **Gotchas learned**
 - `public.profiles` has column-level grants: every new column needs an explicit `GRANT SELECT`.
