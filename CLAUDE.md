@@ -566,7 +566,8 @@ Detail and history: `docs/HANDOFF.md` (authoritative, newest at the bottom). Bri
 - Cleaner photos in the supervisor zone blocks are live (main `50a31f9`, tag `pre-cleaner-photos-20261208`). Only the Demo Cleaner has a photo today; others show initials until one is added.
 - 9 Dec: check WF-16's 04:00 run (Cristina's 9 zones created, nothing doubled for Roberto): first real creation through `recurring_zones_due`.
 - **Supabase plan deadline:** the dashboard shows Storage 1.449 GB against 395 MB of real files (replaced originals probably still counted) and warns of restriction from 12 Dec 2026. Support request sent 7 Dec; if not resolved by **10 Dec, Kevin upgrades to Pro**.
-- Then: hybrid offline guide (live first, saved copy as insurance, bytes not Blobs; rolled back 7 Dec), guide readiness (branch `feature/guide-readiness`, finished but waiting), supervisor notifications; PWA later.
+- **Hybrid offline guide merged and live (8 Dec, `629df63`, tag `pre-hybrid-guide-20261208`), offline part ONLY for C0004 and C0005** (constant in `src/lib/guidePolicy.ts`). Live first; saved copy (ArrayBuffer, decode-checked) only offline, on failure or after 3 s; never a broken icon. Next: Pixel test (C0004 needs temporary Journey access), then a real iPhone test, then add R001, then everyone. Then guide readiness (branch `feature/guide-readiness`), supervisor notifications; PWA later.
+- Cloudflare once failed to publish a push (8 Dec): after a release, confirm the new code is actually in the live bundle; an extra commit retriggers the build.
 - Cover stages 2 and 3 (absence reports, SMS dry runs, sending with test mode); `C0004` is still the only person switched on for cover (restore SQL in HANDOFF, 4 Dec).
 - Follow-ups: global Pending Approvals hides flagged no-photo logs; the no-photo notification shows the original-language reason; Roberto's two filming zones of 7 Dec are unrecorded; Journey client has not answered the six questions of 24 Nov.
 
