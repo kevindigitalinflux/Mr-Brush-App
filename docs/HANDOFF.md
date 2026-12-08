@@ -499,3 +499,8 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 ## 2026-12-08 (Claude): Kevin's Pixel test of the offline guide passed
 - Online, offline (airplane mode) and back to live all worked. The temporary C0004 Journey access row was removed and verified (0 rows).
 - Roberto is NOT switched on yet. Kevin: maybe Friday 11 Dec if there is time. Then: add `R001` to `OFFLINE_GUIDE_IDS` in `src/lib/guidePolicy.ts`, release, and ask him to open Profile with signal and report the line (26 of 26).
+
+## 2026-12-08 night (Claude): notifications design approved; stage 1 briefed
+- Design approved by Kevin (including the "Start my shift" button; S0003 is Kevin's account for "and Kevin"): `docs/superpowers/specs/2026-12-08-notifications-design.md`.
+- WF-14 SLA alert deactivated (it re-sent one old job every 30 minutes) and its 8,767 unread alerts marked read (1,018 unread remain).
+- Stage 1 brief for Codex: `docs/briefs/2026-12-08-notifications-stage1.md` (first sign-in setup, installable app, push permission, test notification). At release Claude generates the VAPID keys; Kevin sets `VAPID_PRIVATE_KEY` and `VAPID_PUBLIC_KEY` as function secrets.
