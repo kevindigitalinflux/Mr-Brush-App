@@ -563,7 +563,7 @@ Detail and history: `docs/HANDOFF.md` (authoritative, newest at the bottom). Bri
 **Recurring schedules today:** "Part time Wed/Thu" (C0007, open-ended), "Full time cover" (R001, 7 to 17 Dec and 4 to 15 Jan, no fruit task), "Demo test" (C0005) at two facilities. Each cleaner has their own task list (Kevin: no shared lists). WF-16 runs at 04:00 UTC (04:00 London in winter).
 
 **Open / next**
-- Next brief ready: cleaner photos in the supervisor zone blocks (`docs/briefs/2026-12-08-cleaner-photos-in-zone-blocks.md`).
+- Cleaner photos in the supervisor zone blocks are live (main `50a31f9`, tag `pre-cleaner-photos-20261208`). Only the Demo Cleaner has a photo today; others show initials until one is added.
 - 9 Dec: check WF-16's 04:00 run (Cristina's 9 zones created, nothing doubled for Roberto): first real creation through `recurring_zones_due`.
 - **Supabase plan deadline:** the dashboard shows Storage 1.449 GB against 395 MB of real files (replaced originals probably still counted) and warns of restriction from 12 Dec 2026. Support request sent 7 Dec; if not resolved by **10 Dec, Kevin upgrades to Pro**.
 - Then: hybrid offline guide (live first, saved copy as insurance, bytes not Blobs; rolled back 7 Dec), guide readiness (branch `feature/guide-readiness`, finished but waiting), supervisor notifications; PWA later.
