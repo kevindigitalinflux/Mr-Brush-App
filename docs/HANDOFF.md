@@ -489,3 +489,9 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Reviewed Codex `a3fdba1`: live first; saved copy only offline, on failure or after 3 s; bytes (ArrayBuffer) stored and decode-checked before and after saving; per-photo fallback live, saved, "Photo unavailable" tile; access rules kept (revoke on 401/403/empty, sign-out, 60 days); old broken copies removed at start for everyone; offline saving only for C0004 and C0005. tsc, 59 tests, build, lint ok; clean clone build ok. Rollback tag `pre-hybrid-guide-20261208`.
 - Neither C0004 nor C0005 can currently view the Journey guide (`can_view_facility_guide` needs hours at Journey or a recent Journey zone), so a phone test needs temporary access for C0004 (Kevin to approve).
 - Cloudflare did not publish the merge push promptly (live stayed on the 16:07 UTC build for over 40 minutes); this docs push retriggers the build.
+
+## 2026-12-08 (Claude): offline guide notice tidied; C0004 given temporary Journey access
+- Offline notice is now part of the page (no floating overlay); once shown it keeps its space (invisible when the live guide takes over) so the reader's scroll does not jump. `tests/hybridGuide.browser.mjs` passes on iPhone WebKit (offline via in-app navigation) and Pixel Chromium (full offline reload). Rollback tag `pre-guide-notice-20261208`.
+- TEMPORARY: `cleaner_facility_hours` row added for C0004 at Journey (expected_hours 1) so Kevin can test the guide. REMOVE after the test.
+- The Journey guide now references 26 photos.
+- Proposed after Kevin's Pixel test: add R001 to the allowlist in `src/lib/guidePolicy.ts` and ask him to read the Profile line (26 of 26 means his iPhone saved and decoded all photos). Kevin to decide.
