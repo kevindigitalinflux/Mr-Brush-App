@@ -32,11 +32,18 @@ export async function readMyProfilePhotoPath() {
   return typeof data === 'string' ? data : null
 }
 
+/** Reads registered paths for the requested cleaners under the current supervisor's permissions. */
+export async function readStaffPhotoPaths(profileIds: string[], signal?: AbortSignal) {
+  const request = supabase.from('worker_details').select('profile_id, photo_path').in('profile_id', profileIds)
+  const { data, error } = await (signal ? request.abortSignal(signal) : request)
+  if (error) throw error
+  return (data ?? []) as { profile_id: string; photo_path: string | null }[]
+}
+
 /** Reads a cleaner's photo path for the supervisor's worker editor. */
 export async function readStaffPhotoPath(profileId: string) {
-  const { data, error } = await supabase.from('worker_details').select('photo_path').eq('profile_id', profileId).maybeSingle()
-  if (error) throw error
-  return (data?.photo_path as string | null | undefined) ?? null
+  const [photo] = await readStaffPhotoPaths([profileId])
+  return photo?.photo_path ?? null
 }
 
 /** Downloads through Storage RLS on each read without a shareable URL. */

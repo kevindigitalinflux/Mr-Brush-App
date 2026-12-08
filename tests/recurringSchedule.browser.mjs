@@ -33,7 +33,9 @@ const initialJobZones = [
 ].map(([id, zone_name, cleaner_id, status = 'not_started']) => ({
   id: uid(id), zone_name, cleaner_id, status, notes: null,
 }))
-const screenshots = 'zone-list-polish-screenshots.local'
+const screenshots = 'cleaner-block-photos-screenshots.local'
+const jpeg = await readFile(new URL('./fixtures/cleaner-avatar.jpg', import.meta.url))
+const photoPath = (id) => company + '/' + id + '.jpg'
 const today = londonTodayString()
 function inDays(days) {
   return londonTodayString(new Date(Date.now() + days * 86_400_000))
@@ -51,11 +53,15 @@ const supervisorProfile = {
 const csp = (await readFile(site + '/_headers', 'utf8')).match(/Content-Security-Policy: (.+)/)[1]
 const manifest = JSON.parse(await readFile(site + '/version.json', 'utf8'))
 let version, count, rows, jobZones, rejectOrder, forceCleanerError, requests, syncs, serverErrors
+let photoReads, photoDownloads, rejectPhotoPaths
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 function reset() {
   version = manifest
   count = 30
   jobZones = initialJobZones.slice()
+  photoReads = []
+  photoDownloads = []
+  rejectPhotoPaths = false
   rejectOrder = false
   forceCleanerError = false
   requests = []
@@ -129,6 +135,35 @@ const server = createServer(async (req, res) => {
     }
     if (path === '/rest/v1/facilities') {
       send({ id: facility, name: 'Fixture Facility' })
+      return
+    }
+    if (path === '/rest/v1/worker_details') {
+      assert.equal(req.method, 'GET')
+      assert.equal(url.searchParams.get('select'), 'profile_id,photo_path')
+      const filter = url.searchParams.get('profile_id')
+      assert.match(filter, /^in\.\(.+\)$/)
+      const ids = filter.slice(4, -1).split(',')
+      const assigned = new Set(jobZones.map((zone) => zone.cleaner_id).filter(Boolean))
+      assert.equal(new Set(ids).size, ids.length)
+      assert(ids.every((id) => assigned.has(id)))
+      photoReads.push(ids)
+      if (rejectPhotoPaths) send({ code: '42501', message: 'Fixture photo path read denied' }, 403)
+      else send(ids.map((id) => ({ profile_id: id, photo_path: id === uid(51) ? null : photoPath(id) })))
+      return
+    }
+    const photoPrefix = '/storage/v1/object/profile-photos/'
+    if (path.startsWith(photoPrefix)) {
+      const file = path.slice(photoPrefix.length)
+      assert.equal(req.method, 'GET')
+      assert(req.headers.authorization?.startsWith('Bearer '))
+      photoDownloads.push(file)
+      if (file === photoPath(cleaner)) {
+        res.writeHead(200, { 'content-type': 'image/jpeg' })
+        res.end(jpeg)
+      } else {
+        assert.equal(file, photoPath(uid(52)))
+        send({ statusCode: '403', message: 'Fixture photo download denied' }, 403)
+      }
       return
     }
     if (path === '/rest/v1/jobs') {
@@ -403,10 +438,54 @@ async function noArrowButtons(scope) {
 const cleanerBlock = (page, label) => page.getByRole('button', { name: new RegExp('^' + label + ' ') })
 const jobOrders = () => requests.filter(([, name]) => name === 'supervisor_reorder_job_zones')
 
+const avatarFallback = (block) => block.locator(':scope > span[aria-hidden="true"]')
+
+async function waitForAvatar(page, block) {
+  const image = block.locator('img[alt=""]')
+  await image.waitFor()
+  await page.waitForFunction((img) => img.complete && img.naturalWidth > 0, await image.elementHandle())
+  const url = await image.getAttribute('src')
+  assert(url.startsWith('blob:'))
+  return url
+}
+
+function capturePhotoWarnings(page) {
+  const warnings = []
+  page.on('console', (message) => {
+    if (message.type() === 'warning' && /Could not (read|download).*cleaner photo/.test(message.text())) {
+      warnings.push(message.text())
+    }
+  })
+  return warnings
+}
+
+async function waitForPhotoWarning(warnings, prefix) {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (warnings.some((message) => message.startsWith(prefix))) return
+    await delay(25)
+  }
+  assert.fail('Expected warning ' + prefix)
+}
+
 async function jobMobile(browser, profile, engine, screenshotPrefix) {
   reset()
   const { ctx, page } = await setup(browser, profile)
+  const warnings = capturePhotoWarnings(page)
+  let resumeReads
+  const paused = new Promise((resolve) => { resumeReads = resolve })
   try {
+    await ctx.addInitScript(() => {
+      const revoke = URL.revokeObjectURL
+      window.revokedStaffPhotoUrls = []
+      URL.revokeObjectURL = (url) => {
+        window.revokedStaffPhotoUrls.push(url)
+        revoke.call(URL, url)
+      }
+    })
+    await page.route('**/rest/v1/worker_details?**', async (route) => {
+      await paused
+      await route.continue()
+    })
     await page.goto(origin + jobRoute)
     const recurring = button(page, 'Recurring Schedule')
     const reorder = button(page, 'Reorder zones')
@@ -427,10 +506,26 @@ async function jobMobile(browser, profile, engine, screenshotPrefix) {
     await a.click()
     await page.getByText('Entry', { exact: true }).waitFor()
     await button(page, 'Mark Complete').waitFor()
+    assert.equal(await avatarFallback(a).innerText(), 'FC')
+    assert.deepEqual(photoReads, [])
+    resumeReads()
+    const originalPhoto = await waitForAvatar(page, a).catch((error) => {
+      console.error('Mocked photo load failed', { warnings, photoReads, photoDownloads, serverErrors })
+      throw error
+    })
+    await waitForPhotoWarning(warnings, 'Could not download a cleaner photo')
+    assert.equal(await avatarFallback(others[0]).innerText(), 'FC')
+    assert.equal(await avatarFallback(others[1]).innerText(), 'FC')
+    assert.equal(await avatarFallback(others[2]).innerText(), '−')
+    assert.deepEqual(photoReads, [[cleaner, uid(51), uid(52)]])
+    assert.deepEqual([...photoDownloads].sort(), [photoPath(cleaner), photoPath(uid(52))])
+    await a.click()
     await page.screenshot({ path: screenshots + '/' + screenshotPrefix + '-normal.png', animations: 'disabled' })
+    await a.click()
 
     await reorder.click()
     await button(page, 'Drag Entry').waitFor()
+    assert.equal(await waitForAvatar(page, a), originalPhoto)
     assert.equal(await a.getAttribute('aria-expanded'), 'true')
     assert.equal(await others[0].getAttribute('aria-expanded'), 'false')
     await noArrowButtons(page)
@@ -470,8 +565,28 @@ async function jobMobile(browser, profile, engine, screenshotPrefix) {
       assert.equal(box.height, 40)
       assert(box.x >= 0 && box.x + box.width <= 320)
     }
+    for (const block of [a, ...others]) {
+      const row = await block.boundingBox()
+      const [avatar, name, progress, chevron] = await block.locator(':scope > *').all()
+      assert.equal(row.height, 48)
+      const [photoBox, nameBox, progressBox, chevronBox] = await Promise.all(
+        [avatar, name, progress, chevron].map((part) => part.boundingBox()))
+      assert.equal(photoBox.width, 28)
+      assert.equal(photoBox.height, 28)
+      assert(photoBox.x + photoBox.width < nameBox.x)
+      assert(nameBox.x + nameBox.width < progressBox.x)
+      assert(progressBox.x + progressBox.width < chevronBox.x)
+      assert(chevronBox.x + chevronBox.width < row.x + row.width)
+    }
     await page.setViewportSize(viewport)
-    await page.reload()
+    assert.deepEqual(photoReads, [[cleaner, uid(51), uid(52)]])
+    assert.deepEqual([...photoDownloads].sort(), [photoPath(cleaner), photoPath(uid(52))])
+    assert.equal(warnings.filter((message) => message.startsWith('Could not download')).length, 1)
+    await recurring.click()
+    await page.getByRole('heading', { name: 'Recurring Schedules', exact: true }).waitFor()
+    assert.deepEqual(await page.evaluate(() => window.revokedStaffPhotoUrls), [originalPhoto])
+    await button(page, 'Back to Jobs').click()
+    await a.waitFor()
     assert.equal(await a.getAttribute('aria-expanded'), 'false')
     await button(page, 'Reorder zones').click()
     await a.click()
@@ -483,13 +598,30 @@ async function jobMobile(browser, profile, engine, screenshotPrefix) {
     await page.reload()
     const unassigned = cleanerBlock(page, 'Unassigned')
     await unassigned.waitFor()
+    await waitForAvatar(page, a)
+    assert.equal(await avatarFallback(others[0]).innerText(), 'FC')
+    assert.equal(await avatarFallback(unassigned).innerText(), '−')
     assert.equal(await a.getAttribute('aria-expanded'), 'false')
     await unassigned.click()
     await button(page, 'Remove Storage').waitFor()
     await noArrowButtons(page)
     assert.deepEqual(serverErrors, [])
+    rejectPhotoPaths = true
+    const beforeDeniedRead = photoReads.length
+    const beforeDeniedDownload = photoDownloads.length
+    await page.goto(origin + jobRoute)
+    await a.waitFor()
+    await a.click()
+    await page.getByText('Entry', { exact: true }).waitFor()
+    await waitForPhotoWarning(warnings, 'Could not read cleaner photo paths')
+    assert.equal(await avatarFallback(a).innerText(), 'FC')
+    assert.equal(photoReads.length, beforeDeniedRead + 1)
+    assert.equal(photoDownloads.length, beforeDeniedDownload)
+    assert.deepEqual(serverErrors, [])
+    console.log(screenshotPrefix + ' photos passed loading, fallback, scoped batching, private downloads, no refetch, URL cleanup and 320 px layout.')
     console.log(screenshotPrefix + ' job groups, matching toolbar, drag, cross-group drop, rollback, reload and Shift Builder passed.')
   } finally {
+    resumeReads()
     await ctx.close()
   }
 }

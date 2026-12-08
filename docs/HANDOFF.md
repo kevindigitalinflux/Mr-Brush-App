@@ -461,3 +461,10 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 ## 2026-12-08 (Claude): Kevin confirmed the polish works; photos brief; docs refreshed
 - Kevin tested the zone blocks and schedules on his phone: working. Request: cleaner profile photo next to the name. Brief for Codex: `docs/briefs/2026-12-08-cleaner-photos-in-zone-blocks.md`.
 - `CLAUDE.md` "Current state" rewritten for 2026-12-08 (replaces the 7 December section).
+
+## 2026-12-08 (Codex) Cleaner photos in supervisor zone blocks
+
+- Branch `feature/cleaner-block-photos` in `C:/Users/kevin/Projects/mr-brush-app-avatars`, based on `origin/main` at `b075f38`. Jobs and Shift Builder show a 28 px round photo or initials next to each cleaner name. Unassigned uses a neutral circle. Recurring Schedule cards can display several assignees and retain their existing layout.
+- One screen-scoped hook batches photo paths by assigned profile ID, uses authenticated downloads from `profile-photos`, and holds object URLs in memory until unmount. Expanding blocks and changing reorder mode reuse the same URLs. Rejected reads or downloads warn and leave the initials in place. No Storage policy, SQL, worker cache, or n8n changes.
+- TypeScript, 51 unit tests, production build, and ESLint on changed files passed. The loopback fixture `node tests/recurringSchedule.browser.mjs` passed iPhone 13 WebKit and Pixel 7 Chromium, including 320 px headers, a paused read, missing and denied photos, one batched path read, no repeat reads after toggling, and object URL cleanup. Screenshots are in `cleaner-block-photos-screenshots.local/` in the worktree.
+- Live permissions and real phones were outside the mocked checks. No live data was accessed. The branch is local for review.

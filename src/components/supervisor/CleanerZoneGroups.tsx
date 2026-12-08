@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { useSupervisorCleanerPhotos } from '../../hooks/useSupervisorCleanerPhotos'
 import { holdAppUpdate } from '../../lib/appUpdateWork'
 import { useTranslation } from '../../lib/useTranslation'
 import { reorderCleanerZones } from '../../lib/zoneOrder'
@@ -30,6 +31,7 @@ export function CleanerZoneGroups<Zone extends GroupedZone>({ zones, save, rende
     group.push(zone)
     groups.set(zone.cleaner_id, group)
   }
+  const photos = useSupervisorCleanerPhotos([...groups.keys()].filter((id): id is string => id !== null))
   const entries = [...groups].sort(([a], [b]) => Number(a === null) - Number(b === null))
   const assignedCount = groups.size - Number(groups.has(null))
 
@@ -54,7 +56,9 @@ export function CleanerZoneGroups<Zone extends GroupedZone>({ zones, save, rende
         const open = expanded.get(cleanerId) ?? (cleanerId === null ? assignedCount === 0 : assignedCount === 1)
         const done = group.filter((zone) => zone.status === 'completed' || zone.status === 'flagged_no_photo').length
         return (
-          <CleanerZoneBlock key={cleanerId ?? 'unassigned'} name={group[0].cleaner_name ?? t('sv_unassigned')}
+          <CleanerZoneBlock key={cleanerId ?? 'unassigned'}
+            name={cleanerId ? group[0].cleaner_name ?? t('staff_name_unavailable') : t('sv_unassigned')}
+            photoUrl={cleanerId ? photos[cleanerId] : undefined} unassigned={cleanerId === null}
             expanded={open} onToggle={() => setExpanded((previous) => new Map(previous).set(cleanerId, !open))}
             done={done} total={group.length}>
             {save ? <SortableZoneList zones={group.map((zone) => ({ id: zone.id, label: zone.zone_name }))}
