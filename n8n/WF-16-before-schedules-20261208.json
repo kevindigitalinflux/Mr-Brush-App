@@ -1,0 +1,283 @@
+{
+  "name": "WF-16 - Recurring Zone Auto-Assignment",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-16 — Recurring Zone Auto-Assignment (v3)\n\n**Trigger:** Schedule, 05:00 daily (instance default timezone)\n\n**v1 -> v2 -> v3, what changed and why (read this before touching the code):**\n- v1 used separate HTTP Request GET nodes to check for existing jobs/zones before inserting. n8n's HTTP node produces ZERO items (not one item holding an empty array) when a JSON response is []. n8n does not run downstream nodes on zero items, so v1 silently stopped partway whenever a check legitimately found nothing (the expected case for brand-new jobs) while still reporting the run as \"success\". Always Output Data does not reliably fix this for the HTTP node.\n- v2 tried moving those reads into the Code node via this.helpers.httpRequestWithAuthentication. That helper is not available in this n8n instance's Code node sandbox — hard failure.\n- v3 (this version) eliminates the conditional reads entirely. jobs and job_zones each got a new nullable recurring_job_key / recurring_assignment_key column with a plain UNIQUE constraint (NOT partial — PostgREST's on_conflict does not reliably target partial/conditional unique indexes, since it can't repeat the index's WHERE predicate in its generated ON CONFLICT clause). Postgres already treats NULLs as distinct under a plain UNIQUE constraint, so existing rows (which stay NULL here) never conflict with anything. Every write below is now a single POST with on_conflict + Prefer: resolution=... — the exact pattern WF-6's \"Insert Pay Record\" node already runs successfully in production. No GET requests anywhere in this workflow.\n\n**jobs upsert deliberately omits \"status\"** from the request body — it has a DB default of 'scheduled', so a fresh insert gets it, but omitting it means a same-day re-run's ON CONFLICT DO UPDATE never touches an already-completed job's status. supervisor_id IS included and CAN get reassigned to the rule's author on a same-day re-run — an accepted minor tradeoff (supervisor_id is NOT NULL with no default, so it must be provided for the insert branch to work at all).\n\n**job_zones upsert uses resolution=ignore-duplicates** (not merge) — never touch a zone's real progress (status, evidence) if a supervisor already started working on it.\n\nEach job_zones insert fires the existing on_job_zone_insert Supabase Database Webhook → WF-10 → cleaner notification. No new notification logic needed.",
+        "height": 780,
+        "width": 700,
+        "color": 3
+      },
+      "id": "wf16-note",
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        80,
+        -560
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 5 * * *"
+            }
+          ]
+        }
+      },
+      "id": "wf16-01",
+      "name": "5:00 AM Daily",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "recurring_zone_rules",
+        "returnAll": true,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "active",
+              "condition": "eq",
+              "keyValue": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf16-02",
+      "name": "Get Active Rules",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        320,
+        200
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "qqH4brGQ87PpjkK5",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rules = $input.all().map(i => i.json);\nconst today = new Date().getDay(); // 0=Sun..6=Sat, matches recurring_zone_rules.days_of_week\nconst todayDate = new Date().toISOString().slice(0, 10);\n\nconst dueRules = rules.filter(r => Array.isArray(r.days_of_week) && r.days_of_week.includes(today));\n\nif (dueRules.length === 0) return []; // nothing due today — workflow ends here, correctly\n\nreturn [{ json: { dueRules, todayDate } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "wf16-03",
+      "name": "Compute Due Rules",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { dueRules, todayDate } = $input.first().json;\n\nconst seen = new Set();\nconst jobRows = [];\nfor (const r of dueRules) {\n  if (seen.has(r.facility_id)) continue;\n  seen.add(r.facility_id);\n  jobRows.push({\n    facility_id: r.facility_id,\n    company_id: r.company_id,\n    scheduled_date: todayDate,\n    supervisor_id: r.created_by,\n    recurring_job_key: `${r.facility_id}::${todayDate}`,\n  });\n}\n\n// dueRules is guaranteed non-empty here (Compute Due Rules already returned\n// early if it was), so jobRows always has at least one row too.\nreturn [{ json: { dueRules, todayDate, jobRows } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "wf16-04",
+      "name": "Build Job Upsert Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://bstohwxzufebufbybxtd.supabase.co/rest/v1/jobs?on_conflict=recurring_job_key",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.jobRows }}",
+        "options": {}
+      },
+      "id": "wf16-05",
+      "name": "Upsert Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        200
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "qqH4brGQ87PpjkK5",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const { dueRules } = $('Build Job Upsert Rows').first().json;\n\nconst raw = $input.all().map(i => i.json);\nconst jobs = Array.isArray(raw[0]) ? raw[0] : raw.filter(r => r && r.id);\n\nconst jobByFacility = {};\nfor (const j of jobs) jobByFacility[j.facility_id] = j.id;\n\n// Insert in the supervisor's order: rule sort_order first (0 = unset), then creation time, then name.\nconst orderOf = r => (r.sort_order > 0 ? r.sort_order : 0);\nconst zoneRows = dueRules\n  .slice()\n  .sort((a, b) => orderOf(a) - orderOf(b)\n    || String(a.created_at ?? '').localeCompare(String(b.created_at ?? ''))\n    || String(a.zone_name).localeCompare(String(b.zone_name)))\n  .map(r => {\n    const job_id = jobByFacility[r.facility_id];\n    if (!job_id) return null;\n    return {\n      job_id,\n      zone_name: r.zone_name,\n      cleaner_id: r.cleaner_id,\n      notes: r.notes ?? null,\n      status: 'not_started',\n      // 0 lets the database append the zone after the job's existing ones.\n      sort_order: orderOf(r),\n      recurring_assignment_key: `${job_id}::${r.zone_name}::${r.cleaner_id}`,\n    };\n  })\n  .filter(Boolean);\n\nreturn [{ json: { zoneRows } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "wf16-06",
+      "name": "Build Zone Upsert Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://bstohwxzufebufbybxtd.supabase.co/rest/v1/job_zones?on_conflict=recurring_assignment_key",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "resolution=ignore-duplicates,return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.zoneRows }}",
+        "options": {}
+      },
+      "id": "wf16-07",
+      "name": "Upsert Zones",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        200
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "qqH4brGQ87PpjkK5",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "recurring-sync",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "wf16-08",
+      "name": "Manual Sync Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        400
+      ],
+      "webhookId": "fad80162-8bc1-4b6f-92f8-f81019ff6750"
+    }
+  ],
+  "connections": {
+    "5:00 AM Daily": {
+      "main": [
+        [
+          {
+            "node": "Get Active Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Rules": {
+      "main": [
+        [
+          {
+            "node": "Compute Due Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Due Rules": {
+      "main": [
+        [
+          {
+            "node": "Build Job Upsert Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Job Upsert Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Jobs": {
+      "main": [
+        [
+          {
+            "node": "Build Zone Upsert Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Zone Upsert Rows": {
+      "main": [
+        [
+          {
+            "node": "Upsert Zones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Sync Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get Active Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
