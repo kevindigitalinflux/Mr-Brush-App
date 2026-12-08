@@ -913,11 +913,12 @@ function ZoneEditScreen({ facilityId, zoneId }: { facilityId: string; zoneId: st
 
 // ─── Searchable cleaner picker ────────────────────────────────────────────────
 
-export function CleanerPicker({ cleaners, value, onChange, unassignedLabel }: {
+export function CleanerPicker({ cleaners, value, onChange, unassignedLabel, searchPlaceholder = 'Search…' }: {
   cleaners: Cleaner[]
   value: string
   onChange: (id: string) => void
   unassignedLabel: string
+  searchPlaceholder?: string
 }) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
@@ -953,7 +954,7 @@ export function CleanerPicker({ cleaners, value, onChange, unassignedLabel }: {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search…"
+              placeholder={searchPlaceholder}
               autoFocus
               className="w-full h-9 border border-[#C3C8C2] rounded-[6px] px-3 font-['Lato',sans-serif] text-[14px] outline-none focus:border-[#B8A77A] transition-colors"
             />

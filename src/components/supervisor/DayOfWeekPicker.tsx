@@ -33,6 +33,7 @@ export function DayOfWeekPicker({ value, onChange }: DayOfWeekPickerProps) {
           <button
             key={day}
             type="button"
+            aria-pressed={selected}
             onClick={() => toggle(day)}
             className={[
               "w-11 h-11 rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] border-2 transition-colors",
