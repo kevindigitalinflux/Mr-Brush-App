@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useRef, useState } from 'react'
@@ -53,6 +54,8 @@ export function SortableZoneList({ zones, save, remove }: {
 }) {
   const t = useTranslation()
   const [pending, setPending] = useState<string[] | null>(null)
+  const [dragging, setDragging] = useState(false)
+  useAppUpdateWork(!!pending || dragging)
   const [message, setMessage] = useState<'saved' | 'error' | null>(null)
   const saving = useRef(false)
   const ids = zones.map((zone) => zone.id)
@@ -84,7 +87,9 @@ export function SortableZoneList({ zones, save, remove }: {
   return (
     <section aria-label={t('sv_zone_order')} className="space-y-3">
       <p className="text-sm text-[#434B4D]">{t('sv_zone_order_hint')}</p>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => setDragging(true)}
+        onDragCancel={() => setDragging(false)} onDragEnd={({ active, over }) => {
+        setDragging(false)
         if (over) void move(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)))
       }}>
         <SortableContext items={ordered.map((zone) => zone.id)} strategy={verticalListSortingStrategy}>

@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useState, type FormEvent } from 'react'
 import { logCoverError, type CoverRequestDetail, type Station } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
@@ -76,6 +77,7 @@ function FacilityStationEditor({ stationId, stations, saving, selectionBusy, onS
   const t = useTranslation()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(stationId)
+  useAppUpdateWork(saving || (editing && draft !== stationId))
   const [failed, setFailed] = useState(false)
 
   async function save(event: FormEvent) {

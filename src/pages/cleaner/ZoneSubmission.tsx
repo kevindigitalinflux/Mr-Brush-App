@@ -11,6 +11,8 @@ import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { VideoRecorder } from '../../components/VideoRecorder'
 import { PhotoCamera } from '../../components/PhotoCamera'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
+import { holdAppUpdate } from '../../lib/appUpdateWork'
 import { retryQueuedPhotosOnRecovery, useCleanerJob, useQueuedZones, type WorkSource } from '../../hooks/useCleanerWork'
 import { SavedWorkNotice } from '../../components/cleaner/SavedWorkNotice'
 import type { WorkZone } from '../../lib/cleanerCache'
@@ -107,6 +109,7 @@ function useZoneSubmissionState(source: WorkSource) {
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(false)
+  useAppUpdateWork(note.length > 0, photos.length > 0 || !!video || showPhotoCamera || showRecorder || submitting)
 
   const canSubmit = isOnline ? photos.length > 0 || video !== null : photos.length > 0 && video === null
 
@@ -141,6 +144,7 @@ function useZoneSubmissionState(source: WorkSource) {
     if (!canSubmit || !user || !jobId || !zoneId) return
     setSubmitting(true)
     setSubmitError(false)
+    const releaseUpdate = holdAppUpdate(true)
 
     try {
       // Offline: save photos locally and queue for upload on reconnect.
@@ -211,6 +215,8 @@ function useZoneSubmissionState(source: WorkSource) {
       console.error('Zone submission failed:', err)
       setSubmitError(true)
       setSubmitting(false)
+    } finally {
+      releaseUpdate()
     }
   }
 
@@ -397,7 +403,7 @@ function DesktopZoneSubmission({ source, zone }: ZoneScreenProps) {
             <label htmlFor="dZoneNote" className="font-['Lato',sans-serif] font-bold text-[14px] tracking-[0.7px] text-[#434844] ml-1">
               {t('add_note')}
             </label>
-            <textarea id="dZoneNote" value={note} onChange={(e) => setNote(e.target.value)}
+            <textarea id="dZoneNote" data-update-quiet-input value={note} onChange={(e) => setNote(e.target.value)}
               rows={3} placeholder={t('note_placeholder')}
               className="w-full border border-[#C3C8C2] rounded-[6px] px-4 py-3 font-['Lato',sans-serif] text-base text-[#1A1C19] placeholder:text-[#9E9E9E] outline-none focus:border-[#B8A77A] resize-none transition-colors"
             />
@@ -511,7 +517,7 @@ function MobileZoneSubmission({ source, zone }: ZoneScreenProps) {
           <label htmlFor="zoneNote" className="font-['Lato',sans-serif] font-bold text-[14px] tracking-[0.7px] text-[#434844] ml-1">
             {t('add_note')}
           </label>
-          <textarea id="zoneNote" value={note} onChange={(e) => setNote(e.target.value)}
+          <textarea id="zoneNote" data-update-quiet-input value={note} onChange={(e) => setNote(e.target.value)}
             rows={3} placeholder={t('note_placeholder')}
             className="w-full border border-[#C3C8C2] rounded-[6px] px-4 py-3 font-['Lato',sans-serif] text-base text-[#1A1C19] placeholder:text-[#9E9E9E] outline-none focus:border-[#B8A77A] resize-none transition-colors"
           />

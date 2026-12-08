@@ -5,6 +5,8 @@ import { useTranslation } from '../../lib/useTranslation'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
+import { holdAppUpdate } from '../../lib/appUpdateWork'
 import { retryQueuedPhotosOnRecovery, useCleanerJob, useQueuedZones } from '../../hooks/useCleanerWork'
 import { SavedWorkNotice } from '../../components/cleaner/SavedWorkNotice'
 import { enqueueOfflineSubmission } from '../../lib/offlineQueue'
@@ -60,6 +62,7 @@ function useNoPhotoState(jobId: string | undefined, zoneId: string | undefined) 
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(false)
+  useAppUpdateWork(reason.length > 0, submitting)
   const inFlight = useRef(false)
 
   const charCount = reason.trim().length
@@ -77,6 +80,7 @@ function useNoPhotoState(jobId: string | undefined, zoneId: string | undefined) 
       cleaner_id: user.id, company_id: user.company_id, job_id: jobId, zone_id: zoneId,
       note: reason, timestamp: new Date().toISOString(),
     })
+    const releaseUpdate = holdAppUpdate(true)
     try {
       if (!isOnline || !navigator.onLine || source === 'saved') {
         const weakSignal = isOnline && navigator.onLine
@@ -100,6 +104,8 @@ function useNoPhotoState(jobId: string | undefined, zoneId: string | undefined) 
       setSubmitError(true)
       setSubmitting(false)
       inFlight.current = false
+    } finally {
+      releaseUpdate()
     }
   }
 
@@ -120,6 +126,7 @@ function NoPhotoForm({ state, idSuffix }: { state: ReturnType<typeof useNoPhotoS
           {t('reason_for_no_photo')}
         </label>
         <textarea
+          data-update-quiet-input
           id={`noPhotoReason-${idSuffix}`}
           value={reason}
           disabled={submitting}

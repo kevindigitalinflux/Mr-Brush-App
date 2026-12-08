@@ -4,7 +4,7 @@ import { useApp } from './context/AppContext'
 import { ProfilePhotoProvider } from './context/ProfilePhotoProvider'
 import { OfflineBanner } from './components/OfflineBanner'
 import { RequireAuth } from './components/RequireAuth'
-import { OfflineAppUpdate } from './components/cleaner/OfflineAppUpdate'
+import { AppUpdate } from './components/AppUpdate'
 import { SplashScreen } from './pages/cleaner/SplashScreen'
 import { LanguageSelect } from './pages/cleaner/LanguageSelect'
 import { Login } from './pages/cleaner/Login'
@@ -52,7 +52,7 @@ export default function App() {
       <ProfilePhotoProvider>
         <BrowserRouter>
           <GlobalOfflineBanner />
-          <OfflineAppUpdate />
+          <AppUpdate />
           <Routes>
             {/* Public */}
             <Route path="/" element={<AppLaunch />} />

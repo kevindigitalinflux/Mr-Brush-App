@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Language } from '../lib/i18n'
 import type { UserRole } from '../lib/auth'
 import { flushOfflineQueue } from '../lib/offlineQueue'
+import { holdAppUpdate } from '../lib/appUpdateWork'
 import { supabase } from '../lib/supabase'
 import { loadSessionProfile } from '../lib/cleanerSession'
 import { cleanerCache } from '../lib/cleanerWork'
@@ -133,6 +134,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const runFlush = useCallback(() => {
     const cleanerId = currentId.current
     if (!cleanerId) return
+    const releaseUpdate = holdAppUpdate()
     void flushOfflineQueue(
       cleanerId,
       (zoneId, noPhoto) => {
@@ -144,7 +146,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (currentId.current !== cleanerId) return
         setFailedZones((prev) => new Set([...prev, zoneId]))
       }
-    )
+    ).finally(releaseUpdate)
   }, [markZoneComplete])
 
   useEffect(() => {

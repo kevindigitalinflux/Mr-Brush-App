@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { coverReasons, createCoverRequest, logCoverError, type Cleaner, type Facility, type NewRequest, type Station } from '../../lib/cover'
@@ -18,6 +19,8 @@ export function CoverRequestForm({ facilities, cleaners, stations, onClose }: {
       p_reason_code: 'other', p_reason_note: '', p_nearest_station_id: null }
   })
   const [saving, setSaving] = useState(false)
+  const [initial] = useState(input)
+  useAppUpdateWork(saving || input !== initial)
   const [error, setError] = useState(false)
   const facility = facilities.find((item) => item.id === input.p_facility_id)
   const update = (change: Partial<NewRequest>) => setInput((previous) => ({ ...previous, ...change }))

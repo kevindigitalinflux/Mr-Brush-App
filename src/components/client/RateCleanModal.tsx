@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useRef, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { supabase } from '../../lib/supabase'
@@ -88,6 +89,8 @@ export function RateCleanModal({ jobZoneId, zoneName, cleanerFirstName, onClose,
     lowRatingConfirmed: false, submitting: false, error: null, success: false,
   })
   const fileRef = useRef<HTMLInputElement>(null)
+  useAppUpdateWork(form.submitting || (!form.success && (form.stars > 0 || !!form.notes)),
+    !form.success && form.photos.length > 0)
 
   const isNegativeRating = form.stars > 0 && form.stars <= 3
   const isVeryLowRating = form.stars > 0 && form.stars <= 2

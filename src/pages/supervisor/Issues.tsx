@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
@@ -54,6 +55,7 @@ function IssueTicket({ issue }: { issue: ClientIssue }) {
   const [localNote, setLocalNote] = useState<string>(issue.note ?? '')
   const [noteText, setNoteText] = useState<string>(issue.note ?? '')
   const [submitting, setSubmitting] = useState(false)
+  useAppUpdateWork(submitting || noteText !== localNote)
 
   const timeStr = new Date(issue.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   const dateStr = new Date(issue.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })

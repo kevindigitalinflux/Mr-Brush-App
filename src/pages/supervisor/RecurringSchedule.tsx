@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
@@ -98,6 +99,7 @@ export function RecurringSchedule({ facilityId }: { facilityId: string }) {
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null)
   const [mutatingIds, setMutatingIds] = useState<Set<string>>(new Set())
   const [syncing, setSyncing] = useState(false)
+  useAppUpdateWork(syncing || mutatingIds.size > 0)
   const [syncMessage, setSyncMessage] = useState<{ text: string; isError: boolean } | null>(null)
 
   // `t` intentionally left out of the dependency array below — it's a new closure

@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
@@ -49,6 +50,7 @@ function useLoginForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(false)
+  useAppUpdateWork(loading || !!cleanerId || !!password)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()

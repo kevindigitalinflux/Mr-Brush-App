@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CoverCandidateCard } from '../../components/cover/CoverCandidateCard'
@@ -22,6 +23,7 @@ function RequestContent({ id }: { id: string }) {
   const [selectionBusy, setSelectionBusy] = useState(false)
   const [selectionFailed, setSelectionFailed] = useState(false)
   const [savingStation, setSavingStation] = useState(false)
+  useAppUpdateWork(savingStation || selectionBusy)
   const selectionDisabled = selectionBusy || savingStation
   const status = data?.detail.request.status
 

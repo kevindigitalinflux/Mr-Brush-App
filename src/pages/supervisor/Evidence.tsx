@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
@@ -51,6 +52,7 @@ function ShiftCompletionCard({ entry, jobId, supervisorId, marked, onMarked }: {
   const t = useTranslation()
   const [confirming, setConfirming] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  useAppUpdateWork(submitting)
   const [error, setError] = useState('')
 
   async function handleConfirm() {
@@ -186,6 +188,7 @@ function EvidenceTicket({ log, supervisorId }: { log: EvidenceLog; supervisorId:
   const [comment, setComment] = useState(log.existing_feedback?.comment ?? '')
   const [submitting, setSubmitting]   = useState(false)
   const [submitted, setSubmitted]     = useState(!!log.existing_feedback || log.status === 'approved')
+  useAppUpdateWork(submitting || (!submitted && (!!decision || comment.length > 0)))
   const [submitErr, setSubmitErr]     = useState('')
   const [lightbox, setLightbox]       = useState<{ url: string; type: 'image' | 'video' } | null>(null)
 

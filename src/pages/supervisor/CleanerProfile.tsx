@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { todayString } from '../../lib/dateRange'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
@@ -131,6 +132,7 @@ function AbsenceSheet({ cleaner, supervisorId, companyId, onClose }: AbsenceShee
   const [selected, setSelected] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState(false)
+  useAppUpdateWork(submitting || (!success && !!selected))
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -327,6 +329,7 @@ function RatingForm({ cleanerId, supervisorId, companyId, onSubmitted }: RatingF
   const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  useAppUpdateWork(submitting || star > 0 || !!notes || confirmed, files.length > 0)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const isLowRating = star > 0 && star <= 2

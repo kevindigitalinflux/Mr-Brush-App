@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { todayString } from '../../lib/dateRange'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -119,6 +120,7 @@ function RateRow({ label, rate, effectiveFrom, onSave }: RateRowProps) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(rate !== null ? String(rate) : '')
   const [saving, setSaving] = useState(false)
+  useAppUpdateWork(saving || (editing && value !== (rate === null ? '' : String(rate))))
   const [error, setError] = useState('')
 
   function startEdit() {
@@ -202,6 +204,7 @@ function HoursEditRow({ hours, onSave }: HoursEditRowProps) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(hours !== null ? String(hours) : '')
   const [saving, setSaving] = useState(false)
+  useAppUpdateWork(saving || (editing && value !== (hours === null ? '' : String(hours))))
   const [error, setError] = useState('')
 
   function startEdit() {
