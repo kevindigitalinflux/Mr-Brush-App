@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from '../../lib/useTranslation'
@@ -54,6 +55,7 @@ function RecleanAckSection({ notif }: { notif: Notif }) {
   const [note, setNote] = useState('')
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
+  useAppUpdateWork(loading || (!done && note.length > 0), loading)
   const meta = notif.metadata
 
   if (!meta?.feedback_comment_id || !meta.supervisor_id) return null
@@ -92,6 +94,7 @@ function RecleanAckSection({ notif }: { notif: Notif }) {
         <p className="font-['Lato',sans-serif] text-[13px] text-[#737874] mt-1">{t('reclean_ack_body')}</p>
       </div>
       <textarea
+        data-update-quiet-input
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder={t('reclean_ack_note_placeholder')}

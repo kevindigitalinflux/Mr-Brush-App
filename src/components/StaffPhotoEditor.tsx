@@ -4,6 +4,8 @@ import { shrinkAvatar } from '../lib/shrinkAvatar'
 import { downloadStaffPhoto, readMyProfilePhotoPath, readStaffPhotoPath, saveStaffPhoto, StaffPhotoTooLargeError } from '../lib/staffPhotos'
 import { useTranslation } from '../lib/useTranslation'
 import { StaffAvatar } from './StaffAvatar'
+import { useAppUpdateWork } from '../hooks/useAppUpdateWork'
+import { holdAppUpdate } from '../lib/appUpdateWork'
 
 const choiceClass = 'inline-flex min-h-11 cursor-pointer items-center rounded-[8px] border border-[#D0CFCA] px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-[#2F4A3D] has-disabled:opacity-50'
 
@@ -18,6 +20,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, superv
   const [draft, setDraft] = useState<{ blob: Blob; url: string } | null>(null)
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
+  useAppUpdateWork(false, busy || !!draft)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<'staff_photo_invalid' | 'staff_photo_save_error' | 'staff_photo_too_large' | null>(null)
   const choosePhotoLabel = editingCleaner ? 'staff_choose_photo' : current?.url ? 'profile_change_photo' : 'profile_add_photo'
@@ -61,6 +64,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, superv
     setSaved(false)
     setDraft(null)
     setBusy(true)
+    const releaseUpdate = holdAppUpdate(true)
     try {
       const blob = await shrinkAvatar(file)
       if (mounted.current) setDraft({ blob, url: URL.createObjectURL(blob) })
@@ -69,6 +73,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, superv
       if (mounted.current) setError('staff_photo_invalid')
     } finally {
       if (mounted.current) setBusy(false)
+      releaseUpdate()
     }
   }
 
@@ -76,6 +81,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, superv
     event.preventDefault()
     if (!draft || busy) return
     setBusy(true)
+    const releaseUpdate = holdAppUpdate(true)
     setError(null)
     try {
       await saveStaffPhoto(companyId, profileId, draft.blob)
@@ -88,6 +94,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, superv
       setError(err instanceof StaffPhotoTooLargeError ? 'staff_photo_too_large' : 'staff_photo_save_error')
     } finally {
       setBusy(false)
+      releaseUpdate()
     }
   }
 

@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { supabase } from '../../lib/supabase'
@@ -226,6 +227,7 @@ function StatusTimeline({ complaint }: { complaint: Complaint }) {
 function ComplaintCard({ complaint, onDelete }: { complaint: Complaint; onDelete: () => void }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  useAppUpdateWork(deleting)
   const { user } = useApp()
 
   async function handleDelete() {
@@ -359,6 +361,8 @@ function NewComplaintModal({
     photos: [], previews: [], submitting: false, error: null, success: false,
   })
   const cameraRef = useRef<HTMLInputElement>(null)
+  useAppUpdateWork(form.submitting || (!form.success && (!!form.title || !!form.description
+    || form.facilityId !== (facilities[0]?.id ?? '') || form.severity !== 3)), !form.success && form.photos.length > 0)
   const galleryRef = useRef<HTMLInputElement>(null)
 
   function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {

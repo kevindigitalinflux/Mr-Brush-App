@@ -4,6 +4,20 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+const buildId = new Date().toISOString()
+
+function appVersion(): Plugin {
+  return {
+    name: 'app-version',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset', fileName: 'version.json', source: JSON.stringify({ id: buildId, critical: false }),
+      })
+    },
+  }
+}
+
 function offlineShell(): Plugin {
   return {
     name: 'cleaner-offline-shell',
@@ -28,7 +42,8 @@ function offlineShell(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), offlineShell()],
+  plugins: [react(), tailwindcss(), appVersion(), offlineShell()],
+  define: { __APP_BUILD_ID__: JSON.stringify(buildId) },
   server: {
     host: true,
   },

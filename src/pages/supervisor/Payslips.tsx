@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { jsPDF } from 'jspdf'
@@ -128,6 +129,7 @@ interface GenerateModalProps {
 function GenerateModal({ cleaners, companyId, onClose, onSaved }: GenerateModalProps) {
   const { user } = useApp()
   const [form, setForm] = useState<GenerateForm>(BLANK_FORM)
+  useAppUpdateWork(form.saving || form.previewing || !!(form.cleanerId || form.periodStart || form.periodEnd))
 
   function set<K extends keyof GenerateForm>(key: K, val: GenerateForm[K]) {
     setForm((f) => ({ ...f, [key]: val, preview: null }))
@@ -448,6 +450,7 @@ function PayslipsContent() {
   const { loading, payslips, cleaners, reload } = usePayslipsData()
   const [showModal, setShowModal] = useState(false)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
+  useAppUpdateWork(!!updatingId)
 
   async function handleStatusChange(id: string, status: SlipStatus) {
     setUpdatingId(id)

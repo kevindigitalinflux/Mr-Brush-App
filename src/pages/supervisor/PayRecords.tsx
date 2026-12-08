@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
@@ -215,6 +216,8 @@ interface LogPayModalProps {
 function LogPayModal({ cleaners, companyId, facilityIds, onClose, onSaved }: LogPayModalProps) {
   const { user } = useApp()
   const [form, setForm] = useState<LogForm>(BLANK_FORM)
+  useAppUpdateWork(form.saving || !!(form.cleanerId || form.jobId || form.hoursWorked || form.hourlyRate || form.notes)
+    || form.roleType !== BLANK_FORM.roleType)
   const { jobs, loadingJobs } = useJobOptions(true, facilityIds)
 
   function set<K extends keyof LogForm>(key: K, val: LogForm[K]) {
@@ -407,6 +410,7 @@ function EditPayModal({ record, onClose, onSaved }: EditPayModalProps) {
   const [hoursWorked, setHoursWorked] = useState(String(record.hoursWorked))
   const [hourlyRate, setHourlyRate] = useState(String(record.hourlyRate))
   const [saving, setSaving] = useState(false)
+  useAppUpdateWork(saving || hoursWorked !== String(record.hoursWorked) || hourlyRate !== String(record.hourlyRate))
   const [error, setError] = useState<string | null>(null)
 
   async function handleSave() {
@@ -606,6 +610,7 @@ function PayRecordsContent() {
   const [approveError, setApproveError] = useState<string | null>(null)
   const [approvingIds, setApprovingIds] = useState<Set<string>>(new Set())
   const [revertingIds, setRevertingIds] = useState<Set<string>>(new Set())
+  useAppUpdateWork(approvingIds.size > 0 || revertingIds.size > 0)
   const { loading, records, cleaners, facilityIds, reload } = usePayData(filterCleaner, filterMonth)
 
   async function handleApprove(id: string) {

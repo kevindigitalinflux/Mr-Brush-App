@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { todayString } from '../../lib/dateRange'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
@@ -102,6 +103,7 @@ function StartShiftScreen({ facilityId }: { facilityId: string }) {
   const [submitting, setSubmitting]     = useState(false)
   const [zoneError, setZoneError]       = useState('')
   const [submitError, setSubmitError]   = useState('')
+  useAppUpdateWork(submitting || zones.length > 0 || !!zoneName || !!cleanerId)
 
   useEffect(() => {
     if (!user) return
@@ -383,6 +385,7 @@ function AddZoneScreen({ facilityId }: { facilityId: string }) {
   const [cleanerId, setCleanerId] = useState('')
   const [cleaners, setCleaners]   = useState<Cleaner[]>([])
   const [saving, setSaving]       = useState(false)
+  useAppUpdateWork(saving || !!zoneName || !!cleanerId)
   const [error, setError]         = useState('')
 
   function goBack() { navigate(`/supervisor/jobs?facility=${facilityId}`) }
@@ -531,6 +534,7 @@ function ShiftBuilderScreen({ facilityId }: { facilityId: string }) {
   const [loadError, setLoadError]       = useState(false)
   const [facilityName, setFacilityName] = useState('')
   const [saving, setSaving]             = useState(false)
+  useAppUpdateWork(saving || !!zoneName || !!cleanerId)
   const [error, setError]               = useState('')
 
   useEffect(() => {
@@ -699,6 +703,8 @@ function ZoneEditScreen({ facilityId, zoneId }: { facilityId: string; zoneId: st
   const [saving, setSaving]           = useState(false)
   const [deleting, setDeleting]       = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  useAppUpdateWork(saving || deleting || name !== (initialZone?.zone_name ?? '')
+    || notes !== (initialZone?.notes ?? '') || cleanerId !== (initialZone?.cleaner_id ?? ''))
   const [error, setError]             = useState('')
 
   function goBack() { navigate(`/supervisor/jobs?facility=${facilityId}`) }
@@ -1128,6 +1134,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
   const [loading, setLoading] = useState(true)
   const [markingCleaners, setMarkingCleaners] = useState<Set<string>>(new Set())
   const [markedCompleteCleaners, setMarkedCompleteCleaners] = useState<Set<string>>(new Set())
+  useAppUpdateWork(markingCleaners.size > 0)
 
   const load = useCallback(async (silent = false) => {
     if (!user) return

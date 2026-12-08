@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
@@ -45,6 +46,9 @@ export function RecurringRuleForm({ facilityId, cleaners, initialRule, onSaved, 
   const [days, setDays] = useState<number[]>(initialRule?.days_of_week ?? [])
   const [notes, setNotes] = useState(initialRule?.notes ?? '')
   const [saving, setSaving] = useState(false)
+  useAppUpdateWork(saving || zoneName !== (initialRule?.zone_name ?? '')
+    || cleanerId !== (initialRule?.cleaner_id ?? '') || notes !== (initialRule?.notes ?? '')
+    || days.join() !== (initialRule?.days_of_week ?? []).join())
   const [error, setError] = useState('')
 
   async function handleSave() {

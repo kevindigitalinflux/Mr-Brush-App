@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { CoverActions } from '../../components/cover/CoverActions'
 import { todayString } from '../../lib/dateRange'
 import { useCallback, useEffect, useState } from 'react'
@@ -105,6 +106,8 @@ interface ReportModalProps {
 
 function ReportModal({ cleaners, companyId, supervisorId, onClose, onSaved }: ReportModalProps) {
   const [form, setForm] = useState<ReportForm>(BLANK_FORM)
+  useAppUpdateWork(form.saving || !!(form.absentCleanerId || form.replacementId)
+    || form.shiftDate !== BLANK_FORM.shiftDate || form.reassignZones !== BLANK_FORM.reassignZones)
 
   function setField<K extends keyof ReportForm>(key: K, val: ReportForm[K]) {
     setForm((f) => ({ ...f, [key]: val }))

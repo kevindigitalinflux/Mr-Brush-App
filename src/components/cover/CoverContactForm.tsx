@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useState, type FormEvent } from 'react'
 import { logCoverError, normalizeCoverPhone, saveCoverContact, type Contact, type ContactInput, type Station } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
@@ -44,6 +45,8 @@ export function CoverContactForm({ contact, pool, workers, stations, onClose, on
   const t = useTranslation()
   const [value, setValue] = useState(() => contactInput(contact, pool))
   const [saving, setSaving] = useState(false)
+  const [initial] = useState(value)
+  useAppUpdateWork(saving || value !== initial)
   const [error, setError] = useState<'phone' | 'save' | null>(null)
   const update = (fields: Partial<ContactInput>) => setValue((previous) => ({ ...previous, ...fields }))
   const linked = pool && value.profile_id !== null

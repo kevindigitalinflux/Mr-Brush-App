@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { deleteCoverRequest, logCoverError } from '../../lib/cover'
@@ -12,6 +13,7 @@ export function CoverDeleteRequest({ requestId, disabled }: { requestId: string;
   const titleId = useId()
   const descriptionId = useId()
   const [saving, setSaving] = useState(false)
+  useAppUpdateWork(saving)
   const [error, setError] = useState<'cover_delete_missing' | 'cover_delete_refused' | 'cover_delete_error' | null>(null)
 
   async function remove() {

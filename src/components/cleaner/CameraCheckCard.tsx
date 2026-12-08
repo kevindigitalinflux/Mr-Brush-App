@@ -1,3 +1,4 @@
+import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useEffect, useState } from 'react'
 import { openCamera, readCameraPermission, stopStream, type CameraProblem as Problem } from '../../lib/cameraAccess'
 import { useTranslation } from '../../lib/useTranslation'
@@ -23,6 +24,7 @@ export function CameraCheckCard() {
   const t = useTranslation()
   const [state, setState] = useState<State>('hidden')
   const [problem, setProblem] = useState<Problem>('unknown')
+  useAppUpdateWork(false, state === 'checking')
 
   useEffect(() => {
     if (alreadyChecked()) return
