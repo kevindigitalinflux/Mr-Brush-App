@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { supabase } from '../../lib/supabase'
-import { cleanerCache, workDates } from '../../lib/cleanerWork'
+import { useCleanerJob } from '../../hooks/useCleanerWork'
 import { useApp } from '../../context/AppContext'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
@@ -30,80 +30,38 @@ interface ShiftData {
 // ─── Data hook ────────────────────────────────────────────────────────────────
 
 function useShiftDetailData(shiftId: string | undefined) {
-  const { user } = useApp()
-  const [data, setData] = useState<ShiftData | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [notFound, setNotFound] = useState(false)
+  const { user, isOnline } = useApp()
+  const userId = user?.id
+  const { job, source } = useCleanerJob(shiftId)
+  const key = `${userId}/${shiftId}`
+  type LogRow = { job_zone_id: string; note: string | null; created_at: string }
+  const [logResult, setLogResult] = useState<{ key: string; rows: LogRow[] }>()
 
   useEffect(() => {
-    if (!shiftId || !user) return
-    let cancelled = false
-
-    async function load() {
-      setLoading(true)
-
-      const { data: job } = await supabase
-        .from('jobs')
-        .select('facility_id, scheduled_date, status')
-        .eq('id', shiftId)
-        .single()
-
-      if (!job) {
-        if (!cancelled) { setNotFound(true); setLoading(false) }
-        return
-      }
-
-      const jr = job as { facility_id: string; scheduled_date: string; status: string }
-
-      const [facilityRes, zonesRes, logsRes] = await Promise.all([
-        supabase.from('facilities').select('name, address').eq('id', jr.facility_id).single(),
-        supabase.from('job_zones').select('id, zone_name, status, notes, priority').eq('job_id', shiftId).eq('cleaner_id', user!.id).neq('status', 'deleted').order('created_at'),
-        supabase.from('cleaning_logs').select('job_zone_id, note, created_at').eq('job_id', shiftId).eq('cleaner_id', user!.id),
-      ])
-
-      type LogRow = { job_zone_id: string; note: string | null; created_at: string }
-      const logMap: Record<string, { note: string | null; at: string }> = {}
-      for (const l of ((logsRes.data ?? []) as unknown as LogRow[])) {
-        logMap[l.job_zone_id] = { note: l.note, at: l.created_at }
-      }
-
-      type ZoneRow = { id: string; zone_name: string; status: string; notes: string | null; priority: boolean }
-      const rows = (zonesRes.data ?? []) as ZoneRow[]
-      const zones: ZoneData[] = rows.map((z) => ({
-        id: z.id,
-        zone_name: z.zone_name,
-        status: z.status as ZoneStatus,
-        note: logMap[z.id]?.note ?? null,
-        cleanedAt: logMap[z.id]?.at ?? null,
-      }))
-
-      if (!cancelled) {
-        const siteName = (facilityRes.data?.name as string | undefined) ?? 'Site'
-        if (!facilityRes.error && !zonesRes.error && !logsRes.error && rows.length && user?.role === 'cleaner'
-          && workDates().includes(jr.scheduled_date)) {
-          void cleanerCache.saveJob(user.id, {
-            id: shiftId!, date: jr.scheduled_date, status: jr.status, siteName,
-            address: (facilityRes.data?.address as string | null) ?? '',
-            zones: rows.map((zone) => ({
-              id: zone.id, name: zone.zone_name, status: zone.status, notes: zone.notes ?? '', priority: zone.priority,
-            })),
-          }).catch((error: unknown) => console.error('Could not save shift details', error))
-        }
-        setData({
-          siteName,
-          scheduledDate: jr.scheduled_date,
-          jobStatus: jr.status,
-          zones,
-        })
-        setLoading(false)
-      }
+    if (!shiftId || !userId || !isOnline) return
+    const controller = new AbortController()
+    async function loadLogs() {
+      const { data, error } = await supabase.from('cleaning_logs')
+        .select('job_zone_id, note, created_at').eq('job_id', shiftId).eq('cleaner_id', userId)
+        .abortSignal(controller.signal)
+      if (error) throw error
+      if (!controller.signal.aborted) setLogResult({ key, rows: data as LogRow[] })
     }
+    void loadLogs().catch((error: unknown) => {
+      if (!controller.signal.aborted) console.error('Could not load cleaning notes:', error)
+    })
+    return () => controller.abort()
+  }, [isOnline, key, shiftId, userId])
 
-    void load()
-    return () => { cancelled = true }
-  }, [shiftId, user])
-
-  return { data, loading, notFound }
+  const logs = new Map((logResult?.key === key ? logResult.rows : []).map((log) => [log.job_zone_id, log]))
+  const data: ShiftData | null = job ? {
+    siteName: job.siteName, scheduledDate: job.date, jobStatus: job.status,
+    zones: job.zones.map((zone) => ({
+      id: zone.id, zone_name: zone.name, status: zone.status as ZoneStatus,
+      note: logs.get(zone.id)?.note ?? null, cleanedAt: logs.get(zone.id)?.created_at ?? null,
+    })),
+  } : null
+  return { data, loading: source === 'loading', notFound: source !== 'loading' && !job }
 }
 
 // ─── Icons ───────────────────────────────────────────────────────────────────

@@ -14,11 +14,13 @@ export function workDates(date = new Date()) {
 
 function assignedJobs(userId: string, signal: AbortSignal) {
   return supabase.from('jobs')
-    .select('id,scheduled_date,status,facilities(name,address),job_zones!inner(id,zone_name,notes,status,priority)')
+    .select('id,scheduled_date,status,facilities(name,address),job_zones!inner(id,zone_name,notes,status,priority,sort_order)')
     .eq('job_zones.cleaner_id', userId)
     .neq('job_zones.status', 'deleted')
-    .order('priority', { referencedTable: 'job_zones', ascending: false })
+    .order('sort_order', { referencedTable: 'job_zones' })
     .order('created_at', { referencedTable: 'job_zones' })
+    .order('zone_name', { referencedTable: 'job_zones' })
+    .order('id', { referencedTable: 'job_zones' })
     .abortSignal(signal)
 }
 
@@ -27,7 +29,7 @@ type JobRow = {
   scheduled_date: string
   status: string
   facilities: { name: string; address: string | null } | null
-  job_zones: { id: string; zone_name: string; notes: string | null; status: string; priority: boolean }[]
+  job_zones: { id: string; zone_name: string; notes: string | null; status: string; priority: boolean; sort_order: number }[]
 }
 
 function workJob(row: JobRow): WorkJob {
@@ -35,7 +37,8 @@ function workJob(row: JobRow): WorkJob {
     id: row.id, date: row.scheduled_date, siteName: row.facilities?.name ?? 'Site',
     address: row.facilities?.address ?? '', status: row.status,
     zones: row.job_zones.map((zone) => ({
-      id: zone.id, name: zone.zone_name, notes: zone.notes ?? '', status: zone.status, priority: zone.priority,
+      id: zone.id, name: zone.zone_name, notes: zone.notes ?? '', status: zone.status,
+      priority: zone.priority, sortOrder: zone.sort_order,
     })),
   }
 }

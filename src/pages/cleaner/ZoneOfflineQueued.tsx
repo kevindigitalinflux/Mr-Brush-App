@@ -41,7 +41,8 @@ export function ZoneOfflineQueued() {
   const tr = useTranslation()
 
   const [started, setStarted] = useState(isOnline && !waitForConnection)
-  const { source } = useCleanerJob(jobId, waitForConnection)
+  const { job, source } = useCleanerJob(jobId)
+  const zoneName = job?.zones.find((zone) => zone.id === zoneId)?.name
   const completed = completedZones.has(zoneId)
   const phase: Phase = completed ? 'done' : !started ? 'offline' : failedZones.has(zoneId) ? 'failed' : 'uploading'
 
@@ -117,6 +118,7 @@ export function ZoneOfflineQueued() {
           <h1 className="font-['Poppins',sans-serif] font-bold text-[28px] text-[#1A1C19] leading-tight tracking-[-0.3px]">
             {content.title}
           </h1>
+          {zoneName && <p className="max-w-full break-words text-sm font-semibold text-[#434844]">{zoneName}</p>}
           <p className="font-['Lato',sans-serif] text-base text-[#737874] leading-[1.6] max-w-[320px]">
             {content.body}
           </p>

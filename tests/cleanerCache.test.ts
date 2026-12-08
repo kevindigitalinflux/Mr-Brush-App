@@ -60,3 +60,16 @@ test('rejected, offline and hanging requests use saved work without masking a li
   assert.deepEqual(await readCleanerWork(failed, async () => null, { online: false }), { source: 'unavailable', data: null })
   assert.deepEqual(await readCleanerWork(async () => [], cached, { online: true }), { source: 'live', data: [] })
 })
+
+test('offline titles survive a work refresh and stay scoped by language and company', async () => {
+  const { cache } = fixture()
+  await cache.activate(cleaner('a'))
+  await cache.saveZoneTitles('a', 'company', 'es', new Map([['Bins', 'Contenedores']]))
+  await cache.saveDays('a', [date], [job])
+  assert.equal((await cache.zoneTitles('a', 'company', 'es')).get('Bins'), 'Contenedores')
+  assert.equal((await cache.zoneTitles('a', 'company', 'pt')).size, 0)
+  assert.equal((await cache.zoneTitles('b', 'company', 'es')).size, 0)
+  await cache.activate({ ...cleaner('a'), company_id: 'new-company' })
+  await cache.saveZoneTitles('a', 'company', 'es', new Map([['Bins', 'Contenedores']]))
+  assert.equal((await cache.zoneTitles('a', 'new-company', 'es')).size, 0)
+})

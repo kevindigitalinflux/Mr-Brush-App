@@ -10,6 +10,8 @@ import { SupervisorDesktopSidebar } from '../../components/supervisor/Supervisor
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { RecurringSchedule } from './RecurringSchedule'
+import { SortableZoneList } from '../../components/supervisor/SortableZoneList'
+import { applyZoneOrder } from '../../lib/zoneOrder'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -29,6 +31,19 @@ interface Zone {
 interface FacilityWithJob {
   facility: Facility
   job: { id: string; status: string; zones: Zone[] } | null
+}
+
+type ZoneRowData = Omit<Zone, 'cleaner_name'>
+
+async function saveJobZoneOrder(jobId: string, expected: string[], ordered: string[]) {
+  const { error } = await supabase.rpc('supervisor_reorder_job_zones', {
+    p_job_id: jobId, p_expected_zone_ids: expected, p_zone_ids: ordered,
+  })
+  if (error) throw error
+}
+
+function jobZoneRows(zones: Zone[], unassigned: string) {
+  return zones.map((zone) => ({ id: zone.id, label: zone.zone_name, detail: zone.cleaner_name ?? unassigned }))
 }
 
 // ─── Status pill ──────────────────────────────────────────────────────────────
@@ -90,19 +105,16 @@ function StartShiftScreen({ facilityId }: { facilityId: string }) {
 
   useEffect(() => {
     if (!user) return
-    const fetches: PromiseLike<unknown>[] = [
-      supabase.from('profiles').select('id, full_name, display_id')
+    void supabase.from('profiles').select('id, full_name, display_id')
         .eq('company_id', user.company_id).in('role', ['cleaner'])
-        .then(({ data }) => setCleaners((data ?? []) as unknown as Cleaner[])),
-    ]
-    if (!facilityName) {
-      fetches.push(
-        supabase.from('facilities').select('name').eq('id', facilityId).single()
-          .then(({ data }) => setFacilityName((data as { name: string } | null)?.name ?? 'This Facility'))
-      )
-    }
-    void Promise.all(fetches)
-  }, [facilityId, user])
+        .then(({ data }) => setCleaners((data ?? []) as unknown as Cleaner[]))
+  }, [user])
+
+  useEffect(() => {
+    if (!user || facilityName) return
+    void supabase.from('facilities').select('name').eq('id', facilityId).single()
+      .then(({ data }) => setFacilityName((data as { name: string } | null)?.name ?? 'This Facility'))
+  }, [facilityId, facilityName, user])
 
   function addZone() {
     if (!zoneName.trim()) { setZoneError(t('sv_zone_name_required')); return }
@@ -515,25 +527,44 @@ function ShiftBuilderScreen({ facilityId }: { facilityId: string }) {
   const [cleanerId, setCleanerId]       = useState('')
   const [cleaners, setCleaners]         = useState<Cleaner[]>([])
   const [zones, setZones]               = useState<Zone[]>([])
+  const [zonesLoaded, setZonesLoaded]   = useState(false)
+  const [loadError, setLoadError]       = useState(false)
   const [facilityName, setFacilityName] = useState('')
   const [saving, setSaving]             = useState(false)
   const [error, setError]               = useState('')
 
   useEffect(() => {
-    if (!user) return
+    if (!user || !jobId) return
+    let cancelled = false
     Promise.all([
       supabase.from('facilities').select('id, name').eq('id', facilityId).single(),
       supabase.from('profiles').select('id, full_name, display_id')
         .eq('company_id', user.company_id).in('role', ['cleaner']),
-    ]).then(([facRes, cleanersRes]) => {
+      supabase.from('job_zones').select('id, zone_name, status, cleaner_id, notes')
+        .eq('job_id', jobId).neq('status', 'deleted')
+        .order('sort_order').order('created_at').order('zone_name').order('id'),
+    ]).then(([facRes, cleanersRes, zonesRes]) => {
+      if (cancelled) return
+      const available = (cleanersRes.data ?? []) as unknown as Cleaner[]
       setFacilityName((facRes.data as unknown as { name: string } | null)?.name ?? '')
-      setCleaners((cleanersRes.data ?? []) as unknown as Cleaner[])
+      setCleaners(available)
+      if (zonesRes.error) throw zonesRes.error
+      setZones((zonesRes.data as ZoneRowData[]).map((zone) => ({
+        ...zone, cleaner_name: available.find((cleaner) => cleaner.id === zone.cleaner_id)?.full_name ?? null,
+      })))
+      setZonesLoaded(true)
+      setLoadError(false)
+    }).catch((error: unknown) => {
+      if (cancelled) return
+      console.error('Could not load zones for the shift builder:', error)
+      setLoadError(true)
     })
-  }, [user, facilityId])
+    return () => { cancelled = true }
+  }, [user, facilityId, jobId])
 
   async function addZone() {
     if (!zoneName.trim()) { setError(t('sv_zone_name_required')); return }
-    if (!jobId) return
+    if (!jobId || !zonesLoaded) return
     setSaving(true)
     const { data, error: err } = await supabase.from('job_zones').insert({
       job_id: jobId,
@@ -601,11 +632,12 @@ function ShiftBuilderScreen({ facilityId }: { facilityId: string }) {
             />
           </div>
 
-          {error && <p className="font-['Lato',sans-serif] text-[13px] text-[#BA1A1A]">{error}</p>}
-
+          {(error || loadError) && <p role="alert" className="font-['Lato',sans-serif] text-[13px] text-[#BA1A1A]">
+            {error || t('sv_zone_order_load_failed')}
+          </p>}
           <button
             onClick={addZone}
-            disabled={saving}
+            disabled={saving || !zonesLoaded}
             className="w-full h-[52px] bg-[#1A1C19] rounded-[10px] font-['Poppins',sans-serif] font-semibold text-sm text-white hover:bg-[#2e3130] transition-colors disabled:opacity-60"
           >
             {saving ? t('submitting') : `${t('sv_add_zone_btn')} +`}
@@ -618,25 +650,11 @@ function ShiftBuilderScreen({ facilityId }: { facilityId: string }) {
             <h2 className="font-['Lato',sans-serif] font-bold text-[12px] tracking-[1.2px] text-[#737874] uppercase mb-1">
               {t('sv_zones_added')} ({zones.length})
             </h2>
-            {zones.map((z) => (
-              <div key={z.id} className="flex items-center gap-3 bg-white border border-[#D0CFCA] rounded-[10px] px-4 py-3">
-                <div className="flex-1 min-w-0">
-                  <p className="font-['Poppins',sans-serif] font-semibold text-[14px] text-[#1A1C19] truncate">{z.zone_name}</p>
-                  <p className="font-['Lato',sans-serif] text-[12px] text-[#737874] truncate">
-                    {z.cleaner_name ?? t('sv_unassigned')}
-                  </p>
-                </div>
-                <button
-                  onClick={() => removeZone(z.id)}
-                  aria-label="Remove zone"
-                  className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-[#FDECEA] transition-colors shrink-0"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M18 6L6 18M6 6l12 12" stroke="#BA1A1A" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
-                </button>
-              </div>
-            ))}
+            {jobId && <SortableZoneList zones={jobZoneRows(zones, t('sv_unassigned'))} remove={removeZone}
+              save={async (expected, ordered) => {
+                await saveJobZoneOrder(jobId, expected, ordered)
+                setZones((current) => applyZoneOrder(current, ordered))
+              }} />}
           </div>
         )}
 
@@ -707,7 +725,7 @@ function ZoneEditScreen({ facilityId, zoneId }: { facilityId: string; zoneId: st
 
   async function handleDuplicate() {
     setSaving(true)
-    await supabase.from('job_zones').insert({
+    const { error: err } = await supabase.from('job_zones').insert({
       job_id: stateJobId,
       zone_name: `${name.trim()} (Copy)`,
       cleaner_id: cleanerId || null,
@@ -715,6 +733,7 @@ function ZoneEditScreen({ facilityId, zoneId }: { facilityId: string; zoneId: st
       status: 'not_started',
     })
     setSaving(false)
+    if (err) { setError(t('sv_failed_add_zone')); return }
     goBack()
   }
 
@@ -1105,6 +1124,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
   const [facilityName, setFacilityName] = useState('')
   const [jobId, setJobId] = useState<string | null>(null)
   const [zones, setZones] = useState<Zone[]>([])
+  const [reordering, setReordering] = useState(false)
   const [loading, setLoading] = useState(true)
   const [markingCleaners, setMarkingCleaners] = useState<Set<string>>(new Set())
   const [markedCompleteCleaners, setMarkedCompleteCleaners] = useState<Set<string>>(new Set())
@@ -1121,7 +1141,11 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
         .eq('facility_id', facilityId)
         .eq('scheduled_date', today)
         .neq('status', 'cancelled')
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .order('sort_order', { referencedTable: 'job_zones' })
+        .order('created_at', { referencedTable: 'job_zones' })
+        .order('zone_name', { referencedTable: 'job_zones' })
+        .order('id', { referencedTable: 'job_zones' }),
       supabase.from('profiles').select('id, full_name, display_id')
         .eq('company_id', user.company_id).in('role', ['cleaner']),
     ])
@@ -1167,7 +1191,11 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
     setLoading(false)
   }, [user, facilityId])
 
-  useEffect(() => { if (user) load() }, [load, user])
+  useEffect(() => {
+    if (!user) return
+    const timer = window.setTimeout(() => { void load() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load, user])
 
   useEffect(() => {
     if (!user) return
@@ -1296,6 +1324,12 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
           {t('sv_recurring_schedule_title')}
         </button>
 
+        {!!jobId && zones.length > 1 && (
+          <button type="button" onClick={() => setReordering((value) => !value)} aria-pressed={reordering}
+            className="mb-4 min-h-10 rounded-lg border border-[#D0CFCA] bg-white px-4 text-sm font-semibold text-[#1A1C19]">
+            {t(reordering ? 'sv_zone_order_groups' : 'sv_zone_order')}
+          </button>
+        )}
         {loading ? (
           <div className="flex flex-col gap-2">
             {[1, 2, 3].map((i) => (
@@ -1325,6 +1359,11 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
             <p className="font-['Poppins',sans-serif] font-semibold text-[14px] text-[#737874]">{t('sv_no_zones_yet')}</p>
             <p className="font-['Lato',sans-serif] text-[13px] text-[#9E9E9E]">{t('sv_no_zones_body')}</p>
           </div>
+        ) : reordering ? (
+          <SortableZoneList key={jobId} zones={jobZoneRows(zones, t('sv_unassigned'))} save={async (expected, ordered) => {
+            await saveJobZoneOrder(jobId, expected, ordered)
+            setZones((current) => applyZoneOrder(current, ordered))
+          }} />
         ) : (
           <div>
             {sortedGroups.map(([cleanerId, groupZones]) => (
@@ -1450,7 +1489,10 @@ function FacilitiesListView() {
     setLoading(false)
   }, [user])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load() }, 0)
+    return () => window.clearTimeout(timer)
+  }, [load])
 
   useEffect(() => {
     if (!user) return
