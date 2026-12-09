@@ -520,3 +520,11 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Merged `82d9199`, rollback tag `pre-notifications1-20261209`; live: manifest, 4 icons, worker push handler, public key in bundle.
 - Not proven: a push actually arriving on a phone; installation and setup on real phones. Kevin to test on his Pixel with S0003.
 - Cleaners and supervisors see the setup on their next Home visit (cleaners with a shift that day have "Do this later").
+
+## 2026-12-09 (Claude): schedule run verified; app icon and launch animation live; approvals-by-cleaner briefed
+- WF-16 04:00 run (execution 10409) verified: Cristina 9 zones appended after Roberto's (orders 19 to 27), Roberto still 13, Demo 3, no duplicates. First real creation through `recurring_zones_due`: works.
+- Kevin's Pixel test of notifications stage 1: everything worked (a real push arrived).
+- New app icon: charcoal brush-and-house mark on ivory, built from `Mr Brush logos/mr-brush-icon-no-bar-1200w.png` (192, 512, maskable 512, apple 180). Android may keep the old icon until the installed app updates or is reinstalled.
+- Installed app launch: signed-out people see the animation (then language, then login); signed-in staff and offline launches go straight to Home (verified: 0.4 s). Merged `5bea379`, rollback tag `pre-icon-splash-20261209`.
+- Brief for Codex: `docs/briefs/2026-12-09-approvals-by-cleaner.md` (Pending Approvals and Job Evidence grouped by cleaner in collapsible blocks; also surfaces unactioned no-photo reports).
+- Next: notifications stage 2 (complaints, reclean, evening and payroll reminders, email).
