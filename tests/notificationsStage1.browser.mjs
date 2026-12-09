@@ -4,10 +4,12 @@ import { createServer } from 'node:http'
 import { mkdir, readFile } from 'node:fs/promises'
 import { chromium, devices, webkit } from 'playwright'
 import { londonTodayString } from '../src/lib/dateRange.ts'
+import { exerciseNotificationPrompt } from './notificationPrompt.browser.mjs'
 
 const origin = 'http://127.0.0.1:4263'
 const site = 'dist/notification-fixture'
 const screenshots = 'notifications-stage1-screenshots.local'
+const promptOnly = process.argv.includes('--prompt')
 const uid = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 const users = { [uid(1)]: 'cleaner', [uid(2)]: 'supervisor', [uid(3)]: 'client' }
 const cleaner = uid(1), boss = uid(2), client = uid(3)
@@ -41,6 +43,7 @@ globalThis.addEventListener('message', (event) => {
 
 const updateId = 'stage1-test-next-build'
 let contacts, subscriptions, failures, saveFailure, readFailure, testsSent, deletes, ignoredPersonalLogs, tutorialSeen, updateReady, activations
+let pushSaves, pushSaveMode, deviceReadDelay
 function reset() {
   contacts = { [cleaner]: { phone, contact_email: null, has_photo: false, setup_complete: false } }
   subscriptions = new Map()
@@ -53,6 +56,9 @@ function reset() {
   activations = 0
   saveFailure = true
   readFailure = false
+  pushSaves = []
+  pushSaveMode = 'ok'
+  deviceReadDelay = 0
 }
 
 function tokenOwner(req) {
@@ -136,7 +142,9 @@ const http = createServer(async (req, res) => {
       const input = await data()
       assert.equal(input.p_endpoint, endpoint)
       assert(input.p_p256dh && input.p_auth_key)
-      subscriptions.set(endpoint, owner)
+      pushSaves.push(owner)
+      if (pushSaveMode === 'error') return reply({ code: '42501', message: 'Fixture push write failed' }, 403)
+      if (pushSaveMode !== 'missing') subscriptions.set(endpoint, owner)
       return reply(null)
     }
     if (path === '/rest/v1/push_subscriptions') {
@@ -148,6 +156,7 @@ const http = createServer(async (req, res) => {
         return reply(null)
       }
       assert.equal(req.method, 'GET')
+      if (deviceReadDelay) await delay(deviceReadDelay)
       return reply(subscriptions.get(endpoint) === owner ? [{ id: uid(17) }] : [])
     }
     if (path === '/functions/v1/send-test-notification') {
@@ -201,13 +210,16 @@ function fakeSession(id) {
   }
 }
 
-async function setup(browser, device, id) {
+async function setup(browser, device, id, initial = {}) {
   const ctx = await browser.newContext({ ...device, timezoneId: 'Europe/London' })
   await ctx.route(/^(?!http:\/\/127\.0\.0\.1:4263(?:\/|$))https?:\/\//, (route) => route.abort())
-  await ctx.addInitScript(({ token, endpoint }) => {
+  await ctx.addInitScript(({ token, endpoint, initial }) => {
     if (!sessionStorage.getItem('fixture-initialized')) {
       if (token) localStorage.setItem('sb-127-auth-token', JSON.stringify(token))
-      localStorage.setItem('mr_brush_lang', 'en')
+      localStorage.setItem('mr_brush_lang', initial.language ?? 'en')
+      if (initial.installed) localStorage.setItem('fixture-installed', '1')
+      if (initial.permission) localStorage.setItem('fixture-permission', initial.permission)
+      if (initial.browserSubscription) localStorage.setItem('fixture-subscription', '1')
       sessionStorage.setItem('fixture-initialized', '1')
     }
     window.fixturePromptCalls = 0
@@ -234,7 +246,7 @@ async function setup(browser, device, id) {
     navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data?.type === 'FIXTURE_NOTIFICATION') window.fixtureNotifications.push(event.data)
     })
-  }, { token: id ? fakeSession(id) : null, endpoint })
+  }, { token: id ? fakeSession(id) : null, endpoint, initial })
 
   const page = await ctx.newPage()
   page.setDefaultTimeout(10_000)
@@ -294,6 +306,7 @@ async function exerciseCleaner(browser, device, engine, prefix) {
     await page.getByText('Fixture shift', { exact: true }).waitFor()
     await button(page, 'Do this later').click()
     await page.getByRole('heading', { name: 'Set up your account' }).waitFor({ state: 'hidden' })
+    await button(page.getByRole('dialog', { name: 'Notifications on this device' }), 'Not now').click()
     await Promise.all([
       page.waitForResponse((response) => response.url().endsWith('/rpc/mark_tutorial_seen') && response.ok()),
       button(page, 'Skip for now').click(),
@@ -483,8 +496,23 @@ try {
   ]) {
     const browser = await type.launch(engine === 'chromium' ? { channel: 'chrome' } : {})
     try {
-      await exerciseCleaner(browser, devices[model], engine, prefix)
-      if (engine === 'chromium') await exerciseOtherRoles(browser)
+      if (promptOnly) {
+        await exerciseNotificationPrompt(browser, devices[model], prefix, {
+          origin, cleaner, boss, client, fakeSession, setup, reset, button,
+          completeContact(id) {
+            contacts[id] = { phone, contact_email: email, has_photo: false, setup_complete: true }
+            tutorialSeen = true
+          },
+          saveMode(mode) { pushSaveMode = mode },
+          readDelay(ms) { deviceReadDelay = ms },
+          saves: () => [...pushSaves],
+          clearServerRow() { subscriptions.delete(endpoint) },
+          logs: () => [...failures],
+        })
+      } else {
+        await exerciseCleaner(browser, devices[model], engine, prefix)
+        if (engine === 'chromium') await exerciseOtherRoles(browser)
+      }
     } catch (error) {
       console.error(prefix + ' fixture failed', error, failures)
       results.push(error)

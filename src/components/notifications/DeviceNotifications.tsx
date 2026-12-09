@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
-import { disableDevicePush, enableDevicePush, liveDeviceState, pushAvailability, sendDeviceTest } from '../../lib/devicePush'
+import { disableDevicePush, enableDevicePush, liveDeviceState, onDevicePushChange, pushAvailability, sendDeviceTest, warnDevicePush } from '../../lib/devicePush'
 import type { DeviceState } from '../../lib/notificationSetup'
 import { useTranslation } from '../../lib/useTranslation'
 import { setupButton, setupPrimary } from './styles'
@@ -20,8 +20,9 @@ export function DeviceNotifications({ id, section = 'both', onEnabled }: { id: s
     if (!navigator.onLine) return
     try {
       setState(await liveDeviceState(id))
-    } catch {
-      console.warn('Could not check device notification status.')
+    } catch (error) {
+      setState(undefined)
+      warnDevicePush('Could not check device notification status.', error)
     }
   }, [id])
 
@@ -33,6 +34,7 @@ export function DeviceNotifications({ id, section = 'both', onEnabled }: { id: s
       if (event.data?.type === 'MR_BRUSH_PUSH_RECEIVED') void refresh()
     }
     navigator.serviceWorker?.addEventListener('message', receipt, { signal })
+    onDevicePushChange(() => { void refresh() }, signal)
     window.addEventListener('focus', refresh, { signal })
     return () => { window.clearTimeout(timer); controller.abort() }
   }, [isOnline, refresh])
@@ -43,8 +45,9 @@ export function DeviceNotifications({ id, section = 'both', onEnabled }: { id: s
     setMessage(undefined)
     try {
       if (action === 'enable') {
-        const allowed = await enableDevicePush(id)
-        if (!allowed) setMessage('setup_permission_no')
+        const confirmed = await enableDevicePush(id)
+        setState(confirmed)
+        if (confirmed === 'off') setMessage('setup_permission_no')
         else onEnabled?.()
       } else if (action === 'disable') {
         await disableDevicePush(id)
@@ -57,9 +60,9 @@ export function DeviceNotifications({ id, section = 'both', onEnabled }: { id: s
           : result === 'device_expired' ? 'setup_test_expired' : 'setup_push_error')
       }
       await refresh()
-    } catch {
+    } catch (error) {
       setAvailability(pushAvailability())
-      console.warn('Device notification action failed.')
+      warnDevicePush('Device notification action failed.', error)
       setMessage('setup_push_error')
     } finally {
       setBusy(false)
