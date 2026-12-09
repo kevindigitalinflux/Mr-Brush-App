@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { supabase } from '../../lib/supabase'
 import { gsap, useGSAP } from '../../lib/gsap'
+import { notificationLink } from '../../lib/notificationLinks'
+import { useTranslation } from '../../lib/useTranslation'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -12,6 +14,7 @@ interface Notif {
   message: string
   is_read: boolean
   created_at: string
+  metadata: unknown
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -40,8 +43,10 @@ function isPayslip(title: string) {
 
 function NotifCard({ notif, onRead }: { notif: Notif; onRead: (id: string) => void }) {
   const navigate = useNavigate()
-  const complaint = isComplaint(notif.title)
-  const payslip = isPayslip(notif.title)
+  const t = useTranslation()
+  const linked = notificationLink(notif.metadata, 'supervisor')
+  const complaint = linked === '/supervisor/issues' || (!linked && isComplaint(notif.title))
+  const payslip = !linked && isPayslip(notif.title)
 
   function handleClick() {
     if (!notif.is_read) onRead(notif.id)
@@ -86,7 +91,7 @@ function NotifCard({ notif, onRead }: { notif: Notif; onRead: (id: string) => vo
           onClick={(e) => { e.stopPropagation(); navigate('/supervisor/issues') }}
           className="self-start flex items-center gap-1.5 font-['Lato',sans-serif] font-semibold text-[12px] text-[#B8A77A] hover:text-[#8B7A5A] transition-colors"
         >
-          View complaint
+          {t('notif_view_complaint')}
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M9 18l6-6-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -99,10 +104,17 @@ function NotifCard({ notif, onRead }: { notif: Notif; onRead: (id: string) => vo
           onClick={(e) => { e.stopPropagation(); navigate('/supervisor/payslips') }}
           className="self-start flex items-center gap-1.5 font-['Lato',sans-serif] font-semibold text-[12px] text-[#B8A77A] hover:text-[#8B7A5A] transition-colors"
         >
-          View payslips
+          {t('notif_view_payslips')}
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M9 18l6-6-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
+        </button>
+      )}
+      {linked === '/supervisor/pay-records' && (
+        <button type="button"
+          onClick={(event) => { event.stopPropagation(); handleClick(); navigate(linked) }}
+          className="self-start font-['Lato',sans-serif] font-semibold text-[12px] text-[#B8A77A] hover:text-[#8B7A5A]">
+          {t('notif_view_pay_records')}
         </button>
       )}
     </div>
@@ -124,7 +136,7 @@ export function SupervisorNotifications() {
     if (!silent) setLoading(true)
     const { data } = await supabase
       .from('notifications')
-      .select('id, title, message, is_read, created_at')
+      .select('id, title, message, is_read, created_at, metadata')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(50)

@@ -1,7 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.105.4'
-// @ts-types="npm:@types/web-push@3.6.4"
-import webpush from 'npm:web-push@3.6.7'
 import { safePushEndpoint, testPushCopy } from './policy.ts'
+import { sendWebPush } from '../_shared/sendWebPush.ts'
 
 const origins = new Set(['https://app.mrbrushandco.co.uk', 'https://mr-brush-app.pages.dev'])
 
@@ -55,29 +54,12 @@ Deno.serve(async (request) => {
     if (claimError) return reply(500, 'test_failed')
     if (!claimed) return reply(429, 'please_wait')
 
-    // Match the owner and keys again when writing so a transfer cannot inherit an old send result.
-    const table = db.from('push_subscriptions')
-    const match = { id: subscription.id, profile_id: user.id, p256dh: subscription.p256dh, auth_key: subscription.auth_key }
-    try {
-      await webpush.sendNotification({
-        endpoint,
-        keys: { p256dh: subscription.p256dh, auth: subscription.auth_key },
-      }, JSON.stringify(testPushCopy(language ?? profile.language_preference, profile.role, user.id)), {
-        TTL: 60, timeout: 8000,
-        vapidDetails: { subject: 'mailto:mrbrushandco@gmail.com', publicKey, privateKey },
-      })
-    } catch (error) {
-      const status = typeof error === 'object' && error && 'statusCode' in error ? Number(error.statusCode) : 0
-      const permanent = status === 404 || status === 410
-      const { error: writeError } = permanent
-        ? await table.delete().match(match)
-        : await table.update({ last_error_at: new Date().toISOString() }).match(match)
-      if (writeError) console.warn('Test push failure status could not be recorded.')
-      return reply(permanent ? 410 : 502, permanent ? 'device_expired' : 'test_failed')
-    }
-    const result = await table.update({ last_success_at: new Date().toISOString() }).match(match).select('id').maybeSingle()
-    if (result.error || !result.data) return reply(409, 'device_not_enabled')
-    return reply(200, 'accepted')
+    const outcome = await sendWebPush(db, { ...subscription, profile_id: user.id, endpoint },
+      testPushCopy(language ?? profile.language_preference, profile.role, user.id), 60, { publicKey, privateKey })
+    if (outcome === 'accepted') return reply(200, 'accepted')
+    if (outcome === 'accepted_unrecorded') return reply(409, 'device_not_enabled')
+    if (outcome === 'gone') return reply(410, 'device_expired')
+    return reply(502, 'test_failed')
   } catch {
     console.warn('Test push could not be processed.')
     return reply(500, 'test_failed')

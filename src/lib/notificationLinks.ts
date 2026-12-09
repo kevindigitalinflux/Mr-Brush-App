@@ -1,0 +1,20 @@
+/** Reads current JSON metadata and legacy workflow JSON-string metadata. */
+export function notificationMetadata(value: unknown): Record<string, unknown> | null {
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value) as unknown
+    } catch {
+      return null
+    }
+  }
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+}
+
+/** Only returns approved in-app destinations. */
+export function notificationLink(value: unknown, role: 'cleaner' | 'supervisor') {
+  const metadata = notificationMetadata(value)
+  if (role === 'cleaner') return metadata?.type === 'evening' && metadata.url === '/cleaner/home' ? '/cleaner/home' : null
+  if (metadata?.type === 'complaint' && metadata.url === '/supervisor/issues') return '/supervisor/issues'
+  if (metadata?.type === 'payroll' && metadata.url === '/supervisor/pay-records') return '/supervisor/pay-records'
+  return null
+}

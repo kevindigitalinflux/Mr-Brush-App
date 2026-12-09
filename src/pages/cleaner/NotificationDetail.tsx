@@ -8,9 +8,10 @@ import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { supabase } from '../../lib/supabase'
 import { useApp } from '../../context/AppContext'
 import { postRecleanAck } from '../../lib/webhooks'
+import { notificationLink, notificationMetadata } from '../../lib/notificationLinks'
 
 interface NotifMetadata {
-  type?: 'reclean' | 'approved' | 'feedback'
+  type?: 'reclean' | 'approved' | 'feedback' | 'evening'
   feedback_comment_id?: string
   supervisor_id?: string
   zone_name?: string
@@ -116,6 +117,9 @@ function RecleanAckSection({ notif }: { notif: Notif }) {
 
 function NotifDetailContent({ notif }: { notif: Notif }) {
   const { language } = useApp()
+  const navigate = useNavigate()
+  const t = useTranslation()
+  const destination = notificationLink(notif.metadata, 'cleaner')
   const containerRef = useRef<HTMLDivElement>(null)
 
   useGSAP(() => {
@@ -139,6 +143,12 @@ function NotifDetailContent({ notif }: { notif: Notif }) {
         </div>
       </div>
       {notif.metadata?.type === 'reclean' && <RecleanAckSection notif={notif} />}
+      {destination && <div className="px-6 pt-4">
+        <button type="button" onClick={() => navigate(destination)}
+          className="rounded-xl bg-[#2F4A3D] px-4 py-3 font-semibold text-white">
+          {t('notif_view_shifts')}
+        </button>
+      </div>}
     </div>
   )
 }
@@ -161,9 +171,7 @@ function useFetchNotif(id: string | undefined) {
       .then(({ data }) => {
         if (!data) { setLoading(false); return }
         const raw = data as Record<string, unknown>
-        const metadata = typeof raw.metadata === 'string'
-          ? JSON.parse(raw.metadata) as NotifMetadata
-          : raw.metadata as NotifMetadata | null
+        const metadata = notificationMetadata(raw.metadata) as NotifMetadata | null
         const n: Notif = { ...(raw as unknown as Omit<Notif, 'metadata'>), metadata }
         setNotif(n)
         setLoading(false)
