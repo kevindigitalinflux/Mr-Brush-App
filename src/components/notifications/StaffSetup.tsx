@@ -6,11 +6,13 @@ import { readMyContact, type MyContact } from '../../lib/contactSettings'
 import { isInstalledApp } from '../../lib/installApp'
 import { londonTodayString } from '../../lib/dateRange'
 import { setupPolicy } from '../../lib/notificationSetup'
+import { setNotificationPromptDeferral } from '../../lib/notificationPromptStorage'
 import { useTranslation } from '../../lib/useTranslation'
 import { StaffPhotoEditor } from '../StaffPhotoEditor'
 import { ContactForm } from './ContactForm'
 import { DeviceNotifications } from './DeviceNotifications'
 import { InstallHelp } from './InstallHelp'
+import { NotificationHomePrompt } from './NotificationHomePrompt'
 import { setupButton, setupCard, setupTitle } from './styles'
 
 const deferKey = (id: string) => 'mr-brush-setup-later:' + id
@@ -68,7 +70,11 @@ function SetupForUser({ shiftToday, children }: { shiftToday: boolean; children?
     role, home, online: isOnline || !!contact, checked: !!contact, complete: contact?.setup_complete ?? false,
     deferred: paused, task: false, shiftToday,
   })
-  if (!user || !contact || finished || policy === 'hidden') return children
+  if (!user || !contact || finished || policy === 'hidden') {
+    return <NotificationHomePrompt setupReady={finished || paused || contact?.setup_complete === true}>
+      {children}
+    </NotificationHomePrompt>
+  }
 
   function postpone() {
     try {
@@ -93,7 +99,10 @@ function SetupForUser({ shiftToday, children }: { shiftToday: boolean; children?
       {step === 2 && <StaffPhotoEditor companyId={user.company_id} profileId={user.id} name={user.name} onSaved={() => setStep(3)} />}
       {step === 3 && <InstallHelp onInstalled={() => setStep(4)} />}
       {step >= 4 && <DeviceNotifications id={user.id} section={step === 4 ? 'permission' : 'test'} onEnabled={() => setStep(5)} />}
-      {step > 1 && step < 5 && <button type="button" className={setupButton} onClick={() => setStep(step + 1)}>
+      {step > 1 && step < 5 && <button type="button" className={setupButton} onClick={() => {
+        if (step === 4) setNotificationPromptDeferral(user.id, 'daily', Date.now())
+        setStep(step + 1)
+      }}>
         {t((step === 2 && contact.has_photo) || (step === 3 && isInstalledApp()) ? 'setup_continue' : 'setup_skip')}
       </button>}
       {step === 5 && <button type="button" className={setupButton} onClick={() => setFinished(true)}>{t('setup_done')}</button>}
