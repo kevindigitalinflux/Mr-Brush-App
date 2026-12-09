@@ -1,4 +1,4 @@
-/** Prepares cleaner launches with the existing root-scoped worker. */
+/** Registers the existing root-scoped worker for staff. */
 export async function registerOfflineWorker() {
   const workers = navigator.serviceWorker
   if (!await workers.getRegistration('/')) {

@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
+import { StaffSetup } from '../../components/notifications/StaffSetup'
 import { PortalHeader } from '../../components/PortalHeader'
 import { BottomNav } from '../../components/BottomNav'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
@@ -176,8 +177,12 @@ function DesktopHome() {
             </div>
           )}
 
-          <CameraCheckCard />
-          <TutorialVideo />
+          <StaffSetup shiftToday={jobs.length > 0 || source !== 'live'}>
+            <StaffSetup shiftToday={jobs.length > 0 || source !== 'live'}>
+              <CameraCheckCard />
+              <TutorialVideo />
+            </StaffSetup>
+          </StaffSetup>
           <GuideEntryCard to="/cleaner/guide" />
 
           <div>
@@ -251,8 +256,10 @@ function MobileHome() {
           </div>}
 
           <div className="w-full px-6 flex flex-col gap-4">
-            <CameraCheckCard />
-            <TutorialVideo />
+            <StaffSetup shiftToday={jobs.length > 0 || source !== 'live'}>
+              <CameraCheckCard />
+              <TutorialVideo />
+            </StaffSetup>
             <GuideEntryCard to="/cleaner/guide" />
           </div>
 

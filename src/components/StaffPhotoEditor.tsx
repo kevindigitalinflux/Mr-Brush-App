@@ -10,8 +10,8 @@ import { holdAppUpdate } from '../lib/appUpdateWork'
 const choiceClass = 'inline-flex min-h-11 cursor-pointer items-center rounded-[8px] border border-[#D0CFCA] px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-[#2F4A3D] has-disabled:opacity-50'
 
 /** Previews a cropped image and registers its stored version after upload. */
-export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, supervisor: editingCleaner = false }: {
-  companyId: string; profileId: string; name: string; roleLabel?: string; supervisor?: boolean
+export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, supervisor: editingCleaner = false, onSaved }: {
+  companyId: string; profileId: string; name: string; roleLabel?: string; supervisor?: boolean; onSaved?: () => void
 }) {
   const t = useTranslation()
   const { update: updateHeaderPhoto } = useProfilePhoto()
@@ -89,6 +89,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, superv
       setDraft(null)
       setSaved(true)
       setRevision((value) => value + 1)
+      onSaved?.()
     } catch (err) {
       console.error('Could not save the profile photo', err)
       setError(err instanceof StaffPhotoTooLargeError ? 'staff_photo_too_large' : 'staff_photo_save_error')

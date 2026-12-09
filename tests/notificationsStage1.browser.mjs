@@ -1,0 +1,478 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createServer } from 'node:http'
+import { mkdir, readFile } from 'node:fs/promises'
+import { chromium, devices, webkit } from 'playwright'
+import { londonTodayString } from '../src/lib/dateRange.ts'
+
+const origin = 'http://127.0.0.1:4263'
+const site = 'dist/notification-fixture'
+const screenshots = 'notifications-stage1-screenshots.local'
+const uid = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
+const users = { [uid(1)]: 'cleaner', [uid(2)]: 'supervisor', [uid(3)]: 'client' }
+const cleaner = uid(1), boss = uid(2), client = uid(3)
+const endpoint = 'https://fcm.googleapis.com/fcm/send/synthetic-fixture'
+const phone = '+447700900111', email = 'fixture@example.test'
+const home = '/cleaner/home', profilePath = '/cleaner/profile'
+const fakeKey = Buffer.alloc(65, 4).toString('base64url')
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+
+execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', site], {
+  env: { ...process.env, VITE_SUPABASE_URL: origin, VITE_SUPABASE_ANON_KEY: 'fixture-key',
+    VITE_N8N_WEBHOOK_URL: origin + '/blocked-submit', VITE_N8N_SHIFT_COMPLETE_WEBHOOK: origin + '/blocked-shift',
+    VITE_N8N_RECLEAN_ACK_WEBHOOK: origin + '/blocked-ack', VITE_N8N_RECURRING_SYNC_WEBHOOK: origin + '/blocked-sync' },
+  stdio: 'inherit',
+})
+
+const csp = (await readFile(site + '/_headers', 'utf8')).match(/Content-Security-Policy: (.+)/)[1]
+const fixtureWorker = `
+globalThis.registration.showNotification = async (title, options) => {
+  const windows = await globalThis.clients.matchAll({ type: 'window' });
+  windows.forEach((client) => client.postMessage({ type: 'FIXTURE_NOTIFICATION', title, options }));
+};
+globalThis.registration.getNotifications = async () => [];
+globalThis.addEventListener('message', (event) => {
+  if (event.data === 'APPLY_APP_UPDATE') event.waitUntil(fetch('/fixture-worker-activated', { method: 'POST' }));
+  if (event.data?.type !== 'FIXTURE_PUSH') return;
+  event.waitUntil(presentTestPush(event.data.payload).then(() => event.ports[0].postMessage(true)));
+});
+`
+
+const updateId = 'stage1-test-next-build'
+let contacts, subscriptions, failures, saveFailure, readFailure, testsSent, deletes, ignoredPersonalLogs, tutorialSeen, updateReady, activations
+function reset() {
+  contacts = { [cleaner]: { phone, contact_email: null, has_photo: false, setup_complete: false } }
+  subscriptions = new Map()
+  failures = []
+  ignoredPersonalLogs = []
+  testsSent = []
+  deletes = []
+  tutorialSeen = false
+  updateReady = false
+  activations = 0
+  saveFailure = true
+  readFailure = false
+}
+
+function tokenOwner(req) {
+  try {
+    return JSON.parse(Buffer.from(req.headers.authorization.split('.')[1], 'base64url')).sub
+  } catch {
+    return null
+  }
+}
+
+const http = createServer(async (req, res) => {
+  const url = new URL(req.url, origin)
+  const path = url.pathname
+  const data = async () => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    return JSON.parse(Buffer.concat(chunks))
+  }
+  const reply = (result, status = 200) => {
+    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+    res.end(JSON.stringify(result))
+  }
+  const unauthorized = () => reply({ code: '42501', message: 'Fixture denied' }, 403)
+  try {
+    const owner = tokenOwner(req)
+    if (path === '/version.json' && updateReady) return reply({ id: updateId, critical: false })
+    if (path === '/fixture-worker-activated' && req.method === 'POST') {
+      activations++
+      return reply(null)
+    }
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { 'content-range': '*/0' })
+      return res.end()
+    }
+    if (path === '/rest/v1/profiles') {
+      const id = url.searchParams.get('id')?.slice(3)
+      const role = users[id]
+      const row = { id, role, display_id: role === 'supervisor' ? 'S9000' : role === 'client' ? 'CL9000' : 'C9000',
+        full_name: 'Fixture ' + (role ?? 'Cleaner'), company_id: uid(10), is_active: true, tutorial_seen_at: tutorialSeen ? '2026-12-08T00:00:00Z' : null }
+      return reply(id ? row : [row])
+    }
+    if (path === '/rest/v1/jobs') return reply(owner === cleaner && url.searchParams.has('scheduled_date') ? [{
+      id: uid(12), scheduled_date: londonTodayString(), status: 'not_started', facilities: { name: 'Fixture shift', address: '' },
+      job_zones: [{ id: uid(15), zone_name: 'Fixture task', status: 'not_started', priority: false }],
+    }] : [])
+    if (path === '/rest/v1/rpc/get_my_contact') {
+      if (!owner || owner === client) return unauthorized()
+      return readFailure ? reply({ message: 'Fixture read failed' }, 503) : reply(contacts[owner] ?? {
+        phone: null, contact_email: null, has_photo: false, setup_complete: false,
+      })
+    }
+    if (path === '/rest/v1/rpc/save_my_contact') {
+      if (!owner || owner === client) return unauthorized()
+      const input = await data()
+      assert.deepEqual(input, { p_phone: phone, p_email: email })
+      if (saveFailure) {
+        saveFailure = false
+        return reply({ code: 'XX000', message: 'Fixture save failed' }, 500)
+      }
+      contacts[owner] = { phone, contact_email: email, has_photo: false, setup_complete: true }
+      return reply(null)
+    }
+    if (path === '/rest/v1/rpc/supervisor_team_setup') {
+      if (owner !== boss) return unauthorized()
+      return reply([{ id: cleaner, full_name: 'Fixture cleaner', phone, contact_email: email,
+        has_photo: false, setup_complete: false, push_verified: false }])
+    }
+    if (path === '/rest/v1/rpc/save_push_subscription') {
+      if (!owner || owner === client) return unauthorized()
+      const input = await data()
+      assert.equal(input.p_endpoint, endpoint)
+      assert(input.p_p256dh && input.p_auth_key)
+      subscriptions.set(endpoint, owner)
+      return reply(null)
+    }
+    if (path === '/rest/v1/push_subscriptions') {
+      assert.equal(url.searchParams.get('profile_id'), 'eq.' + owner)
+      assert.equal(url.searchParams.get('endpoint'), 'eq.' + endpoint)
+      if (req.method === 'DELETE') {
+        if (subscriptions.get(endpoint) === owner) subscriptions.delete(endpoint)
+        deletes.push(owner)
+        return reply(null)
+      }
+      assert.equal(req.method, 'GET')
+      return reply(subscriptions.get(endpoint) === owner ? [{ id: uid(17) }] : [])
+    }
+    if (path === '/functions/v1/send-test-notification') {
+      const input = await data()
+      if (subscriptions.get(input.endpoint) !== owner) return unauthorized()
+      assert.equal(input.language, 'en')
+      testsSent.push(owner)
+      return reply({ code: 'accepted' })
+    }
+    if (path === '/auth/v1/logout') {
+      res.writeHead(204)
+      return res.end()
+    }
+    if (path === '/rest/v1/rpc/mark_tutorial_seen') {
+      tutorialSeen = true
+      return reply(null)
+    }
+    if (path.startsWith('/rest/v1/rpc/')) return reply(null)
+    if (path.startsWith('/rest/v1/')) {
+      assert.equal(req.method, 'GET')
+      return reply([])
+    }
+    const file = path === '/' || !path.split('/').at(-1).includes('.') ? '/index.html' : path
+    const ext = file.split('.').at(-1)
+    const types = { html: 'text/html', png: 'image/png', svg: 'image/svg+xml', js: 'text/javascript',
+      css: 'text/css', json: 'application/json', webmanifest: 'application/manifest+json' }
+    let bytes = await readFile(site + file)
+    if (ext === 'html') bytes = bytes.toString().replace(/<link[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>/g, '')
+    if (ext === 'js') bytes = bytes.toString().replaceAll('REPLACE_WITH_VAPID_PUBLIC_KEY', fakeKey)
+    if (path === '/offline-worker.js') bytes += fixtureWorker + (updateReady ? '\n// Fixture worker update\n' : '')
+    res.writeHead(200, { 'content-type': types[ext] ?? 'application/octet-stream', 'content-security-policy': csp, 'cache-control': 'no-store' })
+    res.end(bytes)
+  } catch (error) {
+    failures.push(error.message)
+    if (!res.headersSent) res.writeHead(500)
+    res.end()
+  }
+})
+await new Promise((resolve, reject) => {
+  http.once('error', reject)
+  http.listen(4263, '127.0.0.1', resolve)
+})
+
+const encode = (data) => Buffer.from(JSON.stringify(data)).toString('base64url')
+function fakeSession(id) {
+  const exp = Math.floor(Date.now() / 1000) + 3600
+  return {
+    access_token: encode({ alg: 'HS256' }) + '.' + encode({ sub: id, exp }) + '.fixture',
+    refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer',
+    user: { id, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} },
+  }
+}
+
+async function setup(browser, device, id) {
+  const ctx = await browser.newContext({ ...device, timezoneId: 'Europe/London' })
+  await ctx.route(/^(?!http:\/\/127\.0\.0\.1:4263(?:\/|$))https?:\/\//, (route) => route.abort())
+  await ctx.addInitScript(({ token, endpoint }) => {
+    if (!sessionStorage.getItem('fixture-initialized')) {
+      if (token) localStorage.setItem('sb-127-auth-token', JSON.stringify(token))
+      localStorage.setItem('mr_brush_lang', 'en')
+      sessionStorage.setItem('fixture-initialized', '1')
+    }
+    window.fixturePromptCalls = 0
+    window.fixturePermissionAnswer = 'granted'
+    window.fixtureNotifications = []
+    Object.defineProperty(navigator, 'standalone', { configurable: true, get: () => localStorage.getItem('fixture-installed') === '1' })
+    Object.defineProperty(window, 'Notification', { configurable: true, value: class {
+      static get permission() { return localStorage.getItem('fixture-permission') ?? 'default' }
+      static async requestPermission() {
+        window.fixturePromptCalls++
+        localStorage.setItem('fixture-permission', window.fixturePermissionAnswer)
+        return window.fixturePermissionAnswer
+      }
+    } })
+    if (!window.PushManager) window.PushManager = class {}
+    const subscription = {
+      endpoint, toJSON: () => ({ endpoint, keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'A'.repeat(22) } }),
+      unsubscribe: async () => { localStorage.removeItem('fixture-subscription'); return true },
+    }
+    Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', { configurable: true, get: () => ({
+      getSubscription: async () => localStorage.getItem('fixture-subscription') ? subscription : null,
+      subscribe: async () => { localStorage.setItem('fixture-subscription', '1'); return subscription },
+    }) })
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data?.type === 'FIXTURE_NOTIFICATION') window.fixtureNotifications.push(event.data)
+    })
+  }, { token: id ? fakeSession(id) : null, endpoint })
+
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(10_000)
+  page.on('console', (message) => {
+    if (message.text().includes(phone) || message.text().includes(email)) ignoredPersonalLogs.push(message.type())
+  })
+  return { ctx, page }
+}
+
+async function checkManifest(ctx) {
+  const res = await ctx.request.get(origin + '/manifest.webmanifest')
+  assert.equal(res.headers()['content-type'], 'application/manifest+json')
+  const manifest = await res.json()
+  assert.equal(manifest.display, 'standalone')
+  assert.equal(manifest.start_url, '/')
+  assert.equal(manifest.name, 'Mr Brush & Co')
+  assert.equal(manifest.icons.length, 3)
+  assert(manifest.icons.some((icon) => icon.purpose === 'maskable' && icon.sizes === '512x512'))
+  for (const icon of [...manifest.icons, { src: '/apple-touch-icon.png', sizes: '180x180' }]) {
+    const response = await ctx.request.get(origin + icon.src)
+    assert(response.ok())
+    const bytes = await response.body()
+    assert.equal(bytes.subarray(1, 4).toString(), 'PNG')
+    assert.equal(bytes.readUInt32BE(16) + 'x' + bytes.readUInt32BE(20), icon.sizes)
+  }
+}
+
+async function fixturePush(page, owner) {
+  await page.evaluate(async (owner) => {
+    const worker = (await navigator.serviceWorker.ready).active
+    await new Promise((resolve) => {
+      const channel = new MessageChannel()
+      channel.port1.onmessage = () => { channel.port1.close(); resolve() }
+      worker.postMessage({ type: 'FIXTURE_PUSH', payload: {
+        owner, kind: 'test', path: '/cleaner/profile', title: 'Test notification', body: 'Fixture notification',
+      } }, [channel.port2])
+    })
+  }, owner)
+}
+
+async function snap(page, prefix, step) {
+  const target = step === 'profile-received' ? page.getByText(/This device received a test/) : page.locator('#staff-setup-heading')
+  await target.evaluate((element, block) => element.scrollIntoView({ block }), step === 'profile-received' ? 'center' : 'start')
+  await delay(500)
+  await page.screenshot({ path: screenshots + '/' + prefix + '-' + step + '.png', animations: 'disabled' })
+}
+
+async function exerciseCleaner(browser, device, engine, prefix) {
+  reset()
+  const { ctx, page } = await setup(browser, device, cleaner)
+  try {
+    await checkManifest(ctx)
+    await page.goto(origin + home)
+    await page.getByRole('heading', { name: 'Set up your account' }).waitFor()
+    assert.equal(await page.getByLabel('Phone number').inputValue(), phone)
+    assert.equal(await page.getByRole('dialog', { name: 'Welcome to Mr Brush' }).count(), 0)
+    await page.getByText('Fixture shift', { exact: true }).waitFor()
+    await button(page, 'Do this later').click()
+    await page.getByRole('heading', { name: 'Set up your account' }).waitFor({ state: 'hidden' })
+    await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/rpc/mark_tutorial_seen') && response.ok()),
+      button(page, 'Skip for now').click(),
+    ])
+    await page.reload()
+    await page.getByText('Fixture shift', { exact: true }).waitFor()
+    assert.equal(await page.getByRole('heading', { name: 'Set up your account' }).count(), 0)
+    await page.evaluate((id) => localStorage.setItem('mr-brush-setup-later:' + id, '2000-01-01'), cleaner)
+    await page.reload()
+    await page.getByRole('heading', { name: 'Set up your account' }).waitFor()
+    await page.getByLabel('Email address').fill(email)
+    await snap(page, prefix, 'step-1-contact')
+    await button(page, 'Continue').click()
+    await page.getByText('Could not save your contact details. Try again.').waitFor()
+    assert.equal(await page.getByLabel('Email address').inputValue(), email)
+    await button(page, 'Continue').click()
+    await page.getByRole('heading', { name: 'Add a profile photo' }).waitFor()
+    await snap(page, prefix, 'step-2-photo')
+    await button(page, 'Skip').click()
+    await page.getByRole('heading', { name: 'Install the app' }).waitFor()
+
+    if (engine === 'chromium') {
+      await page.evaluate(() => {
+        const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+          prompt: async () => {}, userChoice: Promise.resolve({ outcome: 'accepted' }),
+        })
+        window.dispatchEvent(event)
+      })
+      await button(page, 'Install').waitFor()
+      await snap(page, prefix, 'step-3-install')
+      await button(page, 'Install').click()
+    } else {
+      await page.getByText(/In Safari, tap Share/).waitFor()
+      await snap(page, prefix, 'step-3-install')
+      await button(page, 'Skip').click()
+    }
+    await page.getByRole('heading', { name: 'Notifications on this device' }).waitFor()
+    await snap(page, prefix, 'step-4-permission')
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    if (engine === 'webkit') {
+      await page.getByText(/On iPhone or iPad/).waitFor()
+      assert.equal(await button(page, 'Allow notifications').count(), 0)
+      assert.equal(await page.evaluate(() => window.fixturePromptCalls), 0)
+      await button(page, 'Skip').click()
+      assert.equal(await button(page, 'Send me a test notification').isDisabled(), true)
+      await snap(page, prefix, 'step-5-test')
+      await button(page, 'Done').click()
+      await page.evaluate(() => localStorage.setItem('fixture-installed', '1'))
+      await page.goto(origin + '/')
+      await page.waitForURL('**/cleaner/home')
+      await page.goto(origin + profilePath)
+    }
+
+    await page.evaluate(() => { window.fixturePermissionAnswer = 'denied' })
+    await button(page, 'Allow notifications').click()
+    await page.getByText(/Notifications are blocked/).waitFor()
+    assert.equal(await page.evaluate(() => window.fixturePromptCalls), 1)
+    await page.evaluate(() => {
+      localStorage.removeItem('fixture-permission')
+      window.fixturePermissionAnswer = 'granted'
+      window.dispatchEvent(new Event('focus'))
+    })
+    await button(page, 'Allow notifications').click()
+    await page.getByText(/Permission granted. Send a test/).waitFor()
+    if (engine === 'chromium') await snap(page, prefix, 'step-5-test')
+    await button(page, 'Send me a test notification').click()
+    await page.getByText(/Test accepted by the notification service/).waitFor()
+    assert.equal(await page.getByText(/This device received a test/).count(), 0)
+    await fixturePush(page, boss)
+    assert.equal(await page.evaluate(() => window.fixtureNotifications.length), 0)
+    await fixturePush(page, cleaner)
+    await page.getByText(/This device received a test/).waitFor()
+    assert.equal(await page.evaluate(() => window.fixtureNotifications[0].options.data.path), profilePath)
+    assert.deepEqual(testsSent, [cleaner])
+    if (engine === 'chromium') await button(page, 'Done').click()
+    await page.goto(origin + profilePath)
+    await page.getByText(/This device received a test/).waitFor()
+    await snap(page, prefix, 'profile-received')
+    await button(page, 'Turn off on this device').click()
+    await page.getByText('Notifications off', { exact: true }).waitFor()
+    assert.equal(subscriptions.size, 0)
+    await button(page, 'Allow notifications').click()
+    await page.getByText(/Permission granted. Send a test/).waitFor()
+
+    await page.goto(origin + home)
+    await page.getByText('Fixture shift', { exact: true }).waitFor()
+    await ctx.setOffline(true)
+    let fullReload = true
+    try {
+      await page.reload({ timeout: 8500 })
+      await page.getByText('Fixture shift', { exact: true }).waitFor()
+    } catch (error) {
+      if (engine !== 'webkit' || !/internal error/i.test(String(error))) throw error
+      fullReload = false
+      await ctx.setOffline(false)
+      await page.goto(origin + home)
+      await page.getByText('Fixture shift', { exact: true }).waitFor()
+      await ctx.setOffline(true)
+    }
+    assert.equal(await page.getByRole('heading', { name: 'Set up your account' }).count(), 0)
+    await ctx.setOffline(false)
+    const signout = button(page, 'Sign out')
+    await signout.click()
+    await page.getByText('Sign out of your account?', { exact: true }).waitFor()
+    await signout.last().click()
+    await page.waitForURL('**/login')
+    for (let count = 0; count < 40 && deletes.length < 2; count++) await delay(50)
+    assert.deepEqual(deletes, [cleaner, cleaner])
+    assert.equal(subscriptions.size, 0)
+    await page.waitForFunction(() => !localStorage.getItem('fixture-subscription'))
+    await fixturePush(page, cleaner)
+    assert.equal(await page.evaluate(() => window.fixtureNotifications.length), 0)
+    await page.evaluate(() => localStorage.setItem('fixture-installed', '1'))
+    await page.goto(origin + '/')
+    await page.waitForURL('**/login')
+    assert.deepEqual(ignoredPersonalLogs, [])
+    assert.deepEqual(failures, [])
+    console.log(prefix + ' setup, deferral, failed save, install, permission, receipt, sign-out and offline Home. Full offline reload: ' + fullReload)
+  } finally {
+    await ctx.close()
+  }
+}
+
+async function exerciseOtherRoles(browser) {
+  reset()
+  const supervisor = await setup(browser, devices['Pixel 7'], boss)
+  try {
+    const { page } = supervisor
+    await page.goto(origin + '/supervisor/dashboard')
+    await page.getByRole('heading', { name: 'Set up your account' }).waitFor()
+    assert.equal(await button(page, 'Do this later').count(), 0)
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await page.evaluate(() => localStorage.setItem('fixture-installed', '1'))
+    await page.goto(origin + '/')
+    await page.waitForURL('**/supervisor/dashboard')
+    readFailure = true
+    await page.reload()
+    await delay(3100)
+    assert.equal(await page.getByRole('heading', { name: 'Set up your account' }).count(), 0)
+    await page.goto(origin + '/supervisor/profile')
+    await page.getByText('Could not load your contact details.').waitFor()
+    assert.equal(await page.getByRole('heading', { name: 'Set up your account' }).count(), 0)
+    await page.goto(origin + '/supervisor/workers/' + cleaner)
+    await page.getByText('Setup not finished', { exact: true }).waitFor()
+    await page.getByText('Notifications off', { exact: true }).waitFor()
+    await page.getByText(email, { exact: true }).waitFor()
+    await page.getByText(phone, { exact: true }).waitFor()
+    updateReady = true
+    const reload = page.waitForEvent('load', { timeout: 16_000 })
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await reload
+    await page.waitForFunction((id) => sessionStorage.getItem('mr-brush-update:' + id) === '1', updateId)
+    assert.equal(activations, 1)
+    updateReady = false
+  } finally {
+    await supervisor.ctx.close()
+  }
+  const visitor = await setup(browser, devices['Pixel 7'], client)
+  try {
+    await visitor.page.goto(origin + '/client/profile')
+    await visitor.page.getByRole('heading', { name: 'Profile' }).waitFor()
+    assert.equal(await visitor.page.getByRole('heading', { name: 'Contact details' }).count(), 0)
+    assert.equal(await visitor.page.getByRole('heading', { name: 'Notifications on this device' }).count(), 0)
+  } finally {
+    await visitor.ctx.close()
+  }
+  assert.deepEqual(failures, [])
+  console.log('Supervisor setup, worker registration and activation, installed launch, scoped team details and read failure; client Profile exclusion.')
+}
+
+try {
+  await mkdir(screenshots, { recursive: true })
+  const results = []
+  for (const [engine, type, model, prefix] of [
+    ['webkit', webkit, 'iPhone 13', 'iphone-13-webkit'],
+    ['chromium', chromium, 'Pixel 7', 'pixel-7-chromium'],
+  ]) {
+    const browser = await type.launch(engine === 'chromium' ? { channel: 'chrome' } : {})
+    try {
+      await exerciseCleaner(browser, devices[model], engine, prefix)
+      if (engine === 'chromium') await exerciseOtherRoles(browser)
+    } catch (error) {
+      console.error(prefix + ' fixture failed', error, failures)
+      results.push(error)
+    } finally {
+      await browser.close()
+    }
+  }
+  if (results.length) throw new AggregateError(results, 'Notification browser checks failed')
+} finally {
+  http.closeAllConnections()
+  http.close()
+}

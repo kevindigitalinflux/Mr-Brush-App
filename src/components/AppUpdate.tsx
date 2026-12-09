@@ -6,6 +6,7 @@ import { appUpdatePolicy } from '../lib/appUpdatePolicy'
 import { getAppUpdateWork, subscribeAppUpdateWork } from '../lib/appUpdateWork'
 import { withNetworkTimeout } from '../lib/cleanerCache'
 import { activateOfflineWorker, findWaitingOfflineWorker, registerOfflineWorker } from '../lib/offlineAppWorker'
+import { reconcilePushOwner } from '../lib/devicePush'
 import { useTranslation } from '../lib/useTranslation'
 
 const attemptKey = (id: string) => `mr-brush-update:${id}`
@@ -56,7 +57,12 @@ export function AppUpdate() {
   const t = useTranslation()
   const work = useSyncExternalStore(subscribeAppUpdateWork, getAppUpdateWork)
   const typing = useQuietInput()
-  const hasWorker = user?.role === 'cleaner' && 'serviceWorker' in navigator
+  const hasWorker = (user?.role === 'cleaner' || user?.role === 'supervisor')
+    && 'serviceWorker' in navigator && !!document.querySelector('meta[name="mr-brush-offline"]')
+  const staffId = user?.role === 'cleaner' || user?.role === 'supervisor' ? user.id : undefined
+  useEffect(() => {
+    if (sessionChecked) void reconcilePushOwner(staffId)
+  }, [sessionChecked, staffId])
   const preparedBuild = useRef<string | null>(null)
   const id = version?.id
   const decision = appUpdatePolicy({
