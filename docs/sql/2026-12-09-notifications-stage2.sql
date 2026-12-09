@@ -93,6 +93,8 @@ declare
   headline text;
   body text;
 begin
+  -- A notification fault must never stop a complaint from being filed.
+  begin
   select f.name into strict facility_name from public.facilities f
   where f.id = new.facility_id and f.company_id = new.company_id;
 
@@ -119,6 +121,9 @@ begin
       update public.notification_queue set bell_written = true where id = queue_id;
     end if;
   end loop;
+  exception when others then
+    raise warning 'complaint notification not queued: %', sqlerrm;
+  end;
   return new;
 end;
 $$;
@@ -130,6 +135,7 @@ declare
   event_at timestamptz := coalesce(
     nullif(to_jsonb(new)->>'updated_at', to_jsonb(old)->>'updated_at')::timestamptz, clock_timestamp());
 begin
+  begin
   -- Invalidate an earlier held reclean if the same log is requested again.
   update public.notification_queue
   set status = 'dropped', last_error = 'superseded_reclean', finished_at = event_at
@@ -145,6 +151,9 @@ begin
   join public.facilities f on f.id = j.facility_id
   left join public.job_zones z on z.id = new.job_zone_id
   where p.id = new.cleaner_id and p.role = 'cleaner' and p.is_active;
+  exception when others then
+    raise warning 'reclean notification not queued: %', sqlerrm;
+  end;
   return new;
 end;
 $$;
@@ -216,7 +225,7 @@ declare
   month_start date := date_trunc('month', london_now)::date;
   payroll_monday date := date_trunc('week', month_start + interval '1 month' - interval '1 day')::date;
 begin
-  if date_trunc('minute', london_now)::time = time '18:00' then
+  if london_now::time >= time '18:00' and london_now::time < time '19:00' then
     perform public.enqueue_notification('evening', shifts.id,
       jsonb_build_object('shift_date', tomorrow, 'facility', shifts.facilities),
       'evening:' || shifts.id || ':' || to_char(tomorrow, 'YYYY-MM-DD'), '/cleaner/home', p_when)
@@ -225,7 +234,7 @@ begin
       from public.profiles p where p.role = 'cleaner' and p.is_active
     ) shifts where shifts.facilities is not null;
   end if;
-  if london_now::date = payroll_monday and date_trunc('minute', london_now)::time = time '09:00' then
+  if london_now::date = payroll_monday and london_now::time >= time '09:00' and london_now::time < time '12:00' then
     perform public.enqueue_notification('payroll', payroll.id,
       jsonb_build_object('month', to_char(month_start, 'YYYY-MM'), 'count', payroll.drafts),
       'payroll:' || to_char(month_start, 'YYYY-MM') || ':' || payroll.id, '/supervisor/pay-records', p_when)
@@ -397,7 +406,11 @@ as $$
 declare
   secret text;
 begin
-  perform public.enqueue_timed_notifications(statement_timestamp());
+  begin
+    perform public.enqueue_timed_notifications(statement_timestamp());
+  exception when others then
+    raise warning 'timed notifications not queued: %', sqlerrm;
+  end;
   -- An interrupted provider call may already have been accepted. Never reclaim it automatically.
   update public.notification_queue set status = 'failed', last_error = 'send_outcome_unknown',
     finished_at = now(), claim_token = null
