@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
+import { TeamContactCard } from '../../components/notifications/TeamContactCard'
 import { StaffPhotoEditor } from '../../components/StaffPhotoEditor'
 import { supabase } from '../../lib/supabase'
 import { SupervisorNav } from '../../components/supervisor/SupervisorNav'
@@ -659,6 +660,7 @@ function DesktopCleanerDetails({ cleaner, user, initials, submitted, ratings, on
       </div>
 
         {user.role === 'supervisor' && <div className="profile-section">
+        <TeamContactCard key={`contact/${cleaner.id}`} cleanerId={cleaner.id} />
         <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
           name={cleaner.full_name} supervisor />
       </div>}
@@ -723,6 +725,7 @@ function MobileCleanerDetails({ cleaner, user, initials, submitted, ratings, onR
       </div>
 
         {user.role === 'supervisor' && <div className="profile-section">
+        <TeamContactCard key={`contact/${cleaner.id}`} cleanerId={cleaner.id} />
         <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
           name={cleaner.full_name} supervisor />
       </div>}

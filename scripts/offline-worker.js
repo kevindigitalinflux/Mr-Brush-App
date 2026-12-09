@@ -74,3 +74,110 @@ globalThis.addEventListener('fetch', (event) => {
     event.respondWith(cacheFirst(request, request, fontCache))
   }
 })
+
+const pushTag = 'mr-brush-test'
+
+function updatePushBinding(action, owner) {
+  return new Promise((resolve, reject) => {
+    const open = globalThis.indexedDB.open('mr-brush-push-device', 1)
+    open.onupgradeneeded = () => open.result.createObjectStore('device')
+    open.onerror = () => reject(new Error('Could not open device notification state'))
+    open.onsuccess = () => {
+      const db = open.result
+      const tx = db.transaction('device', 'readwrite')
+      const store = tx.objectStore('device')
+      const request = store.get('binding')
+      let binding = null
+      request.onsuccess = () => {
+        binding = request.result ?? null
+        if (action === 'bind' && owner && binding?.owner !== owner) {
+          binding = { owner, received: false }
+          store.put(binding, 'binding')
+        } else if ((action === 'clear' && binding?.owner === owner)
+          || (action === 'keep' && binding && binding.owner !== owner)) {
+          binding = null
+          store.delete('binding')
+        } else if (action === 'receipt' && binding && binding.owner === owner) {
+          binding = { ...binding, received: true }
+          store.put(binding, 'binding')
+        }
+      }
+      tx.oncomplete = () => {
+        db.close()
+        resolve(binding)
+      }
+      tx.onabort = () => {
+        db.close()
+        reject(new Error('Could not update device notification state'))
+      }
+    }
+  })
+}
+
+async function closeTestNotifications() {
+  const notifications = await globalThis.registration.getNotifications({ tag: pushTag })
+  notifications.forEach((notification) => notification.close())
+}
+
+globalThis.addEventListener('message', (event) => {
+  const message = event.data
+  if (message?.type !== 'MR_BRUSH_PUSH_DEVICE' || !event.ports[0]) return
+  const port = event.ports[0]
+  if (!['read', 'bind', 'clear', 'keep'].includes(message.action)) return
+  if (!event.source?.url || new URL(event.source.url).origin !== globalThis.location.origin) return
+  event.waitUntil((async () => {
+    try {
+      const binding = await updatePushBinding(message.action, message.owner)
+      if (!binding && (message.action === 'clear' || message.action === 'keep')) await closeTestNotifications()
+      port.postMessage({ ok: true, binding })
+    } catch {
+      port.postMessage({ ok: false })
+    }
+  })())
+})
+
+const testPaths = new Set(['/cleaner/profile', '/supervisor/profile'])
+
+async function presentTestPush(payload) {
+  if (payload?.kind !== 'test' || !testPaths.has(payload.path)
+    || typeof payload.owner !== 'string' || typeof payload.title !== 'string' || typeof payload.body !== 'string') return
+  const binding = await updatePushBinding('read')
+  if (binding?.owner !== payload.owner) return
+
+  await globalThis.registration.showNotification(payload.title, {
+    body: payload.body, tag: pushTag, icon: '/icon-192.png',
+    data: { path: payload.path, owner: payload.owner },
+  })
+  const receipt = await updatePushBinding('receipt', payload.owner)
+  if (receipt?.owner !== payload.owner) {
+    await closeTestNotifications()
+    return
+  }
+  const windows = await globalThis.clients.matchAll({ type: 'window' })
+  windows.forEach((client) => client.postMessage({ type: 'MR_BRUSH_PUSH_RECEIVED' }))
+}
+
+globalThis.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    try {
+      await presentTestPush(event.data?.json())
+    } catch {
+      console.warn('Could not present the test notification.')
+    }
+  })())
+})
+
+globalThis.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil((async () => {
+    const { path, owner } = event.notification.data ?? {}
+    if (!testPaths.has(path) || typeof owner !== 'string') return
+    const binding = await updatePushBinding('read')
+    if (binding?.owner !== owner) return
+    const target = new URL(path, globalThis.location.origin).href
+    const windows = await globalThis.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const existing = windows.find((client) => client.url === target)
+    if (existing) await existing.focus()
+    else await globalThis.clients.openWindow(target)
+  })().catch(() => console.warn('Could not open the notification destination.')))
+})

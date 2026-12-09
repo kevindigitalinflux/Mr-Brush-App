@@ -5,6 +5,7 @@ import { ClientSidebar } from '../components/client/ClientSidebar'
 import { DesktopSidebar } from '../components/DesktopSidebar'
 import { GuidePhoneStatus } from '../components/guide/GuidePhoneStatus'
 import { canSaveGuide } from '../lib/guidePolicy'
+import { ProfileNotificationSettings } from '../components/notifications/ProfileNotificationSettings'
 import { StaffPhotoEditor } from '../components/StaffPhotoEditor'
 import { SupervisorDesktopSidebar } from '../components/supervisor/SupervisorDesktopSidebar'
 import { SupervisorNav } from '../components/supervisor/SupervisorNav'
@@ -62,6 +63,7 @@ export function Profile({ role }: { role: UserRole }) {
           <StaffPhotoEditor key={user.id} companyId={user.company_id} profileId={user.id}
             name={name} roleLabel={t(`profile_role_${role}`)} />
           {canSaveGuide(user) && <GuidePhoneStatus key={user.id} userId={user.id} />}
+          {role !== 'client' && <ProfileNotificationSettings key={`settings/${user.id}`} id={user.id} />}
         </div>
       </main>
       {role === 'client' ? <div className="md:hidden"><Nav /></div> : !desktop && <Nav />}

@@ -5,6 +5,8 @@ import { ProfilePhotoProvider } from './context/ProfilePhotoProvider'
 import { canSaveGuide } from './lib/guidePolicy'
 import { OfflineBanner } from './components/OfflineBanner'
 import { RequireAuth } from './components/RequireAuth'
+import { isInstalledApp } from './lib/installApp'
+import { getRouteForRole } from './lib/auth'
 import { AppUpdate } from './components/AppUpdate'
 import { SplashScreen } from './pages/cleaner/SplashScreen'
 import { LanguageSelect } from './pages/cleaner/LanguageSelect'
@@ -129,6 +131,10 @@ function GlobalOfflineBanner() {
 }
 
 function AppLaunch() {
-  const { isOnline, user } = useApp()
-  return !isOnline && user?.role === 'cleaner' ? <Navigate to="/cleaner/home" replace /> : <SplashScreen />
+  const { isOnline, sessionChecked, user } = useApp()
+  if (isInstalledApp() || !isOnline) {
+    if (!sessionChecked) return null
+    return <Navigate to={user ? getRouteForRole(user.role) : '/login'} replace />
+  }
+  return <SplashScreen />
 }

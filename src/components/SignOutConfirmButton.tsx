@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { supabase } from '../lib/supabase'
-import { signOutCleaner } from '../lib/cleanerSession'
+import { signOutStaff } from '../lib/devicePush'
 import { useTranslation } from '../lib/useTranslation'
 import { HeaderIconButton } from './HeaderIconButton'
 
@@ -89,9 +89,9 @@ export function SignOutConfirmButton({
             <button
               type="button"
               onClick={() => {
-                if (user?.role === 'cleaner') {
+                if (user?.role === 'cleaner' || user?.role === 'supervisor') {
                   setUser(null)
-                  void signOutCleaner().catch(() => console.warn('Could not confirm cleaner sign-out.'))
+                  void signOutStaff(user.id).catch(() => console.warn('Could not confirm staff sign-out.'))
                     .finally(() => navigate('/login'))
                 } else {
                   void supabase.auth.signOut().finally(() => { setUser(null); navigate('/login') })

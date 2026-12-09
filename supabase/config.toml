@@ -4,3 +4,6 @@ verify_jwt = false
 
 [functions.translate-titles]
 verify_jwt = true
+
+[functions.send-test-notification]
+verify_jwt = true
