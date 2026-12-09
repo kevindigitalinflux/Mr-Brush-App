@@ -178,10 +178,8 @@ function DesktopHome() {
           )}
 
           <StaffSetup shiftToday={jobs.length > 0 || source !== 'live'}>
-            <StaffSetup shiftToday={jobs.length > 0 || source !== 'live'}>
-              <CameraCheckCard />
-              <TutorialVideo />
-            </StaffSetup>
+            <CameraCheckCard />
+            <TutorialVideo />
           </StaffSetup>
           <GuideEntryCard to="/cleaner/guide" />
 
