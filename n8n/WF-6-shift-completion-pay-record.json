@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-08-19T17:14:40.142Z",
+  "updatedAt": "2026-12-09T16:41:39.005Z",
   "createdAt": "2026-06-04T21:57:25.783Z",
   "id": "xABWcAeIdKbeOkQc",
   "name": "WF-6 - Shift Completion + Pay Record",
@@ -207,7 +207,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "matchType": "allFilters"
       },
       "id": "00000000-0000-0006-0000-000000000008",
       "name": "Get Facility Rates",
@@ -377,7 +378,8 @@
             }
           ]
         },
-        "options": {}
+        "options": {},
+        "matchType": "allFilters"
       },
       "id": "00000000-0000-0006-0000-000000000012",
       "name": "Get Cleaner Facility Hours",
@@ -531,9 +533,9 @@
   "meta": null,
   "nodeGroups": [],
   "pinData": null,
-  "versionId": "4136086d-06ee-43f0-9e52-a6332ad3f869",
-  "activeVersionId": "4136086d-06ee-43f0-9e52-a6332ad3f869",
-  "versionCounter": 5,
+  "versionId": "33bf786d-36e3-40e5-a1f4-68e7b485a3b6",
+  "activeVersionId": "33bf786d-36e3-40e5-a1f4-68e7b485a3b6",
+  "versionCounter": 6,
   "triggerCount": 1,
   "shared": [
     {
@@ -563,9 +565,9 @@
     }
   ],
   "activeVersion": {
-    "updatedAt": "2026-08-19T17:14:40.143Z",
-    "createdAt": "2026-08-19T17:14:40.143Z",
-    "versionId": "4136086d-06ee-43f0-9e52-a6332ad3f869",
+    "updatedAt": "2026-12-09T16:41:39.007Z",
+    "createdAt": "2026-12-09T16:41:39.007Z",
+    "versionId": "33bf786d-36e3-40e5-a1f4-68e7b485a3b6",
     "workflowId": "xABWcAeIdKbeOkQc",
     "nodes": [
       {
@@ -768,7 +770,8 @@
               }
             ]
           },
-          "options": {}
+          "options": {},
+          "matchType": "allFilters"
         },
         "id": "00000000-0000-0006-0000-000000000008",
         "name": "Get Facility Rates",
@@ -938,7 +941,8 @@
               }
             ]
           },
-          "options": {}
+          "options": {},
+          "matchType": "allFilters"
         },
         "id": "00000000-0000-0006-0000-000000000012",
         "name": "Get Cleaner Facility Hours",
@@ -1092,18 +1096,18 @@
     "autosaved": false,
     "workflowPublishHistory": [
       {
-        "createdAt": "2026-08-19T17:14:40.230Z",
-        "id": 64,
+        "createdAt": "2026-12-09T16:41:39.112Z",
+        "id": 76,
         "workflowId": "xABWcAeIdKbeOkQc",
-        "versionId": "4136086d-06ee-43f0-9e52-a6332ad3f869",
+        "versionId": "33bf786d-36e3-40e5-a1f4-68e7b485a3b6",
         "event": "activated",
         "userId": "c50c4ed5-2ce8-4beb-893e-30ff3fba1e91"
       },
       {
-        "createdAt": "2026-08-19T17:14:40.206Z",
-        "id": 63,
+        "createdAt": "2026-12-09T16:41:39.095Z",
+        "id": 75,
         "workflowId": "xABWcAeIdKbeOkQc",
-        "versionId": "4136086d-06ee-43f0-9e52-a6332ad3f869",
+        "versionId": "33bf786d-36e3-40e5-a1f4-68e7b485a3b6",
         "event": "deactivated",
         "userId": "c50c4ed5-2ce8-4beb-893e-30ff3fba1e91"
       }
