@@ -84,12 +84,13 @@ const today = todayString()
 export const MOCK_CLEANING_LOGS = [
   {
     id: 'log-001',
+    cleaner_id: 'c0004-uuid',
     job_id: 'job-today-001',
     created_at: `${today}T09:28:00Z`,
     note: null,
     note_translated: null,
     no_photo_reason: false,
-    status: 'pending_review',
+    status: 'pending',
     profiles:      { full_name: 'Kevin Zamora-Saenz', display_id: 'C0004' },
     job_zones:     { zone_name: 'Main Reception' },
     evidence_files: [
@@ -101,12 +102,13 @@ export const MOCK_CLEANING_LOGS = [
   },
   {
     id: 'log-002',
+    cleaner_id: 'c0002-uuid',
     job_id: 'job-today-001',
     created_at: `${today}T10:14:00Z`,
     note: 'Cocina muy sucia inicialmente, limpiada a fondo y desinfectada.',
     note_translated: 'Kitchen was very dirty initially — thoroughly cleaned and disinfected.',
     no_photo_reason: false,
-    status: 'pending_review',
+    status: 'pending',
     profiles:      { full_name: 'Iker Rodriguez', display_id: 'C0002' },
     job_zones:     { zone_name: 'Executive Kitchen' },
     evidence_files: [
@@ -117,14 +119,15 @@ export const MOCK_CLEANING_LOGS = [
   },
   {
     id: 'log-003',
+    cleaner_id: 'c0004-uuid',
     job_id: 'job-today-001',
     created_at: `${today}T11:03:00Z`,
     note: 'Unable to photograph — restricted access per client security policy.',
     note_translated: null,
     no_photo_reason: true,
-    status: 'pending_review',
+    status: 'needs_attention',
     profiles:      { full_name: 'Kevin Zamora-Saenz', display_id: 'C0004' },
-    job_zones:     { zone_name: 'Ground Floor Toilets' },
+    job_zones:     { zone_name: 'Ground Floor Toilets', status: 'flagged_no_photo' },
     evidence_files: [],
     feedback_comments: [],
   },

@@ -11,6 +11,7 @@ import { StaffSetup } from '../../components/notifications/StaffSetup'
 import { GuideEntryCard } from '../../components/guide/GuideEntryCard'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { gsap, useGSAP } from '../../lib/gsap'
+import { countPendingSupervisorEvidence } from '../../lib/supervisorEvidenceQuery'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -26,7 +27,6 @@ interface SiteJob {
   status: string
   facility_name: string
   zones: ZoneSummary[]
-  pending_evidence: number
 }
 
 // ─── Icons ───────────────────────────────────────────────────────────────────
@@ -73,7 +73,7 @@ function useDashboardData() {
     if (!silent) setLoading(true)
 
     // Round 1 — parallel independent queries
-    const [jobsRes, allJobsRes, notifRes] = await Promise.all([
+    const [jobsRes, allJobsRes, notifRes, pendingLogsRes] = await Promise.all([
       // Today's jobs + zones (no nested cleaning_logs — FK ambiguity causes silent empty)
       supabase
         .from('jobs')
@@ -91,31 +91,19 @@ function useDashboardData() {
         .select('*', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .eq('is_read', false),
+      countPendingSupervisorEvidence(),
     ])
 
-    const jobIds = (jobsRes.data ?? []).map((r) => (r as { id: string }).id)
     const facilityIds = [...new Set(
       (allJobsRes.data ?? []).map((j) => (j as { facility_id: string }).facility_id)
     )]
 
-    // Round 2 — depend on job IDs / facility IDs from round 1
-    const [pendingLogsRes, complaintsRes] = await Promise.all([
-      jobIds.length > 0
-        ? supabase.from('cleaning_logs').select('id, job_id').in('job_id', jobIds).eq('status', 'pending')
-        : Promise.resolve({ data: [] as { id: string; job_id: string }[] }),
-      facilityIds.length > 0
-        ? supabase.from('complaints').select('*', { count: 'exact', head: true })
-            .in('facility_id', facilityIds)
-            .in('status', ['received', 'acknowledged', 'in_progress', 'open'])
-        : Promise.resolve({ count: 0 }),
-    ])
-
-    // Pending count keyed by job_id
-    const pendingByJob = new Map<string, number>()
-    for (const log of (pendingLogsRes.data ?? [])) {
-      const r = log as { id: string; job_id: string }
-      pendingByJob.set(r.job_id, (pendingByJob.get(r.job_id) ?? 0) + 1)
-    }
+    // Round 2 — depend on facility IDs from round 1
+    const complaintsRes = facilityIds.length > 0
+      ? await supabase.from('complaints').select('*', { count: 'exact', head: true })
+          .in('facility_id', facilityIds)
+          .in('status', ['received', 'acknowledged', 'in_progress', 'open'])
+      : { count: 0 }
 
     if (jobsRes.data) {
       const mapped: SiteJob[] = (jobsRes.data as unknown as {
@@ -128,13 +116,12 @@ function useDashboardData() {
         status: r.status,
         facility_name: r.facilities?.name ?? 'Unknown Site',
         zones: (r.job_zones ?? []).filter((z) => z.status !== 'deleted'),
-        pending_evidence: pendingByJob.get(r.id) ?? 0,
       }))
       setJobs(mapped.filter((j) => j.status !== 'completed'))
-      setPendingCount(mapped.reduce((sum, j) => sum + j.pending_evidence, 0))
     }
 
-    setIssueCount((complaintsRes as { count: number | null }).count ?? 0)
+    if (pendingLogsRes.count !== null) setPendingCount(pendingLogsRes.count)
+    setIssueCount(complaintsRes.count ?? 0)
     setUnreadNotifCount(notifRes.count ?? 0)
     setLoading(false)
   }, [user])
@@ -300,7 +287,7 @@ function DesktopDashboard() {
               value={pendingCount}
               icon={<CheckCircleIcon />}
               accent="warning"
-              onClick={pendingCount > 0 ? () => navigate('/supervisor/evidence') : undefined}
+              onClick={() => navigate('/supervisor/evidence')}
             />
             <StatCard
               className="dd-stat"
@@ -402,7 +389,7 @@ function MobileDashboard() {
               value={pendingCount}
               icon={<CheckCircleIcon />}
               accent="warning"
-              onClick={pendingCount > 0 ? () => navigate('/supervisor/evidence') : undefined}
+              onClick={() => navigate('/supervisor/evidence')}
             />
           </div>
           <div className="stat-card snap-start shrink-0 w-[calc(50%-35px)]">

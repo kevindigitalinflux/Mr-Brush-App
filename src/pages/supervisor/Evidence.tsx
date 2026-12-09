@@ -1,5 +1,5 @@
 import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
@@ -11,26 +11,10 @@ import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { ImageViewer } from '../../components/ImageViewer'
 import { PurgedEvidenceTile } from '../../components/PurgedEvidenceTile'
 import { gsap, useGSAP } from '../../lib/gsap'
-import { evidenceMedia, type EvidenceMedia, type EvidenceFileRow } from '../../lib/evidenceMedia'
-
-const PAGE_SIZE = 5
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface EvidenceLog {
-  id: string
-  job_id: string
-  company_id: string
-  created_at: string
-  note: string | null
-  note_translated: string | null
-  status: string
-  cleaner_name: string
-  cleaner_display_id: string
-  zone_name: string
-  media: EvidenceMedia[]
-  existing_feedback: { status: string; comment: string } | null
-}
+import type { EvidenceMedia } from '../../lib/evidenceMedia'
+import type { EvidenceLog } from '../../lib/evidenceGroups'
+import { useSupervisorEvidenceLogs } from '../../hooks/useSupervisorEvidenceLogs'
+import { EvidenceGroups } from '../../components/supervisor/EvidenceGroups'
 
 interface CleanerCompletion {
   cleaner_id: string
@@ -178,7 +162,12 @@ function EvidenceTicketMedia({ media, onOpen }: {
   )
 }
 
-function EvidenceTicket({ log, supervisorId }: { log: EvidenceLog; supervisorId: string }) {
+function EvidenceTicket({ log, supervisorId, onReviewed, holdFeedbackRefresh }: {
+  log: EvidenceLog
+  supervisorId: string
+  onReviewed: () => void
+  holdFeedbackRefresh: () => () => void
+}) {
   const t = useTranslation()
   const [decision, setDecision] = useState<Decision>(
     log.existing_feedback?.status === 'approved' || log.status === 'approved' ? 'approved'
@@ -188,7 +177,11 @@ function EvidenceTicket({ log, supervisorId }: { log: EvidenceLog; supervisorId:
   const [comment, setComment] = useState(log.existing_feedback?.comment ?? '')
   const [submitting, setSubmitting]   = useState(false)
   const [submitted, setSubmitted]     = useState(!!log.existing_feedback || log.status === 'approved')
-  useAppUpdateWork(submitting || (!submitted && (!!decision || comment.length > 0)))
+  const hasUnsentFeedback = submitting || (!submitted && (!!decision || comment.length > 0))
+  useAppUpdateWork(hasUnsentFeedback)
+  useLayoutEffect(() => {
+    if (hasUnsentFeedback) return holdFeedbackRefresh()
+  }, [hasUnsentFeedback, holdFeedbackRefresh])
   const [submitErr, setSubmitErr]     = useState('')
   const [lightbox, setLightbox]       = useState<{ url: string; type: 'image' | 'video' } | null>(null)
 
@@ -215,6 +208,7 @@ function EvidenceTicket({ log, supervisorId }: { log: EvidenceLog; supervisorId:
 
     setSubmitted(true)
     setSubmitting(false)
+    onReviewed()
   }
 
   const timeStr = new Date(log.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
@@ -238,7 +232,7 @@ function EvidenceTicket({ log, supervisorId }: { log: EvidenceLog; supervisorId:
           )}
         </div>
         <p className="font-['Lato',sans-serif] text-[13px] text-[#737874]">
-          {log.cleaner_name} · {dateStr} at {timeStr}
+          {log.cleaner_name ?? t('staff_name_unavailable')} · {dateStr} at {timeStr}
         </p>
       </div>
 
@@ -309,64 +303,7 @@ function EvidenceTicket({ log, supervisorId }: { log: EvidenceLog; supervisorId:
   )
 }
 
-// ─── Pager ───────────────────────────────────────────────────────────────────
-
-function Pager({ total, page, onPage }: { total: number; page: number; onPage: (p: number) => void }) {
-  const pages = Math.ceil(total / PAGE_SIZE)
-  if (pages <= 1) return null
-  const from = page * PAGE_SIZE + 1
-  const to   = Math.min((page + 1) * PAGE_SIZE, total)
-
-  return (
-    <div className="flex items-center justify-between pt-5 mt-2 border-t border-[#E3E3DD]">
-      <span className="font-['Lato',sans-serif] text-[12px] text-[#737874]">
-        {from}–{to} of {total}
-      </span>
-      <div className="flex items-center gap-1">
-        <button
-          onClick={() => onPage(page - 1)}
-          disabled={page === 0}
-          aria-label="Previous page"
-          className="w-8 h-8 flex items-center justify-center rounded-[6px] border border-[#D5D5CF] bg-white disabled:opacity-30 hover:border-[#B8A77A] transition-colors"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M15 18l-6-6 6-6" stroke="#1A1C19" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        {Array.from({ length: pages }, (_, i) => (
-          <button
-            key={i}
-            onClick={() => onPage(i)}
-            className={[
-              "w-8 h-8 rounded-[6px] font-['Lato',sans-serif] font-bold text-[13px] border transition-colors",
-              i === page
-                ? 'bg-[#1A1C19] border-[#1A1C19] text-white'
-                : 'bg-white border-[#D5D5CF] text-[#1A1C19] hover:border-[#B8A77A]',
-            ].join(' ')}
-          >
-            {i + 1}
-          </button>
-        ))}
-        <button
-          onClick={() => onPage(page + 1)}
-          disabled={page === pages - 1}
-          aria-label="Next page"
-          className="w-8 h-8 flex items-center justify-center rounded-[6px] border border-[#D5D5CF] bg-white disabled:opacity-30 hover:border-[#B8A77A] transition-colors"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M9 18l6-6-6-6" stroke="#1A1C19" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      </div>
-    </div>
-  )
-}
-
-// ─── Evidence page ────────────────────────────────────────────────────────────
-
-function useSupervisorEvidence(jobId: string | undefined, user: ReturnType<typeof useApp>['user']) {
-  const [logs, setLogs] = useState<EvidenceLog[]>([])
-  const [loading, setLoading] = useState(true)
+function useShiftCompletion(jobId: string | undefined, user: ReturnType<typeof useApp>['user']) {
   const [completion, setCompletion] = useState<CleanerCompletion[]>([])
 
   const loadCompletion = useCallback(async () => {
@@ -413,74 +350,7 @@ function useSupervisorEvidence(jobId: string | undefined, user: ReturnType<typeo
 
   useEffect(() => { if (user) loadCompletion() }, [user, loadCompletion])
 
-  const load = useCallback(async (silent = false) => {
-    if (!user) return
-    if (!silent) setLoading(true)
-
-    let query = supabase
-      .from('cleaning_logs')
-      .select(`
-        id, job_id, created_at, note, note_translated, status,
-        jobs!cleaning_logs_job_id_fkey ( company_id ),
-        profiles!cleaning_logs_cleaner_id_fkey ( full_name, display_id ),
-        job_zones ( zone_name ),
-        evidence_files ( public_url, file_type, purged_at ),
-        feedback_comments ( status, comment )
-      `)
-      .order('created_at', { ascending: false })
-
-    if (jobId) {
-      query = query.eq('job_id', jobId)
-    } else {
-      query = query.eq('status', 'pending')
-    }
-
-    const { data } = await query
-
-    if (data) {
-      const mapped: EvidenceLog[] = (data as unknown as {
-        id: string
-        job_id: string
-        created_at: string
-        note: string | null
-        note_translated: string | null
-        status: string
-        jobs: { company_id: string } | null
-        profiles: { full_name: string; display_id: string } | null
-        job_zones: { zone_name: string } | null
-        evidence_files: EvidenceFileRow[]
-        feedback_comments: { status: string; comment: string }[]
-      }[]).map((r) => ({
-        id: r.id,
-        job_id: r.job_id,
-        company_id: r.jobs?.company_id ?? '',
-        created_at: r.created_at,
-        note: r.note,
-        note_translated: r.note_translated,
-        status: r.status,
-        cleaner_name: r.profiles?.full_name ?? 'Unknown',
-        cleaner_display_id: r.profiles?.display_id ?? '',
-        zone_name: r.job_zones?.zone_name ?? 'Unknown Zone',
-        media: (r.evidence_files ?? []).map(evidenceMedia),
-        existing_feedback: r.feedback_comments?.[0] ?? null,
-      }))
-      setLogs(mapped)
-    }
-    setLoading(false)
-  }, [user, jobId])
-
-  useEffect(() => { if (user) load() }, [load, user])
-
-  useEffect(() => {
-    if (!user) return
-    const channel = supabase
-      .channel('supervisor-evidence')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cleaning_logs' }, () => load(true))
-      .subscribe()
-    return () => { void supabase.removeChannel(channel) }
-  }, [user, load])
-
-  return { logs, loading, completion }
+  return completion
 }
 
 /** Evidence review page — shows cleaning log tickets for a job or all pending. */
@@ -491,25 +361,17 @@ export function Evidence() {
   const t = useTranslation()
   const isDesktop = useIsDesktop()
   const pageRef = useRef<HTMLDivElement>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const { logs, loading, completion } = useSupervisorEvidence(jobId, user)
-  const [page, setPage] = useState(0)
+  const { logs, loading, error, reload, holdFeedbackRefresh } = useSupervisorEvidenceLogs(jobId, user?.id)
+  const completion = useShiftCompletion(jobId, user)
   const [markedIds, setMarkedIds] = useState<Set<string>>(new Set())
-
-  useEffect(() => { setPage(0) }, [logs.length])
 
   useGSAP(() => {
     if (!pageRef.current) return
     gsap.from(pageRef.current, { opacity: 0, y: 18, duration: 0.45, ease: 'power2.out' })
   }, { dependencies: [] })
 
-  useGSAP(() => {
-    if (loading) return
-    gsap.from('.evidence-ticket', { y: 10, duration: 0.25, stagger: 0.04, ease: 'power3.out' })
-  }, { scope: containerRef, dependencies: [loading, page] })
-
   const content = (
-    <div ref={containerRef}>
+    <div>
       {completion.length > 0 && (
         <div className="flex flex-col gap-3 mb-5">
           {completion.map((entry) => (
@@ -524,26 +386,36 @@ export function Evidence() {
           ))}
         </div>
       )}
-      {loading ? (
-        <div className="flex flex-col gap-4">
+      {error && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D0CFCA] bg-white p-3 text-sm text-[#BA1A1A]">
+          <p>{t('sv_evidence_load_failed')}</p>
+          <button type="button" onClick={() => void reload()}
+            className="min-h-10 rounded-lg border border-[#D0CFCA] px-3 font-bold text-[#1A1C19] hover:bg-[#F4F4EE]">
+            {t('retry')}
+          </button>
+        </div>
+      )}
+      {loading && (
+        <div className="space-y-3" aria-busy="true">
           {[1, 2].map((i) => (
-            <div key={i} className="h-[320px] bg-white border border-[#D0CFCA] rounded-[12px] animate-pulse" />
+            <div key={i} className="flex min-h-12 items-center gap-3 rounded-xl border border-[#D0CFCA] bg-white px-3 animate-pulse">
+              <span className="size-7 rounded-full bg-[#E3E3DD]" />
+              <span className="h-3 w-24 rounded bg-[#E3E3DD]" />
+              <span className="ml-auto h-3 w-12 rounded bg-[#E3E3DD]" />
+            </div>
           ))}
         </div>
-      ) : logs.length === 0 ? (
+      )}
+      {!loading && !error && logs.length === 0 && (
         <div className="bg-white border border-[#D0CFCA] rounded-[12px] p-10 flex flex-col items-center gap-2 text-center">
           <p className="font-['Poppins',sans-serif] font-semibold text-base text-[#1A1C19]">{t('sv_no_submissions')}</p>
           <p className="font-['Lato',sans-serif] text-sm text-[#737874]">{t('sv_no_submissions_body')}</p>
         </div>
-      ) : (
-        <>
-          <div className="flex flex-col gap-5">
-            {logs.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((log) => (
-              <EvidenceTicket key={log.id} log={log} supervisorId={user!.id} />
-            ))}
-          </div>
-          <Pager total={logs.length} page={page} onPage={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
-        </>
+      )}
+      {user && (
+        <EvidenceGroups key={`${user.id}/${jobId ?? ''}`} logs={logs} jobView={!!jobId}
+          renderTicket={(log) => <EvidenceTicket log={log} supervisorId={user.id}
+            holdFeedbackRefresh={holdFeedbackRefresh} onReviewed={() => void reload()} />} />
       )}
     </div>
   )
@@ -581,7 +453,7 @@ export function Evidence() {
   }
 
   return (
-    <div className="fixed inset-0 bg-[#F4F4EE] overflow-y-auto">
+    <div data-evidence-scroll className="fixed inset-0 bg-[#F4F4EE] overflow-y-auto">
       <div ref={pageRef} className="w-full max-w-[480px] mx-auto px-6 pb-[100px]">
         <div className="flex items-center gap-3 pt-10 pb-5">
           <button onClick={() => navigate(-1)} aria-label="Go back" className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#E3E3DD] transition-colors shrink-0">
