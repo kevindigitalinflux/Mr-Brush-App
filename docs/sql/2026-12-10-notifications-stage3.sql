@@ -9,7 +9,8 @@ alter table public.recurring_schedules
     (start_time is null and end_time is null) or
     (start_time is not null and end_time is not null and end_time > start_time and end_time < time '24:00')
   );
-grant update (start_time, end_time) on public.recurring_schedules to authenticated;
+-- recurring_schedules uses column-level grants: the screen must be able to READ the new columns too.
+grant select (start_time, end_time), update (start_time, end_time) on public.recurring_schedules to authenticated;
 
 -- A schedule-only shift counts until a materialized assignment is deliberately cancelled.
 -- A cancelled job or deleted zone counts as materialized evidence for that cleaner.
@@ -555,6 +556,6 @@ commit;
 --   public.supervisor_job_shift_starts(uuid), public.my_shifts_today(), public.my_upcoming_shifts(),
 --   public.start_my_shift(uuid, timestamptz, date), public.shift_start_window(timestamptz, timestamptz), public.scheduled_shifts(date);
 -- drop table public.shift_starts;
--- revoke update (start_time, end_time) on public.recurring_schedules from authenticated;
+-- revoke select (start_time, end_time), update (start_time, end_time) on public.recurring_schedules from authenticated;
 -- alter table public.recurring_schedules drop column start_time, drop column end_time;
 -- commit;
