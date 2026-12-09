@@ -10,6 +10,7 @@ import {
   MOCK_ISSUES,
   MOCK_CLEANER_RATINGS,
 } from './mockData'
+import { isUnactionedNoPhoto } from '../lib/evidenceGroups'
 
 // ─── Mock realtime channel ────────────────────────────────────────────────────
 
@@ -90,11 +91,20 @@ class MockQueryBuilder {
   private _table: string
   private _isHistorical = false
   private _isSingle     = false
+  private _isPendingEvidence = false
+  private _countOnly = false
 
   constructor(table: string) { this._table = table }
 
-  select(_cols?: string): this { return this }
+  select(_cols?: string, options?: { count?: 'exact'; head?: boolean }): this {
+    this._countOnly = options?.count === 'exact' && options?.head === true
+    return this
+  }
   eq(_col: string, _val: unknown): this { return this }
+  or(filters: string): this {
+    this._isPendingEvidence = this._table === 'cleaning_logs' && filters.includes('status.eq.pending')
+    return this
+  }
   neq(_col: string, _val: unknown): this { return this }
   in(_col: string, _vals: unknown[]): this { return this }
   gt(_col: string, _val: unknown): this { return this }
@@ -102,6 +112,7 @@ class MockQueryBuilder {
   lte(_col: string, _val: unknown): this { return this }
   order(_col: string, _opts?: Record<string, unknown>): this { return this }
   limit(_n: number): this { return this }
+  abortSignal(): this { return this }
 
   single(): this {
     this._isSingle = true
@@ -124,14 +135,15 @@ class MockQueryBuilder {
   }
 
   then<T>(
-    onfulfilled: (val: { data: unknown; error: null }) => T,
+    onfulfilled: (val: { data: unknown; error: null; count: number | null }) => T,
     _onrejected?: ((reason: unknown) => T) | null,
   ): Promise<T> {
     const raw  = this._resolve()
+    const count = this._countOnly && Array.isArray(raw) ? raw.length : null
     const data = this._isSingle
       ? (Array.isArray(raw) ? (raw[0] ?? null) : raw)
       : raw
-    return Promise.resolve({ data, error: null }).then(onfulfilled)
+    return Promise.resolve({ data: this._countOnly ? null : data, error: null, count }).then(onfulfilled)
   }
 
   private _resolve(): unknown {
@@ -140,7 +152,11 @@ class MockQueryBuilder {
       case 'job_zones':                  return getMockJobZones()
       case 'facilities':                 return MOCK_FACILITIES
       case 'profiles':                   return MOCK_PROFILES
-      case 'cleaning_logs':              return MOCK_CLEANING_LOGS
+      case 'cleaning_logs':              return this._isPendingEvidence
+        ? MOCK_CLEANING_LOGS.filter((log) => log.status === 'pending' || isUnactionedNoPhoto(
+            log.status, log.job_zones.status, log.feedback_comments.length, log.evidence_files.length,
+          ))
+        : MOCK_CLEANING_LOGS
       case 'supervisor_notifications':   return MOCK_SUPERVISOR_NOTIFICATIONS
       case 'issues':                     return MOCK_ISSUES
       case 'cleaner_ratings':            return MOCK_CLEANER_RATINGS

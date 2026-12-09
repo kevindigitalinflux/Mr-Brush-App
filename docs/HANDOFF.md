@@ -528,3 +528,10 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Installed app launch: signed-out people see the animation (then language, then login); signed-in staff and offline launches go straight to Home (verified: 0.4 s). Merged `5bea379`, rollback tag `pre-icon-splash-20261209`.
 - Brief for Codex: `docs/briefs/2026-12-09-approvals-by-cleaner.md` (Pending Approvals and Job Evidence grouped by cleaner in collapsible blocks; also surfaces unactioned no-photo reports).
 - Next: notifications stage 2 (complaints, reclean, evening and payroll reminders, email).
+
+## 2026-12-09 (Codex): Pending Approvals by cleaner ready for review
+
+- Branch `feature/approvals-by-cleaner`, worktree `C:/Users/kevin/Projects/mr-brush-app-approvals`, based on `d270371`. Both evidence routes use the facility screen's collapsible header with cached staff photos or initials. Groups keep their expansion state and five-card pages when other cleaners' rows change. The longest waiting submission determines group order.
+- WF-5 inserts the `needs_attention` log before it sets the zone to `flagged_no_photo`. An unactioned report must have both states, no feedback and no evidence files. The queue also rechecks shortly after the insert. Supervisor feedback creates a feedback row and sets the log to `approved` or `reclean_requested`. WF-11 sends the feedback notification. WF-12 updates the feedback acknowledgement. The Dashboard counts the same pending queue and links to it even at zero.
+- TypeScript, 68 unit tests, production build and mocked iPhone 13 WebKit and Pixel 7 Chromium checks passed. Changed-file ESLint has only inherited findings. Screenshots are in `approvals-by-cleaner-screenshots.local` in the worktree.
+- Live PostgREST, Realtime publication, Storage permissions and physical phones were outside the checks. No SQL was run. No live application services were contacted. Claude's review and Kevin's approval are pending.
