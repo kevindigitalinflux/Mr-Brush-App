@@ -80,7 +80,8 @@ export async function exerciseNotificationPrompt(browser, device, engine, fixtur
       await shot(page, language + '-connected')
       if (language === 'en') {
         await button(page, 'Send me a test').click()
-        await popup(page).getByText(/Test accepted by the notification service/).waitFor()
+        // Once the test is on its way the prompt closes by itself so it cannot confuse anyone.
+        await popup(page).waitFor({ state: 'detached' })
       }
       await page.reload()
       await pause(450)
