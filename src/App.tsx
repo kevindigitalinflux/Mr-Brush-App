@@ -134,7 +134,8 @@ function AppLaunch() {
   const { isOnline, sessionChecked, user } = useApp()
   if (isInstalledApp() || !isOnline) {
     if (!sessionChecked) return null
-    return <Navigate to={user ? getRouteForRole(user.role) : '/login'} replace />
+    // Signed-in staff go straight to work, and offline launches never wait for the animation.
+    if (user || !isOnline) return <Navigate to={user ? getRouteForRole(user.role) : '/login'} replace />
   }
   return <SplashScreen />
 }
