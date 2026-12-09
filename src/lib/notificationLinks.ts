@@ -13,8 +13,13 @@ export function notificationMetadata(value: unknown): Record<string, unknown> | 
 /** Only returns approved in-app destinations. */
 export function notificationLink(value: unknown, role: 'cleaner' | 'supervisor') {
   const metadata = notificationMetadata(value)
-  if (role === 'cleaner') return metadata?.type === 'evening' && metadata.url === '/cleaner/home' ? '/cleaner/home' : null
+  if (role === 'cleaner') return (metadata?.type === 'evening' || metadata?.type === 'shift_nudge')
+    && metadata.url === '/cleaner/home' ? '/cleaner/home' : null
   if (metadata?.type === 'complaint' && metadata.url === '/supervisor/issues') return '/supervisor/issues'
   if (metadata?.type === 'payroll' && metadata.url === '/supervisor/pay-records') return '/supervisor/pay-records'
+  if (metadata?.url === '/supervisor/jobs' && (
+    metadata.type === 'shift_summary' || metadata.type === 'shift_not_started'
+    || metadata.type === 'shift_finished' || metadata.type === 'shift_unfinished'
+  )) return '/supervisor/jobs'
   return null
 }

@@ -90,6 +90,18 @@ async function exercise(engine, profile, label, options) {
     assert.equal((await run('click', { tag: 'mr-brush-payroll' })).clicks.at(-1), origin + '/supervisor/pay-records')
     await run('push', { ...push, url: undefined })
     assert.equal((await run('click', { tag: 'mr-brush-complaint' })).clicks.at(-1), origin + '/supervisor/dashboard')
+    const result = { ...push, kind: 'shift_finished', url: '/supervisor/jobs',
+      eventId: '00000000-0000-4000-8000-000000000001', title: 'Fixture shift complete' }
+    const separate = { ...result, eventId: '00000000-0000-4000-8000-000000000002' }
+    await run('push', result)
+    await run('push', separate)
+    const twoResults = await run('push', { ...result, title: 'Fixture repeat' })
+    const results = twoResults.shown.filter((item) => item.data.kind === 'shift_finished')
+    assert.equal(results.length, 2)
+    assert.equal(results.find((item) => item.tag.endsWith(result.eventId)).title, 'Fixture repeat')
+    assert.equal((await run('click', { tag: results[0].tag })).clicks.at(-1), origin + '/supervisor/jobs')
+    const unsafe = await run('push', { ...result, role: 'cleaner', title: 'Wrong role' })
+    assert(!unsafe.shown.some((item) => item.title === 'Wrong role'))
     const cleaner = 'fixture-cleaner'
     await send({ type: 'MR_BRUSH_PUSH_DEVICE', action: 'clear', owner })
     await bind(cleaner)
@@ -97,6 +109,8 @@ async function exercise(engine, profile, label, options) {
     await run('push', { kind: 'reclean', owner: cleaner, role: 'cleaner',
       url: '/cleaner/notifications', title: 'Fixture request', body: 'Fixture note' })
     assert.equal((await run('click', { tag: 'mr-brush-reclean' })).clicks.at(-1), origin + '/cleaner/notifications')
+    await run('push', { ...result, kind: 'shift_nudge', owner: cleaner, role: 'cleaner', url: '/cleaner/home' })
+    assert.equal((await run('click', { tag: 'mr-brush-shift_nudge-' + result.eventId })).clicks.at(-1), origin + '/cleaner/home')
     await run('push', { kind: 'test', owner: cleaner, path: '/cleaner/profile', title: 'Test', body: 'Fixture' })
     const receipt = await send({ type: 'MR_BRUSH_PUSH_DEVICE', action: 'read', owner: cleaner })
     assert.equal(receipt.binding.received, true)

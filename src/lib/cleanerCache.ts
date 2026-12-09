@@ -1,3 +1,5 @@
+import type { TodayShift } from './shiftTiming'
+
 export type CleanerIdentity = {
   id: string
   company_id: string
@@ -71,6 +73,20 @@ export function createCleanerCache(store: Store, lock: Lock = (operation) => ope
           if (job) return job
         }
         return null
+      })
+    },
+    shifts(userId: string, date: string) {
+      return serial(async () => (await getOwner())?.id === userId
+        ? store.getItem<TodayShift[]>(`timed-shifts/${userId}/${date}`) : null)
+    },
+    saveShifts(userId: string, today: string, shifts: TodayShift[], dates = [today]) {
+      return serial(async () => {
+        if ((await getOwner())?.id !== userId) return
+        const prefix = `timed-shifts/${userId}/`
+        for (const key of await store.keys()) {
+          if (key.startsWith(prefix) && key < prefix + today) await store.removeItem(key)
+        }
+        for (const date of dates) await store.setItem(prefix + date, shifts.filter((shift) => shift.shift_date === date))
       })
     },
     zoneTitles(userId: string, companyId: string, language: string) {

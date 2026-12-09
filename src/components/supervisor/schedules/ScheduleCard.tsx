@@ -7,6 +7,7 @@ import { formatAssignmentPeriod, scheduleStatus, type RecurringScheduleData } fr
 import type { Cleaner } from '../../../pages/supervisor/Jobs'
 import { ScheduleAssignments } from './ScheduleAssignments'
 import { ScheduleNameForm } from './ScheduleForms'
+import { ScheduleTimeForm } from './ScheduleTimeForm'
 import { ScheduleZones } from './ScheduleZones'
 import { scheduleButton } from './styles'
 
@@ -56,6 +57,11 @@ export function ScheduleCard({ schedule, facilityId, cleaners, today, reload, on
               )
             }) : t('sv_schedule_unassigned')}
           </span>
+          <span className="mt-1 block text-sm text-[#434B4D]">
+            {schedule.start_time && schedule.end_time
+              ? t('shift_time_range').replace('{start}', schedule.start_time.slice(0, 5)).replace('{end}', schedule.end_time.slice(0, 5))
+              : t('shift_times_hint')}
+          </span>
           <span className={`mt-2 inline-block rounded-full px-2 py-1 text-xs font-semibold ${chip}`}>
             {t(`sv_schedule_status_${status}`)}
           </span>
@@ -92,6 +98,7 @@ export function ScheduleCard({ schedule, facilityId, cleaners, today, reload, on
                 </div>
               </div>
             )}
+            <ScheduleTimeForm key={`${schedule.start_time}/${schedule.end_time}`} schedule={schedule} reload={reload} />
             <ScheduleZones facilityId={facilityId} schedule={schedule} reload={reload} onOrder={onOrder} />
             <ScheduleAssignments schedule={schedule} cleaners={cleaners} today={today} reload={reload} />
           </div>

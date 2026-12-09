@@ -1,4 +1,6 @@
-export type NotificationKind = 'complaint' | 'reclean' | 'evening' | 'payroll'
+import { eveningShiftSites, isShiftKind, renderShiftAlert, type ShiftKind } from './shiftCopy.ts'
+
+export type NotificationKind = 'complaint' | 'reclean' | 'evening' | 'payroll' | ShiftKind
 export type NotificationParams = Record<string, unknown>
 
 const copy = {
@@ -38,13 +40,14 @@ function shortText(value: unknown, limit: number, fallback: string) {
 
 export function renderNotification(kind: NotificationKind, params: NotificationParams, preferred: string | null) {
   const language = preferred === 'es' || preferred === 'pt' ? preferred : 'en'
+  if (isShiftKind(kind)) return renderShiftAlert(kind, params, language)
   const words = copy[language]
   const facility = shortText(params.facility, 180, words.facility)
   let text: string[]
   switch (kind) {
     case 'complaint': text = words.complaint(facility, shortText(params.title, 80, words.complaintTitle)); break
     case 'reclean': text = words.reclean(facility, shortText(params.zone, 100, words.zone)); break
-    case 'evening': text = words.evening(facility); break
+    case 'evening': text = words.evening(eveningShiftSites(language, params.sites, facility)); break
     case 'payroll': {
       const month = typeof params.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : null
       const count = params.count

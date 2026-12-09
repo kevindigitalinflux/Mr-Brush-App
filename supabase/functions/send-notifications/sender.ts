@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { renderNotification, type NotificationKind, type NotificationParams } from './copy.ts'
+import { isShiftKind } from './shiftCopy.ts'
 
 export interface ClaimedNotification {
   id: string
@@ -46,7 +47,9 @@ async function sendClaim(sender: Sender, claim: ClaimedNotification) {
     const item = await sender.prepare(claim)
     if (!item) return
     const message = renderNotification(item.kind, item.params, item.language)
-    if (item.kind === 'evening' || item.kind === 'payroll') await sender.recordReminder(claim, message)
+    if (item.kind === 'evening' || item.kind === 'payroll' || isShiftKind(item.kind)) {
+      await sender.recordReminder(claim, message)
+    }
     attempted = true
     const push = await sender.push(claim, item, message)
     if (push === null) return

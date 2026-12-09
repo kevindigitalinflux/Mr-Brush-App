@@ -30,6 +30,27 @@ test('saved work is keyed by cleaner and date, with empty dates saved explicitly
   assert.equal(await cache.job('b', job.id, [date]), null)
 })
 
+test('timed shifts stay scoped to the cleaner and date and clear on sign-out', async () => {
+  const { cache } = fixture()
+  await cache.activate(cleaner('a'))
+  const shift = { schedule_id: 'fixture', facility_name: 'Fixture Site', shift_date: date,
+    start_at: date + 'T06:30:00Z', end_at: date + 'T14:30:00Z',
+    started_at: null, reported_at: null, can_start: true }
+  await cache.saveShifts('a', date, [shift])
+  await cache.saveShifts('a', date, [{ ...shift, shift_date: '2026-12-05' }], ['2026-12-05', '2026-12-06'])
+  await cache.saveShifts('a', date, [shift])
+  await cache.saveDays('a', [date], [job])
+  assert.deepEqual(await cache.shifts('a', date), [shift])
+  assert.equal(await cache.shifts('b', date), null)
+  assert.equal((await cache.shifts('a', '2026-12-05'))?.length, 1)
+  assert.deepEqual(await cache.shifts('a', '2026-12-06'), [])
+  await cache.activate(null)
+  await cache.saveShifts('a', date, [shift])
+  await cache.activate(cleaner('b'))
+  assert.equal(await cache.shifts('b', date), null)
+  assert.equal(await cache.shifts('a', date), null)
+})
+
 test('sign-out and account switches clear work and reject late writes from the old owner', async () => {
   const { cache, values } = fixture()
   await cache.activate(cleaner('a'))

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { supabase } from '../../lib/supabase'
@@ -110,11 +110,11 @@ function NotifCard({ notif, onRead }: { notif: Notif; onRead: (id: string) => vo
           </svg>
         </button>
       )}
-      {linked === '/supervisor/pay-records' && (
+      {(linked === '/supervisor/pay-records' || linked === '/supervisor/jobs') && (
         <button type="button"
           onClick={(event) => { event.stopPropagation(); handleClick(); navigate(linked) }}
           className="self-start font-['Lato',sans-serif] font-semibold text-[12px] text-[#B8A77A] hover:text-[#8B7A5A]">
-          {t('notif_view_pay_records')}
+          {t(linked === '/supervisor/jobs' ? 'notif_view_shifts' : 'notif_view_pay_records')}
         </button>
       )}
     </div>
@@ -126,36 +126,40 @@ function NotifCard({ notif, onRead }: { notif: Notif; onRead: (id: string) => vo
 /** Supervisor notification feed — system and client alerts. */
 export function SupervisorNotifications() {
   const { user } = useApp()
+  return <NotificationsForUser key={user?.id} userId={user?.id} />
+}
+
+function NotificationsForUser({ userId }: { userId?: string }) {
   const navigate = useNavigate()
   const containerRef = useRef<HTMLDivElement>(null)
   const [notifs, setNotifs] = useState<Notif[]>([])
   const [loading, setLoading] = useState(true)
 
-  const load = useCallback(async (silent = false) => {
-    if (!user) return
-    if (!silent) setLoading(true)
-    const { data } = await supabase
-      .from('notifications')
-      .select('id, title, message, is_read, created_at, metadata')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .limit(50)
-
-    setNotifs((data ?? []) as Notif[])
-    setLoading(false)
-  }, [user])
-
-  useEffect(() => { if (user) load() }, [load, user])
-
-  // Realtime — refresh on any notification insert/update
   useEffect(() => {
-    if (!user) return
+    if (!userId) return
+    const feedOwner = userId
+    let request = 0
+    function load() {
+      const sequence = ++request
+      void supabase.from('notifications')
+        .select('id, title, message, is_read, created_at, metadata')
+        .eq('user_id', feedOwner)
+        .order('created_at', { ascending: false })
+        .limit(50)
+        .then(({ data }) => {
+          if (sequence !== request) return
+          setNotifs((data ?? []) as Notif[])
+          setLoading(false)
+        })
+    }
+    load()
+    // Realtime refreshes the same feed on a notification insert or update.
     const channel = supabase
       .channel('sv-notifications')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => load(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, load)
       .subscribe()
-    return () => { void supabase.removeChannel(channel) }
-  }, [user, load])
+    return () => { request++; void supabase.removeChannel(channel) }
+  }, [userId])
 
   async function markRead(id: string) {
     await supabase.from('notifications').update({ is_read: true }).eq('id', id)

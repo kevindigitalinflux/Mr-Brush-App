@@ -19,6 +19,8 @@ export type RecurringScheduleData = {
   id: string
   name: string
   active: boolean
+  start_time: string | null
+  end_time: string | null
   recurring_zone_rules: ScheduleRule[]
   recurring_schedule_assignments: ScheduleAssignment[]
 }

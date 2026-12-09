@@ -80,6 +80,11 @@ const pushRoutes = {
   reclean: { role: 'cleaner', path: '/cleaner/notifications' },
   evening: { role: 'cleaner', path: '/cleaner/home' },
   payroll: { role: 'supervisor', path: '/supervisor/pay-records' },
+  shift_summary: { role: 'supervisor', path: '/supervisor/jobs', perEvent: true },
+  shift_nudge: { role: 'cleaner', path: '/cleaner/home', perEvent: true },
+  shift_not_started: { role: 'supervisor', path: '/supervisor/jobs', perEvent: true },
+  shift_finished: { role: 'supervisor', path: '/supervisor/jobs', perEvent: true },
+  shift_unfinished: { role: 'supervisor', path: '/supervisor/jobs', perEvent: true },
 }
 const pushHomes = { cleaner: '/cleaner/home', supervisor: '/supervisor/dashboard' }
 
@@ -162,8 +167,11 @@ async function presentStaffPush(payload) {
   const binding = await updatePushBinding('read')
   if (binding?.owner !== payload.owner) return
 
+  const eventId = pushRoutes[payload.kind]?.perEvent
+    && typeof payload.eventId === 'string' && /^[0-9a-f-]{36}$/.test(payload.eventId) ? payload.eventId : null
+  const tag = 'mr-brush-' + payload.kind + (eventId ? '-' + eventId : '')
   await globalThis.registration.showNotification(payload.title, {
-    body: payload.body, tag: 'mr-brush-' + payload.kind, icon: '/icon-192.png',
+    body: payload.body, tag, icon: '/icon-192.png',
     data: { path: payload.path, url: payload.url, role: payload.role, owner: payload.owner, kind: payload.kind },
   })
   if (payload.kind !== 'test') {

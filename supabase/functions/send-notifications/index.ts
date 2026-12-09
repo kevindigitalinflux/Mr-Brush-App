@@ -36,7 +36,7 @@ function createSender(db: SupabaseClient): Sender {
       const current = await prepare(claim)
       if (!current) return null
       const payload = { ...renderNotification(current.kind, current.params, current.language),
-        owner: current.recipient_id, kind: current.kind, role: current.role, url: current.url }
+        owner: current.recipient_id, kind: current.kind, role: current.role, url: current.url, eventId: current.id }
       return await Promise.all(devices.map((device) => sendWebPush(db, device, payload, 60, { publicKey, privateKey })
         .catch(() => 'unknown' as const)))
     },

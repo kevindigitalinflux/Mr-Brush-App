@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react'
+import { londonShiftTime } from '../../lib/shiftTiming'
 import { useTranslation } from '../../lib/useTranslation'
 import { CleanerCollapsibleBlock } from './CleanerCollapsibleBlock'
 
 /** Shows a cleaner's zone count and progress even when their list is closed. */
-export function CleanerZoneBlock({ name, photoUrl, unassigned, done, total, expanded, onToggle, children }: {
+export function CleanerZoneBlock({ name, photoUrl, unassigned, done, total, expanded, onToggle, shiftStarts, children }: {
   name: string
   photoUrl?: string
   unassigned: boolean
   done: number
   total: number
+  shiftStarts?: { schedule_id: string; started_at: string | null }[]
   expanded: boolean
   onToggle: () => void
   children: ReactNode
@@ -16,7 +18,12 @@ export function CleanerZoneBlock({ name, photoUrl, unassigned, done, total, expa
   const t = useTranslation()
   return (
     <CleanerCollapsibleBlock name={name} photoUrl={photoUrl} unassigned={unassigned} expanded={expanded} onToggle={onToggle}
-      summary={t('sv_zone_group_progress').replace('{done}', String(done)).replace('{total}', String(total))}>
+      summary={<span className="block max-w-28 text-right">
+        {t('sv_zone_group_progress').replace('{done}', String(done)).replace('{total}', String(total))}
+        {shiftStarts?.map(({ started_at: startedAt, schedule_id: scheduleId }) => <span key={scheduleId} className="block font-bold">
+          {startedAt ? t('shift_sv_started_at').replace('{time}', londonShiftTime(startedAt)) : t('shift_sv_not_started')}
+        </span>)}
+      </span>}>
       {children}
     </CleanerCollapsibleBlock>
   )
