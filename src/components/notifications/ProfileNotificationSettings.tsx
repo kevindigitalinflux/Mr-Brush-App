@@ -5,10 +5,11 @@ import { useTranslation } from '../../lib/useTranslation'
 import { ContactForm } from './ContactForm'
 import { DeviceNotifications } from './DeviceNotifications'
 import { InstallHelp } from './InstallHelp'
+import { NotificationQueueHealth } from './NotificationQueueHealth'
 import { setupButton, setupCard, setupTitle } from './styles'
 
 export function ProfileNotificationSettings({ id }: { id: string }) {
-  const { isOnline } = useApp()
+  const { isOnline, user } = useApp()
   const t = useTranslation()
   const [contact, setContact] = useState<MyContact | null>()
   const [retry, setRetry] = useState(0)
@@ -41,6 +42,7 @@ export function ProfileNotificationSettings({ id }: { id: string }) {
         <h2 className={setupTitle}>{t('setup_push')}</h2>
         <DeviceNotifications id={id} />
       </section>
+      {user?.role === 'supervisor' && <NotificationQueueHealth key={id} id={id} />}
       <section className={setupCard}>
         <h2 className={setupTitle}>{t('setup_install')}</h2>
         <InstallHelp />

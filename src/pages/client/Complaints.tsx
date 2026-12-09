@@ -408,12 +408,6 @@ function NewComplaintModal({
       })
       if (insertErr) throw insertErr
 
-      void supabase.rpc('notify_complaint_event', {
-        p_facility_id: form.facilityId,
-        p_event: 'filed',
-        p_title: form.title.trim(),
-      })
-
       setForm((s) => ({ ...s, submitting: false, success: true }))
       setTimeout(() => { onSubmitted(); onClose() }, 1800)
     } catch {

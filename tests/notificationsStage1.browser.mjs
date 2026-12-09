@@ -35,7 +35,7 @@ globalThis.registration.getNotifications = async () => [];
 globalThis.addEventListener('message', (event) => {
   if (event.data === 'APPLY_APP_UPDATE') event.waitUntil(fetch('/fixture-worker-activated', { method: 'POST' }));
   if (event.data?.type !== 'FIXTURE_PUSH') return;
-  event.waitUntil(presentTestPush(event.data.payload).then(() => event.ports[0].postMessage(true)));
+  event.waitUntil(presentStaffPush(event.data.payload).then(() => event.ports[0].postMessage(true)));
 });
 `
 
@@ -119,6 +119,17 @@ const http = createServer(async (req, res) => {
       if (owner !== boss) return unauthorized()
       return reply([{ id: cleaner, full_name: 'Fixture cleaner', phone, contact_email: email,
         has_photo: false, setup_complete: false, push_verified: false }])
+    }
+    if (path === '/rest/v1/rpc/notification_queue_health') {
+      return reply(owner === boss
+        ? { pending: 1, sending: 0, sent: 2, dropped: 0, failed: 0,
+          oldest_pending_seconds: 180, oldest_due_seconds: 120, last_tick_seconds: 360 }
+        : null)
+    }
+    if (path === '/rest/v1/notifications' && owner === boss && req.method === 'GET') {
+      return reply([{ id: uid(30), title: 'New complaint: Fixture', message: 'New complaint at Fixture site: Fixture',
+        is_read: false, created_at: '2026-12-09T12:00:00Z',
+        metadata: { type: 'complaint', url: '/supervisor/issues' } }])
     }
     if (path === '/rest/v1/rpc/save_push_subscription') {
       if (!owner || owner === client) return unauthorized()
@@ -397,6 +408,8 @@ async function exerciseCleaner(browser, device, engine, prefix) {
     assert.equal(await page.evaluate(() => window.fixtureNotifications.length), 0)
     await page.evaluate(() => localStorage.setItem('fixture-installed', '1'))
     await page.goto(origin + '/')
+    await page.waitForURL('**/language')
+    await button(page, 'Continue').click()
     await page.waitForURL('**/login')
     assert.deepEqual(ignoredPersonalLogs, [])
     assert.deepEqual(failures, [])
@@ -424,7 +437,14 @@ async function exerciseOtherRoles(browser) {
     assert.equal(await page.getByRole('heading', { name: 'Set up your account' }).count(), 0)
     await page.goto(origin + '/supervisor/profile')
     await page.getByText('Could not load your contact details.').waitFor()
+    await page.getByRole('heading', { name: 'Notification queue · last 24 hours' }).waitFor()
+    await page.getByText('The notification scheduler has not run in the last 5 minutes.').waitFor()
     assert.equal(await page.getByRole('heading', { name: 'Set up your account' }).count(), 0)
+    await page.goto(origin + '/supervisor/notifications')
+    await page.getByText('New complaint: Fixture', { exact: true }).waitFor()
+    assert.equal(await page.getByText('New complaint: Fixture', { exact: true }).count(), 1)
+    await button(page, 'View complaint').click()
+    await page.waitForURL('**/supervisor/issues')
     await page.goto(origin + '/supervisor/workers/' + cleaner)
     await page.getByText('Setup not finished', { exact: true }).waitFor()
     await page.getByText('Notifications off', { exact: true }).waitFor()
@@ -446,6 +466,7 @@ async function exerciseOtherRoles(browser) {
     await visitor.page.getByRole('heading', { name: 'Profile' }).waitFor()
     assert.equal(await visitor.page.getByRole('heading', { name: 'Contact details' }).count(), 0)
     assert.equal(await visitor.page.getByRole('heading', { name: 'Notifications on this device' }).count(), 0)
+    assert.equal(await visitor.page.getByRole('heading', { name: 'Notification queue · last 24 hours' }).count(), 0)
   } finally {
     await visitor.ctx.close()
   }

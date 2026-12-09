@@ -75,7 +75,13 @@ globalThis.addEventListener('fetch', (event) => {
   }
 })
 
-const pushTag = 'mr-brush-test'
+const pushRoutes = {
+  complaint: { role: 'supervisor', path: '/supervisor/issues' },
+  reclean: { role: 'cleaner', path: '/cleaner/notifications' },
+  evening: { role: 'cleaner', path: '/cleaner/home' },
+  payroll: { role: 'supervisor', path: '/supervisor/pay-records' },
+}
+const pushHomes = { cleaner: '/cleaner/home', supervisor: '/supervisor/dashboard' }
 
 function updatePushBinding(action, owner) {
   return new Promise((resolve, reject) => {
@@ -114,9 +120,11 @@ function updatePushBinding(action, owner) {
   })
 }
 
-async function closeTestNotifications() {
-  const notifications = await globalThis.registration.getNotifications({ tag: pushTag })
-  notifications.forEach((notification) => notification.close())
+async function closeStaffNotifications(shouldClose = () => true) {
+  const notifications = await globalThis.registration.getNotifications()
+  for (const notification of notifications) {
+    if (notification.tag.startsWith('mr-brush-') && shouldClose(notification.data?.owner)) notification.close()
+  }
 }
 
 globalThis.addEventListener('message', (event) => {
@@ -128,7 +136,8 @@ globalThis.addEventListener('message', (event) => {
   event.waitUntil((async () => {
     try {
       const binding = await updatePushBinding(message.action, message.owner)
-      if (!binding && (message.action === 'clear' || message.action === 'keep')) await closeTestNotifications()
+      if (!binding && (message.action === 'clear' || message.action === 'keep')) await closeStaffNotifications()
+      if (binding && message.action === 'bind') await closeStaffNotifications((owner) => owner !== binding.owner)
       port.postMessage({ ok: true, binding })
     } catch {
       port.postMessage({ ok: false })
@@ -136,21 +145,34 @@ globalThis.addEventListener('message', (event) => {
   })())
 })
 
-const testPaths = new Set(['/cleaner/profile', '/supervisor/profile'])
+function pushDestination(data) {
+  if (data.kind === 'test') {
+    return ['/cleaner/profile', '/supervisor/profile'].includes(data.path) ? data.path : null
+  }
+  if (!Object.hasOwn(pushRoutes, data.kind)) return null
+  const route = pushRoutes[data.kind]
+  if (route.role !== data.role) return null
+  if (data.url === undefined) return pushHomes[route.role]
+  return data.url === route.path ? route.path : null
+}
 
-async function presentTestPush(payload) {
-  if (payload?.kind !== 'test' || !testPaths.has(payload.path)
-    || typeof payload.owner !== 'string' || typeof payload.title !== 'string' || typeof payload.body !== 'string') return
+async function presentStaffPush(payload) {
+  if (!payload || typeof payload.owner !== 'string' || typeof payload.title !== 'string'
+    || typeof payload.body !== 'string' || !pushDestination(payload)) return
   const binding = await updatePushBinding('read')
   if (binding?.owner !== payload.owner) return
 
   await globalThis.registration.showNotification(payload.title, {
-    body: payload.body, tag: pushTag, icon: '/icon-192.png',
-    data: { path: payload.path, owner: payload.owner },
+    body: payload.body, tag: 'mr-brush-' + payload.kind, icon: '/icon-192.png',
+    data: { path: payload.path, url: payload.url, role: payload.role, owner: payload.owner, kind: payload.kind },
   })
+  if (payload.kind !== 'test') {
+    if ((await updatePushBinding('read'))?.owner !== payload.owner) await closeStaffNotifications((owner) => owner === payload.owner)
+    return
+  }
   const receipt = await updatePushBinding('receipt', payload.owner)
   if (receipt?.owner !== payload.owner) {
-    await closeTestNotifications()
+    await closeStaffNotifications((owner) => owner === payload.owner)
     return
   }
   const windows = await globalThis.clients.matchAll({ type: 'window' })
@@ -160,9 +182,9 @@ async function presentTestPush(payload) {
 globalThis.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     try {
-      await presentTestPush(event.data?.json())
+      await presentStaffPush(event.data?.json())
     } catch {
-      console.warn('Could not present the test notification.')
+      console.warn('Could not present the notification.')
     }
   })())
 })
@@ -170,10 +192,12 @@ globalThis.addEventListener('push', (event) => {
 globalThis.addEventListener('notificationclick', (event) => {
   event.notification.close()
   event.waitUntil((async () => {
-    const { path, owner } = event.notification.data ?? {}
-    if (!testPaths.has(path) || typeof owner !== 'string') return
+    const data = event.notification.data ?? {}
+    // Stage 1 test notifications may still be present when the new worker activates.
+    const path = pushDestination(event.notification.tag === 'mr-brush-test' ? { ...data, kind: 'test' } : data)
+    if (!path || typeof data.owner !== 'string') return
     const binding = await updatePushBinding('read')
-    if (binding?.owner !== owner) return
+    if (binding?.owner !== data.owner) return
     const target = new URL(path, globalThis.location.origin).href
     const windows = await globalThis.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const existing = windows.find((client) => client.url === target)

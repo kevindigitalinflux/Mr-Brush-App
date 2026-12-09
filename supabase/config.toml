@@ -7,3 +7,6 @@ verify_jwt = true
 
 [functions.send-test-notification]
 verify_jwt = true
+
+[functions.send-notifications]
+verify_jwt = false

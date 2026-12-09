@@ -7,6 +7,7 @@ import { BottomNav } from '../../components/BottomNav'
 import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { supabase } from '../../lib/supabase'
+import { notificationLink, notificationMetadata } from '../../lib/notificationLinks'
 
 interface Notif {
   id: string
@@ -14,6 +15,29 @@ interface Notif {
   message: string
   is_read: boolean
   created_at: string
+  metadata: unknown
+}
+
+function useCleanerNotifications() {
+  const id = useApp().user?.id
+  const [notifs, setNotifs] = useState<Notif[]>([])
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    if (!id) return
+    const controller = new AbortController()
+    async function load() {
+      const { data, error } = await supabase.from('notifications').select('id, title, message, is_read, created_at, metadata')
+        .eq('user_id', id!).order('created_at', { ascending: false }).abortSignal(controller.signal)
+      if (controller.signal.aborted) return
+      if (!error) setNotifs((data ?? []) as Notif[])
+      setLoading(false)
+    }
+    void load()
+    const channel = supabase.channel('cleaner-notification-feed').on('postgres_changes',
+      { event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + id }, () => { void load() }).subscribe()
+    return () => { controller.abort(); void supabase.removeChannel(channel) }
+  }, [id])
+  return { notifs, setNotifs, loading }
 }
 
 function timeAgo(iso: string, lang: string): string {
@@ -134,22 +158,14 @@ function EmptyState() {
 
 function DesktopNotifications() {
   const t = useTranslation()
-  const { user, language } = useApp()
-  const [notifs, setNotifs] = useState<Notif[]>([])
-  const [loading, setLoading] = useState(true)
+  const navigate = useNavigate()
+  const { language } = useApp()
+  const { notifs, setNotifs, loading } = useCleanerNotifications()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const selected = notifs.find(n => n.id === selectedId) ?? null
-
-  useEffect(() => {
-    if (!user) return
-    void supabase
-      .from('notifications')
-      .select('id, title, message, is_read, created_at')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .then(({ data }) => { setNotifs((data ?? []) as Notif[]); setLoading(false) })
-  }, [user])
+  const destination = selected ? notificationLink(selected.metadata, 'cleaner') : null
+  const recleanDetail = !!selected && notificationMetadata(selected.metadata)?.type === 'reclean'
 
   useGSAP(() => {
     if (loading) return
@@ -198,6 +214,11 @@ function DesktopNotifications() {
               <div className="bg-white border border-[#D0CFCA] rounded-[12px] p-5">
                 <p className="font-['Lato',sans-serif] text-[15px] text-[#1A1C19] leading-[1.7]">{selected.message}</p>
               </div>
+              {(destination || recleanDetail) && <button type="button"
+                className="mt-4 rounded-xl bg-[#2F4A3D] px-4 py-3 font-semibold text-white"
+                onClick={() => navigate(destination ?? '/cleaner/notifications/' + selected.id)}>
+                {t(destination ? 'notif_view_shifts' : 'notif_view_reclean')}
+              </button>}
             </div>
           </div>
         ) : (
@@ -215,20 +236,8 @@ function DesktopNotifications() {
 function MobileNotifications() {
   const navigate = useNavigate()
   const t = useTranslation()
-  const { user } = useApp()
-  const [notifs, setNotifs] = useState<Notif[]>([])
-  const [loading, setLoading] = useState(true)
+  const { notifs, loading } = useCleanerNotifications()
   const containerRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!user) return
-    void supabase
-      .from('notifications')
-      .select('id, title, message, is_read, created_at')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
-      .then(({ data }) => { setNotifs((data ?? []) as Notif[]); setLoading(false) })
-  }, [user])
 
   useGSAP(() => {
     if (loading) return
