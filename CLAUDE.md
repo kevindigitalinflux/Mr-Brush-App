@@ -548,6 +548,8 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 
 ---
 
+> **2026-12-14 addendum:** Supabase is back on the Free plan (Pro tried 12-14, downgraded the same day). Storage 0.534 GB of 1 GB. No dashboard backups on Free: run the monthly backup script `C:/Users/kevin/.claude/scripts/mrbrush-backup.py` (details in `docs/HANDOFF.md`, newest entry) until the first big contract moves us back to Pro. Guide readiness is live on main (`b490383`, tag `pre-guide-readiness-20261214`); supervisors see it for cleaners switched on for the offline guide (C0004, C0005) and a neutral "not switched on yet" for everyone else.
+
 ## Current state (2026-12-08) — read this first; it supersedes "Current Status (as of 2026-08-20)" and every dated update above
 
 Detail and history: `docs/HANDOFF.md` (authoritative, newest at the bottom). Briefs for Codex: `docs/briefs/`. Cover plan: `docs/COVER-AUTOMATION-PLAN.md`. Vault copy of status: `DI Dreamlabs Context Brain/Mr Brush & Co/` (Handoff, Status, Decisions, Log, Backlog).
