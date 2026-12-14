@@ -8,6 +8,7 @@ import { supabase } from '../../lib/supabase'
 import { SupervisorNav } from '../../components/supervisor/SupervisorNav'
 import { SupervisorDesktopSidebar } from '../../components/supervisor/SupervisorDesktopSidebar'
 import { StaffSetup } from '../../components/notifications/StaffSetup'
+import { UpcomingGuideStarts } from '../../components/supervisor/GuideReadinessCards'
 import { GuideEntryCard } from '../../components/guide/GuideEntryCard'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
 import { gsap, useGSAP } from '../../lib/gsap'
@@ -323,6 +324,7 @@ function DesktopDashboard() {
 
           <StaffSetup />
           <GuideEntryCard to="/supervisor/guide" />
+          <UpcomingGuideStarts />
 
           {/* Today's sites */}
           <div>
@@ -429,6 +431,7 @@ function MobileDashboard() {
         </div>
 
         <div className="mb-4 space-y-4"><StaffSetup /><GuideEntryCard to="/supervisor/guide" /></div>
+        <UpcomingGuideStarts className="mb-4" />
 
         <div className="flex items-center justify-between mb-3">
           <h2 className="font-['Poppins',sans-serif] font-semibold text-[18px] text-[#1A1C19]">

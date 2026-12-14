@@ -4,6 +4,7 @@ import { cleanerGuideStore } from './cleanerGuideStorage'
 import { GuideAccessError, readGuidePhotoUrls, readGuideSections } from './facilityGuide'
 import { eachGuidePhoto, readGuidePhotoBytes, verifyGuidePhoto } from './guidePhotoBytes'
 import { guideAccessEnded, guidePhotoPaths } from './guidePolicy'
+import { reportCompleteGuide } from './reportGuideSaved'
 import type { StoredGuide } from './guideStore'
 
 const accessChannel = 'mr-brush-guide-access'
@@ -88,7 +89,9 @@ async function saveGuidePhotos(id: string, revision: string, copy: StoredGuide,
   })
 }
 
-function startRefresh(id: string) {
+type GuideUser = { id: string; role: string; display_id: string }
+
+function startRefresh(id: string, user: GuideUser | null) {
   const controller = new AbortController()
   const { signal } = controller
   const revision = crypto.randomUUID()
@@ -121,20 +124,30 @@ function startRefresh(id: string) {
     return (await cleanerGuideStore.read(id)).copy
   })
   const complete = Promise.all([saved, photos]).then(async ([copy, urls]) => {
-    if (copy && !signal.aborted) await saveGuidePhotos(id, revision, copy, urls, signal)
+    if (!copy || signal.aborted) return null
+    await saveGuidePhotos(id, revision, copy, urls, signal)
+    return copy.sections
   }).catch(() => {
     if (!signal.aborted) console.warn('Could not refresh the offline guide.')
+    return null
   }).finally(() => {
     if (refreshes.get(id)?.controller === controller) refreshes.delete(id)
   })
+  if (user?.id === id) {
+    void complete.then(async (expected) => {
+      if (expected) await reportCompleteGuide(user, expected, readCheckedGuide, signal)
+    }).catch((error) => {
+      if (!signal.aborted) console.warn('Could not verify the saved guide for reporting.', error instanceof Error ? error.name : 'Unknown error')
+    })
+  }
   return { controller, sections, photos, complete }
 }
 
 /** Shares online reads and resumable downloads during navigation between cleaner screens. */
-export function refreshCleanerGuide(id: string) {
+export function refreshCleanerGuide(id: string, user: GuideUser | null) {
   const active = refreshes.get(id)
   if (active) return active
-  const refresh = startRefresh(id)
+  const refresh = startRefresh(id, user)
   refreshes.set(id, refresh)
   return refresh
 }
