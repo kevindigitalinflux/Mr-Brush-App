@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdir, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { chromium, devices, webkit } from 'playwright'
 import { londonTodayString } from '../src/lib/dateRange.ts'
 import { exerciseNotificationPrompt } from './notificationPrompt.browser.mjs'
@@ -10,6 +12,7 @@ const origin = 'http://127.0.0.1:4263'
 const site = 'dist/notification-fixture'
 const screenshots = 'notifications-stage1-screenshots.local'
 const promptOnly = process.argv.includes('--prompt')
+const cleanerContactOnly = process.argv.includes('--cleaner-contact')
 const uid = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 const users = { [uid(1)]: 'cleaner', [uid(2)]: 'supervisor', [uid(3)]: 'client' }
 const cleaner = uid(1), boss = uid(2), client = uid(3)
@@ -113,6 +116,12 @@ const http = createServer(async (req, res) => {
     if (path === '/rest/v1/rpc/save_my_contact') {
       if (!owner || owner === client) return unauthorized()
       const input = await data()
+      if (cleanerContactOnly) {
+        assert.deepEqual(input, { p_phone: phone, p_email: null })
+        assert.equal(owner, cleaner)
+        contacts[owner] = { phone, contact_email: null, has_photo: false, setup_complete: true }
+        return reply(null)
+      }
       assert.deepEqual(input, { p_phone: phone, p_email: email })
       if (saveFailure) {
         saveFailure = false
@@ -123,6 +132,7 @@ const http = createServer(async (req, res) => {
     }
     if (path === '/rest/v1/rpc/supervisor_team_setup') {
       if (owner !== boss) return unauthorized()
+      if (cleanerContactOnly) return reply([{ id: cleaner, full_name: 'Fixture cleaner', ...contacts[cleaner], push_verified: false }])
       return reply([{ id: cleaner, full_name: 'Fixture cleaner', phone, contact_email: email,
         has_photo: false, setup_complete: false, push_verified: false }])
     }
@@ -487,40 +497,100 @@ async function exerciseOtherRoles(browser) {
   console.log('Supervisor setup, worker registration and activation, installed launch, scoped team details and read failure; client Profile exclusion.')
 }
 
-try {
-  await mkdir(screenshots, { recursive: true })
-  const results = []
-  for (const [engine, type, model, prefix] of [
-    ['webkit', webkit, 'iPhone 13', 'iphone-13-webkit'],
-    ['chromium', chromium, 'Pixel 7', 'pixel-7-chromium'],
-  ]) {
-    const browser = await type.launch(engine === 'chromium' ? { channel: 'chrome' } : {})
+async function exerciseCleanerContact(browser) {
+  const directory = join(tmpdir(), 'mr-brush-cleaner-contact-screenshots')
+  await mkdir(directory, { recursive: true })
+  for (const width of [390, 1440]) {
+    reset()
+    tutorialSeen = true
+    delete contacts[cleaner]
+    const device = { viewport: { width, height: 900 }, reducedMotion: 'reduce' }
+    const shot = (page, name) => page.screenshot({ path: join(directory, width + '-' + name + '.png'), animations: 'disabled' })
+    const staff = await setup(browser, device, cleaner, { installed: true })
     try {
-      if (promptOnly) {
-        await exerciseNotificationPrompt(browser, devices[model], prefix, {
-          origin, cleaner, boss, client, fakeSession, setup, reset, button,
-          completeContact(id) {
-            contacts[id] = { phone, contact_email: email, has_photo: false, setup_complete: true }
-            tutorialSeen = true
-          },
-          saveMode(mode) { pushSaveMode = mode },
-          readDelay(ms) { deviceReadDelay = ms },
-          saves: () => [...pushSaves],
-          clearServerRow() { subscriptions.delete(endpoint) },
-          logs: () => [...failures],
-        })
-      } else {
-        await exerciseCleaner(browser, devices[model], engine, prefix)
-        if (engine === 'chromium') await exerciseOtherRoles(browser)
-      }
-    } catch (error) {
-      console.error(prefix + ' fixture failed', error, failures)
-      results.push(error)
-    } finally {
-      await browser.close()
-    }
+      const { page } = staff
+      await page.goto(origin + home)
+      const mail = page.getByLabel('Email address', { exact: true })
+      await mail.waitFor()
+      assert.equal(await mail.getAttribute('required'), null)
+      await page.getByText('Add your phone number so the team can reach you about work.', { exact: true }).waitFor()
+      await page.getByText('Optional: we will also email you important alerts', { exact: true }).waitFor()
+      await shot(page, 'cleaner-step-1')
+      await page.getByLabel('Phone number', { exact: true }).fill(phone)
+      await button(page, 'Continue').click()
+      await page.getByText('Step 2 of 5', { exact: true }).waitFor()
+      assert.equal(contacts[cleaner].contact_email, null)
+      await page.goto(origin + home)
+      await button(page, 'Turn on notifications').waitFor()
+      assert.equal(await page.getByRole('heading', { name: 'Set up your account' }).count(), 0)
+      await shot(page, 'phone-only-popup')
+      await page.goto(origin + profilePath)
+      await button(page, 'Save contact details').click()
+      await page.getByText('Contact details saved.', { exact: true }).waitFor()
+    } finally { await staff.ctx.close() }
+
+    const supervisor = await setup(browser, device, boss, { installed: true })
+    try {
+      const { page } = supervisor
+      await page.goto(origin + '/supervisor/dashboard')
+      const mail = page.getByLabel('Email address', { exact: true })
+      await mail.waitFor()
+      assert.notEqual(await mail.getAttribute('required'), null)
+      await page.getByLabel('Phone number', { exact: true }).fill(phone)
+      await button(page, 'Continue').click()
+      await page.getByText('Enter a valid email address.', { exact: true }).waitFor()
+      assert.equal(contacts[boss], undefined)
+      await page.goto(origin + '/supervisor/workers/' + cleaner)
+      const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Contact details' }) })
+      await card.getByText('Not added', { exact: true }).waitFor()
+      assert.equal(await card.getByText('Setup not finished', { exact: true }).count(), 0)
+      await shot(page, 'supervisor-contact-card')
+    } finally { await supervisor.ctx.close() }
   }
-  if (results.length) throw new AggregateError(results, 'Notification browser checks failed')
+  assert.deepEqual(failures, [])
+  console.log('Cleaner contact screenshots: ' + directory)
+}
+
+try {
+  if (cleanerContactOnly) {
+    const executablePath = process.argv.find((arg) => arg.startsWith('--chromium-executable='))?.slice('--chromium-executable='.length)
+    const browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
+    try { await exerciseCleanerContact(browser) } finally { await browser.close() }
+  } else {
+    await mkdir(screenshots, { recursive: true })
+    const results = []
+    for (const [engine, type, model, prefix] of [
+      ['webkit', webkit, 'iPhone 13', 'iphone-13-webkit'],
+      ['chromium', chromium, 'Pixel 7', 'pixel-7-chromium'],
+    ]) {
+      const browser = await type.launch(engine === 'chromium' ? { channel: 'chrome' } : {})
+      try {
+        if (promptOnly) {
+          await exerciseNotificationPrompt(browser, devices[model], prefix, {
+            origin, cleaner, boss, client, fakeSession, setup, reset, button,
+            completeContact(id) {
+              contacts[id] = { phone, contact_email: email, has_photo: false, setup_complete: true }
+              tutorialSeen = true
+            },
+            saveMode(mode) { pushSaveMode = mode },
+            readDelay(ms) { deviceReadDelay = ms },
+            saves: () => [...pushSaves],
+            clearServerRow() { subscriptions.delete(endpoint) },
+            logs: () => [...failures],
+          })
+        } else {
+          await exerciseCleaner(browser, devices[model], engine, prefix)
+          if (engine === 'chromium') await exerciseOtherRoles(browser)
+        }
+      } catch (error) {
+        console.error(prefix + ' fixture failed', error, failures)
+        results.push(error)
+      } finally {
+        await browser.close()
+      }
+    }
+    if (results.length) throw new AggregateError(results, 'Notification browser checks failed')
+  }
 } finally {
   http.closeAllConnections()
   http.close()

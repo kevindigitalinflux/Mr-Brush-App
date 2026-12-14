@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useApp } from '../../context/AppContext'
 import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { saveMyContact, type MyContact } from '../../lib/contactSettings'
 import { normalizeContactEmail, normalizeContactPhone } from '../../lib/notificationSetup'
@@ -11,6 +12,7 @@ export function ContactForm({ contact, onSaved, onLater }: {
   contact: MyContact; onSaved?: () => void; onLater?: () => void
 }) {
   const t = useTranslation()
+  const optionalEmail = useApp().user?.role === 'cleaner'
   const [phone, setPhone] = useState(contact.phone ?? '')
   const [email, setEmail] = useState(contact.contact_email ?? '')
   const [baseline, setBaseline] = useState({ phone, email })
@@ -25,7 +27,7 @@ export function ContactForm({ contact, onSaved, onLater }: {
     const number = normalizeContactPhone(phone)
     const address = normalizeContactEmail(email)
     setSaved(false)
-    if (!number || !address) {
+    if (!number || (!address && (!optionalEmail || email.trim() !== ''))) {
       setMessage(number ? 'setup_email_error' : 'setup_phone_error')
       return
     }
@@ -39,8 +41,8 @@ export function ContactForm({ contact, onSaved, onLater }: {
         return
       }
       setPhone(number)
-      setEmail(address)
-      setBaseline({ phone: number, email: address })
+      setEmail(address ?? '')
+      setBaseline({ phone: number, email: address ?? '' })
       setSaved(true)
       onSaved?.()
     } catch {
@@ -58,9 +60,10 @@ export function ContactForm({ contact, onSaved, onLater }: {
           disabled={busy} onChange={(event) => { setPhone(event.target.value); setSaved(false) }} />
       </label>
       <label className="block text-sm font-bold">{t('setup_email')}
-        <input className={field} type="email" autoComplete="email" value={email} maxLength={254} required
+        <input className={field} type="email" autoComplete="email" value={email} maxLength={254} required={!optionalEmail} aria-describedby={optionalEmail ? 'contact-email-hint' : undefined}
           disabled={busy} onChange={(event) => { setEmail(event.target.value); setSaved(false) }} />
       </label>
+      {optionalEmail && <p id="contact-email-hint" className="text-sm text-[#434B4D]">{t('setup_cleaner_email_optional')}</p>}
       {message && <p role="alert" className="text-sm text-[#BA1A1A]">{t(message)}</p>}
       {saved && <p role="status" className="text-sm text-[#2F4A3D]">{t('setup_saved')}</p>}
       <div className="flex flex-wrap gap-2">

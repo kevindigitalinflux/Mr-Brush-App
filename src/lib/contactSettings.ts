@@ -17,7 +17,7 @@ export async function readMyContact(signal: AbortSignal) {
   }, 3000, signal)
 }
 
-export async function saveMyContact(phone: string, email: string) {
+export async function saveMyContact(phone: string, email: string | null) {
   const { error } = await withNetworkTimeout(async (signal) => supabase.rpc('save_my_contact', {
     p_phone: phone, p_email: email,
   }).abortSignal(signal))

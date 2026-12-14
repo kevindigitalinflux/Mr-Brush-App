@@ -93,7 +93,7 @@ function SetupForUser({ shiftToday, children }: { shiftToday: boolean; children?
         '', '', 'setup_photo', 'setup_install', 'setup_push', 'setup_test_heading',
       ][step])}</h2>
       {step === 1 && <>
-        <p className="text-sm text-[#434B4D]">{t('setup_contact_explainer')}</p>
+        <p className="text-sm text-[#434B4D]">{t(user.role === 'cleaner' ? 'setup_cleaner_contact_explainer' : 'setup_contact_explainer')}</p>
         <ContactForm contact={contact} onSaved={() => setStep(2)} onLater={policy === 'deferrable' ? postpone : undefined} />
       </>}
       {step === 2 && <StaffPhotoEditor companyId={user.company_id} profileId={user.id} name={user.name} onSaved={() => setStep(3)} />}
