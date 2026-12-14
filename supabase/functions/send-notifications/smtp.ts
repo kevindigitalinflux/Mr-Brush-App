@@ -4,8 +4,8 @@ import type { MailResult } from './sender.ts'
 
 const from = 'mrbrushandco@gmail.com'
 
-export async function sendComplaintEmail(
-  password: string | undefined, to: string, subject: string, body: string, id: string,
+export async function sendNotificationEmail(
+  password: string | undefined, to: string, subject: string, body: string, id: string, cleanerCopy = false,
 ): Promise<MailResult> {
   if (!password) return 'unconfigured'
   const transport = nodemailer.createTransport({
@@ -15,7 +15,7 @@ export async function sendComplaintEmail(
   })
   try {
     const result = await transport.sendMail({
-      from, to, subject, text: body + '\n\nhttps://app.mrbrushandco.co.uk/supervisor/issues',
+      from, to, subject, text: body + '\n\nhttps://app.mrbrushandco.co.uk/' + (cleanerCopy ? '' : 'supervisor/issues'),
       messageId: '<' + id + '@mrbrushandco.co.uk>',
       disableFileAccess: true, disableUrlAccess: true,
     })

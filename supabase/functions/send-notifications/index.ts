@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.105.4'
 import { sendWebPush, type PushDevice } from '../_shared/sendWebPush.ts'
 import { runNotificationQueue, validNotifySecret, type Sender, type PreparedNotification, type ClaimedNotification } from './sender.ts'
-import { sendComplaintEmail } from './smtp.ts'
+import { sendNotificationEmail } from './smtp.ts'
 import { renderNotification } from './copy.ts'
 
 function createSender(db: SupabaseClient): Sender {
@@ -41,7 +41,7 @@ function createSender(db: SupabaseClient): Sender {
         .catch(() => 'unknown' as const)))
     },
     email(item, message) {
-      return sendComplaintEmail(Deno.env.get('GMAIL_APP_PASSWORD'), item.email!, message.title, message.body, item.id)
+      return sendNotificationEmail(Deno.env.get('GMAIL_APP_PASSWORD'), item.email!, message.title, message.body, item.id, item.channel === 'email')
     },
     async finish(claim, outcome) {
       const { error } = await db.rpc('finish_notification', {
