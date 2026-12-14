@@ -82,3 +82,20 @@ test('no mail provider call after a prepare-time guard or missing email', async 
     assert.equal(f.outcomes.find((outcome) => outcome.id === 'email')?.status, item ? 'dropped' : undefined)
   }
 })
+
+test('evening reminders default to off and leave the original payroll SQL intact', () => {
+  const baseline = readFileSync(new URL('../docs/sql/2026-12-09-notifications-stage2.sql', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+  const original = baseline.match(/create function public\.enqueue_timed_notifications\([\s\S]*?\$\$;/)?.[0]
+  assert.ok(original)
+  const restored = original.replace('create function', 'create or replace function')
+  const timed = sql.match(/^create or replace function public\.enqueue_timed_notifications\([\s\S]*?\$\$;/m)?.[0]
+  assert.match(sql, /add column evening_reminders_enabled boolean not null default false;/)
+  assert.ok(timed)
+  assert.match(timed, /select \* into strict settings from public\.notification_settings;/)
+  assert.match(timed, /if settings\.evening_reminders_enabled and london_now::time >= time '18:00' and london_now::time < time '19:00' then\n {4}perform public\.enqueue_notification\('evening'/)
+  assert.equal(timed.slice(timed.indexOf('  if london_now::date = payroll_monday')),
+    original.slice(original.indexOf('  if london_now::date = payroll_monday')))
+  const rollback = sql.split('-- Rollback.')[1].replace(/^-- ?/gm, '')
+  assert.ok(rollback.includes(restored))
+  assert.match(rollback, /drop column evening_reminders_enabled;/)
+})

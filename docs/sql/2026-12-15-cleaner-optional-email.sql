@@ -102,6 +102,8 @@ $$;
 alter table public.notification_settings add column cleaner_email_mode text not null default 'always'
   check (cleaner_email_mode in ('off', 'fallback', 'always'));
 
+alter table public.notification_settings add column evening_reminders_enabled boolean not null default false;
+
 create function public.cleaner_email_kind(p_kind text) returns boolean
 language sql immutable set search_path = ''
 as $$ select coalesce(p_kind in ('reclean'), false) $$;
@@ -131,6 +133,38 @@ create trigger notify_cleaner_email_copy after insert on public.notification_que
 
 revoke all on function public.cleaner_email_kind(text), public.enqueue_cleaner_email_copy()
   from public, anon, authenticated, service_role;
+
+create or replace function public.enqueue_timed_notifications(p_when timestamptz) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  settings public.notification_settings%rowtype;
+  london_now timestamp := p_when at time zone 'Europe/London';
+  tomorrow date := london_now::date + 1;
+  month_start date := date_trunc('month', london_now)::date;
+  payroll_monday date := date_trunc('week', month_start + interval '1 month' - interval '1 day')::date;
+begin
+  select * into strict settings from public.notification_settings;
+  if settings.evening_reminders_enabled and london_now::time >= time '18:00' and london_now::time < time '19:00' then
+    perform public.enqueue_notification('evening', shifts.id,
+      jsonb_build_object('shift_date', tomorrow, 'facility', shifts.facilities),
+      'evening:' || shifts.id || ':' || to_char(tomorrow, 'YYYY-MM-DD'), '/cleaner/home', p_when)
+    from (
+      select p.id, public.notification_evening_facilities(p.id, tomorrow) as facilities
+      from public.profiles p where p.role = 'cleaner' and p.is_active
+    ) shifts where shifts.facilities is not null;
+  end if;
+  if london_now::date = payroll_monday and london_now::time >= time '09:00' and london_now::time < time '12:00' then
+    perform public.enqueue_notification('payroll', payroll.id,
+      jsonb_build_object('month', to_char(month_start, 'YYYY-MM'), 'count', payroll.drafts),
+      'payroll:' || to_char(month_start, 'YYYY-MM') || ':' || payroll.id, '/supervisor/pay-records', p_when)
+    from (
+      select p.id, public.notification_payroll_drafts(p.id, month_start) as drafts
+      from public.profiles p where p.role = 'supervisor' and p.is_active
+    ) payroll where payroll.drafts > 0;
+  end if;
+end;
+$$;
 
 create or replace function public.prepare_notification(p_id uuid, p_claim uuid)
 returns jsonb language plpgsql security definer set search_path = ''
@@ -437,6 +471,36 @@ commit;
 -- end;
 -- $$;
 --
+-- create or replace function public.enqueue_timed_notifications(p_when timestamptz) returns void
+-- language plpgsql security definer set search_path = ''
+-- as $$
+-- declare
+--   london_now timestamp := p_when at time zone 'Europe/London';
+--   tomorrow date := london_now::date + 1;
+--   month_start date := date_trunc('month', london_now)::date;
+--   payroll_monday date := date_trunc('week', month_start + interval '1 month' - interval '1 day')::date;
+-- begin
+--   if london_now::time >= time '18:00' and london_now::time < time '19:00' then
+--     perform public.enqueue_notification('evening', shifts.id,
+--       jsonb_build_object('shift_date', tomorrow, 'facility', shifts.facilities),
+--       'evening:' || shifts.id || ':' || to_char(tomorrow, 'YYYY-MM-DD'), '/cleaner/home', p_when)
+--     from (
+--       select p.id, public.notification_evening_facilities(p.id, tomorrow) as facilities
+--       from public.profiles p where p.role = 'cleaner' and p.is_active
+--     ) shifts where shifts.facilities is not null;
+--   end if;
+--   if london_now::date = payroll_monday and london_now::time >= time '09:00' and london_now::time < time '12:00' then
+--     perform public.enqueue_notification('payroll', payroll.id,
+--       jsonb_build_object('month', to_char(month_start, 'YYYY-MM'), 'count', payroll.drafts),
+--       'payroll:' || to_char(month_start, 'YYYY-MM') || ':' || payroll.id, '/supervisor/pay-records', p_when)
+--     from (
+--       select p.id, public.notification_payroll_drafts(p.id, month_start) as drafts
+--       from public.profiles p where p.role = 'supervisor' and p.is_active
+--     ) payroll where payroll.drafts > 0;
+--   end if;
+-- end;
+-- $$;
+--
 -- drop trigger notify_cleaner_email_copy on public.notification_queue;
 --
 -- delete from public.notification_queue where channel = 'email' and public.cleaner_email_kind(kind);
@@ -444,5 +508,6 @@ commit;
 -- drop function public.enqueue_cleaner_email_copy(), public.cleaner_email_kind(text);
 --
 -- alter table public.notification_settings drop column cleaner_email_mode;
+-- alter table public.notification_settings drop column evening_reminders_enabled;
 --
 -- commit;
