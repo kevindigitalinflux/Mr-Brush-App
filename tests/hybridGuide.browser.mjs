@@ -14,6 +14,7 @@ const uid = (number) => '00000000-0000-4000-8000-' + String(number).padStart(12,
 const cleaner = uid(4), other = uid(8), facility = uid(12), supervisor = uid(15), secondCleaner = uid(5)
 const readinessShots = join(tmpdir(), 'mr-brush-guide-readiness-v2')
 const reports = []
+let reportStatus = 200
 let readiness = [], readinessStatus = 200, readinessHold, corruptFirstPhoto = false
 const manifestKey = 'guide/' + cleaner
 const photoKey = (index) => 'photo/' + cleaner + '/' + facility + '/' + index + '.jpg'
@@ -56,6 +57,7 @@ const checkedPhotos = (page) => page.getByText(/Site guide on this phone: 29 of 
 let policyStatus, responseDelay, generation, backendErrors, downloadRequests, rejectFirstPhoto, rejectedPhotos
 function reset() {
   reports.length = 0
+  reportStatus = 200
   corruptFirstPhoto = false
   policyStatus = 200
   responseDelay = 0
@@ -90,7 +92,7 @@ const server = createServer(async (req, res) => {
       const payload = JSON.parse(Buffer.concat(body))
       assert.deepEqual(payload, { p_facility_id: facility })
       reports.push(payload)
-      send(null)
+      send(reportStatus === 200 ? null : { message: 'Fixture report failed' }, reportStatus)
     } else if (path === '/rest/v1/rpc/supervisor_guide_readiness') {
       if (readinessHold) await readinessHold
       send(readinessStatus === 200 ? readiness : { message: 'Fixture readiness unavailable' }, readinessStatus)
@@ -475,23 +477,36 @@ async function verifyReports(browser) {
     await done(28)
     assert.equal(reports.length, 0, 'Failed decode reported')
     corruptFirstPhoto = false
+    reportStatus = 503
+    const failed = page.waitForEvent('console', (message) => message.text().startsWith('Could not report the offline guide save.'))
     await open()
     await done(29)
-    await until(() => reports.length === 1, 'Verified copy did not report')
+    await failed
+    assert.equal(reports.length, 1, 'Verified copy did not attempt to report')
+    assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith('guide-readiness:'))), false)
+    reportStatus = 200
+    await open()
+    await done(29)
+    await until(() => reports.length === 2, 'Failed report did not retry on next open')
+    await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith('guide-readiness:')))
     await open()
     await done(29)
     await delay(350)
-    assert.equal(reports.length, 1, 'Same content exceeded daily limit')
+    assert.equal(reports.length, 2, 'Same content exceeded daily limit')
+    const confirmedReport = () => page.evaluate(() => Object.entries(localStorage)
+      .find(([key]) => key.startsWith('guide-readiness:'))?.[1])
+    const previousReport = await confirmedReport()
     generation = 2
     await open()
-    await until(() => reports.length === 2, 'Updated content did not reset throttle')
+    await until(() => reports.length === 3, 'Updated content did not reset throttle')
+    await until(async () => await confirmedReport() !== previousReport, 'Updated report was not recorded')
     await page.evaluate(() => {
       const key = Object.keys(localStorage).find((entry) => entry.startsWith('guide-readiness:'))
       const attempt = JSON.parse(localStorage.getItem(key))
       localStorage.setItem(key, JSON.stringify({ ...attempt, at: Date.now() - 86_400_000 }))
     })
     await open()
-    await until(() => reports.length === 3, 'Daily report did not resume')
+    await until(() => reports.length === 4, 'Daily report did not resume')
     assert.deepEqual(backendErrors, [])
   } finally { await ctx.close() }
 
@@ -500,7 +515,7 @@ async function verifyReports(browser) {
     await disabled.page.goto(origin + guide)
     await openAll(disabled.page)
     await checkImages(disabled.page, 29, origin)
-    assert.equal(reports.length, 3, 'Cleaner outside rollout reported')
+    assert.equal(reports.length, 4, 'Cleaner outside rollout reported')
     assert.deepEqual(backendErrors, [])
   } finally { await disabled.ctx.close() }
   console.log('Guide readiness report checks passed')

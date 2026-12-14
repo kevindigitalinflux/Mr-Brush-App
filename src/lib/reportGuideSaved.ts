@@ -29,13 +29,11 @@ async function reportFacility(userId: string, facilityId: string, sections: Guid
   async function submit() {
     if (!mayReport(userId, signal) || !await cleanerCache.identity(userId)) return
     if (!mayReport(userId, signal)) return
-    const at = Date.now()
-    if (!shouldReportGuide(readAttempt(key), hash, at)) return
-    // Reserve the attempt before making the call, including when the server fails.
-    localStorage.setItem(key, JSON.stringify({ hash, at }))
+    if (!shouldReportGuide(readAttempt(key), hash, Date.now())) return
     const { error } = await withNetworkTimeout(async (request) =>
       supabase.rpc('report_guide_saved', { p_facility_id: facilityId }).abortSignal(request), undefined, signal)
     if (error) throw new Error('Guide save report failed')
+    localStorage.setItem(key, JSON.stringify({ hash, at: Date.now() }))
   }
 
   if (navigator.locks) await navigator.locks.request(key, submit)
