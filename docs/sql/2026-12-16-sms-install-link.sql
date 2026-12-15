@@ -248,7 +248,13 @@ begin
           (q.status = 'sending' or (q.status = 'failed' and q.last_error = 'send_outcome_unknown')))
       )
     ) then reason := 'already_sent_today';
-    elsif public.sms_daily_usage(sms_day) >= settings.sms_daily_cap then reason := 'sms_daily_cap';
+    elsif (
+      select count(*) from public.notification_queue q where q.channel = 'sms' and q.id <> item.id and (
+        (q.status = 'sent' and (q.sent_at at time zone 'Europe/London')::date = sms_day)
+        or (q.params->>'sms_reserved_day' = to_char(sms_day, 'YYYY-MM-DD') and
+          (q.status = 'sending' or (q.status = 'failed' and q.last_error = 'send_outcome_unknown')))
+      )
+    ) >= settings.sms_daily_cap then reason := 'sms_daily_cap';
     end if;
     if reason is not null then
       update public.notification_queue set status = 'dropped', last_error = reason,

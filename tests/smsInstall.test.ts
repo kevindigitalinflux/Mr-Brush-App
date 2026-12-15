@@ -52,3 +52,15 @@ test('SMS migration retains every line of the latest preparation logic for exist
   assert.match(migration, /sms_daily_cap integer not null default 20/)
   assert.match(migration, /supervisor_team_setup\(\) staff where staff.id = p_cleaner/)
 })
+
+test('the send-time cap excludes the current SMS and counts other reservations and unknown outcomes', () => {
+  const prepare = migration.match(/create or replace function public\.prepare_notification[\s\S]*?\$\$;/)?.[0]
+  const usage = migration.match(/create function public\.sms_daily_usage[\s\S]*?\$\$;/)?.[0]
+  assert.ok(prepare)
+  assert.ok(usage)
+  const predicate = usage.slice(usage.indexOf('select count(*)'), usage.indexOf(';', usage.indexOf('select count(*)')))
+    .replaceAll('p_day', 'sms_day').replace("q.channel = 'sms' and (", "q.channel = 'sms' and q.id <> item.id and (")
+    .replace(/\s+/g, ' ').trim()
+  assert.ok(prepare.replace(/\s+/g, ' ').includes('elsif ( ' + predicate + " ) >= settings.sms_daily_cap then reason := 'sms_daily_cap';"))
+  assert.match(migration, /public\.sms_daily_usage\(london_day\) >= settings\.sms_daily_cap/)
+})

@@ -712,3 +712,5 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Kevin approved the alphanumeric compact tag and omission of TTL. Unclassified Fetch transport errors are treated as ambiguous because Fetch cannot establish whether the provider received the request. HTTP 5xx and known pre-send connection failures retain the requested retry behavior.
 - The supervisor preview uses the loaded cleaner profile. The RPC snapshots the current language at enqueue and the sender stops if that queued sign-in ID later changes. A language edit between profile load and confirmation can make the preview stale. The single-argument RPC has no reviewed-language token.
 - Reports arriving before the submit record can create a private stub keyed by provider message ID. It attaches to the queue row when the sender records acceptance. The app never sees a stub.
+
+- SMS trial follow-up (2026-12-15): The send-time daily cap ignores the row being prepared and still counts other in-flight slots and unknown outcomes. TypeScript, 101 Node tests, build, changed-file ESLint and offline SQL parsing passed. Re-run trial check 2k before release.
