@@ -799,6 +799,8 @@ async function desktop(browser) {
     await button(renamed, 'Confirm deletion').click()
     await renamed.getByText('No assignments yet.').waitFor()
     await button(page, "Sync Today's Zones Now").click()
+    await page.getByText('This creates today’s tasks for everyone who is due and never duplicates tasks that already exist.').waitFor()
+    await button(page, "Sync Today's Zones Now").click()
     await page.getByText('Synced — check zones for today.').waitFor()
     assert.equal(syncs, 1)
     await button(renamed, 'Delete schedule').click()

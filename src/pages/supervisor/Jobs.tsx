@@ -21,6 +21,7 @@ export interface Cleaner { id: string; full_name: string; display_id: string }
 interface LocalZone { tempId: string; zoneName: string; cleanerId: string; cleanerName: string | null }
 
 interface Zone {
+  recurring_assignment_key?: string | null
   id: string
   zone_name: string
   status: string
@@ -540,7 +541,7 @@ function ShiftBuilderScreen({ facilityId }: { facilityId: string }) {
       supabase.from('facilities').select('id, name').eq('id', facilityId).single(),
       supabase.from('profiles').select('id, full_name, display_id')
         .eq('company_id', user.company_id).in('role', ['cleaner']),
-      supabase.from('job_zones').select('id, zone_name, status, cleaner_id, notes')
+      supabase.from('job_zones').select('id, zone_name, status, cleaner_id, notes, recurring_assignment_key')
         .eq('job_id', jobId).neq('status', 'deleted')
         .order('sort_order').order('created_at').order('zone_name').order('id'),
     ]).then(([facRes, cleanersRes, zonesRes]) => {
@@ -794,6 +795,7 @@ function ZoneEditScreen({ facilityId, zoneId }: { facilityId: string; zoneId: st
                   className="border border-[#C3C8C2] rounded-[8px] px-4 py-3 font-['Lato',sans-serif] text-[14px] text-[#1A1C19] placeholder:text-[#9E9E9E] outline-none focus:border-[#B8A77A] transition-colors resize-none bg-[#FAFAF8]" />
               </div>
               {error && <p className="font-['Lato',sans-serif] text-[13px] text-[#BA1A1A]">{error}</p>}
+              {confirmDelete && initialZone?.recurring_assignment_key && <p role="status" className="text-sm text-[#6F613A]">{t('sv_schedule_deleted_today')}</p>}
               <div className="flex gap-2">
                 <button onClick={handleDuplicate} disabled={saving}
                   className="flex-1 h-11 border border-[#D0CFCA] rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] text-[#434844] hover:bg-[#F4F4EE] transition-colors disabled:opacity-40 bg-white">
@@ -804,7 +806,7 @@ function ZoneEditScreen({ facilityId, zoneId }: { facilityId: string; zoneId: st
                     "flex-1 h-11 border-2 rounded-[8px] font-['Poppins',sans-serif] font-semibold text-[13px] transition-colors disabled:opacity-40",
                     confirmDelete ? 'bg-[#BA1A1A] border-[#BA1A1A] text-white' : 'border-[#BA1A1A] text-[#BA1A1A] hover:bg-[#FDECEA]',
                   ].join(' ')}>
-                  {confirmDelete ? (deleting ? '…' : 'Confirm') : t('sv_delete_zone')}
+                  {confirmDelete ? (deleting ? '…' : t('sv_schedule_confirm_delete')) : t('sv_delete_zone')}
                 </button>
               </div>
               <button onClick={handleSave} disabled={saving}
@@ -869,6 +871,7 @@ function ZoneEditScreen({ facilityId, zoneId }: { facilityId: string; zoneId: st
 
           {error && <p className="font-['Lato',sans-serif] text-[13px] text-[#BA1A1A]">{error}</p>}
 
+          {confirmDelete && initialZone?.recurring_assignment_key && <p role="status" className="text-sm text-[#6F613A]">{t('sv_schedule_deleted_today')}</p>}
           {/* Secondary actions */}
           <div className="flex gap-2">
             <button
@@ -888,7 +891,7 @@ function ZoneEditScreen({ facilityId, zoneId }: { facilityId: string; zoneId: st
                   : 'border-[#BA1A1A] text-[#BA1A1A] hover:bg-[#FDECEA]',
               ].join(' ')}
             >
-              {confirmDelete ? (deleting ? '…' : 'Confirm') : t('sv_delete_zone')}
+              {confirmDelete ? (deleting ? '…' : t('sv_schedule_confirm_delete')) : t('sv_delete_zone')}
             </button>
           </div>
 
@@ -1123,7 +1126,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
     const [facilityRes, jobsRes, cleanersRes] = await Promise.all([
       supabase.from('facilities').select('id, name').eq('id', facilityId).single(),
       supabase.from('jobs')
-        .select('id, status, job_zones ( id, zone_name, status, cleaner_id, notes )')
+        .select('id, status, job_zones ( id, zone_name, status, cleaner_id, notes, recurring_assignment_key )')
         .eq('facility_id', facilityId)
         .eq('scheduled_date', today)
         .neq('status', 'cancelled')
@@ -1146,7 +1149,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
 
     const jobs = (jobsRes.data ?? []) as unknown as {
       id: string; status: string
-      job_zones: { id: string; zone_name: string; status: string; cleaner_id: string | null; notes: string | null }[]
+      job_zones: { id: string; zone_name: string; status: string; cleaner_id: string | null; notes: string | null; recurring_assignment_key: string | null }[]
     }[]
 
     if (jobs.length > 0) {
@@ -1158,7 +1161,7 @@ function FacilityZonesView({ facilityId, panelMode = false, onBack }: {
         status: z.status,
         cleaner_id: z.cleaner_id,
         cleaner_name: z.cleaner_id ? (cleanerMap.get(z.cleaner_id) ?? null) : null,
-        notes: z.notes,
+        notes: z.notes, recurring_assignment_key: z.recurring_assignment_key,
       })))
       // Restore "Pay logged" state from pay_records so the button stays
       // locked after a page reload and can't be accidentally re-fired.
@@ -1425,7 +1428,7 @@ function FacilitiesListView() {
     const [facilsRes, jobsRes] = await Promise.all([
       supabase.from('supervisor_facilities').select('facilities ( id, name )').eq('profile_id', user.id),
       supabase.from('jobs')
-        .select('id, status, facility_id, job_zones ( id, zone_name, status, cleaner_id, notes )')
+        .select('id, status, facility_id, job_zones ( id, zone_name, status, cleaner_id, notes, recurring_assignment_key )')
         .eq('supervisor_id', user.id)
         .eq('scheduled_date', today)
         .neq('status', 'cancelled')
@@ -1437,7 +1440,7 @@ function FacilitiesListView() {
       .filter((f): f is Facility => f !== null)
     const jobs = (jobsRes.data ?? []) as unknown as {
       id: string; status: string; facility_id: string
-      job_zones: { id: string; zone_name: string; status: string; cleaner_id: string | null; notes: string | null }[]
+      job_zones: { id: string; zone_name: string; status: string; cleaner_id: string | null; notes: string | null; recurring_assignment_key: string | null }[]
     }[]
 
     const jobMap = new Map(jobs.map((j) => [j.facility_id, j]))
@@ -1451,7 +1454,7 @@ function FacilitiesListView() {
           status: job.status,
           zones: (job.job_zones ?? []).filter((z) => z.status !== 'deleted').map((z) => ({
             id: z.id, zone_name: z.zone_name, status: z.status,
-            cleaner_id: z.cleaner_id, cleaner_name: null, notes: z.notes,
+            cleaner_id: z.cleaner_id, cleaner_name: null, notes: z.notes, recurring_assignment_key: z.recurring_assignment_key,
           })),
         } : null,
       }
@@ -1545,7 +1548,7 @@ function DesktopFacilitiesPanel({ selectedId = null, onSelect }: {
       const [facilsRes, jobsRes] = await Promise.all([
         supabase.from('facilities').select('id, name').eq('company_id', user!.company_id),
         supabase.from('jobs')
-          .select('id, status, facility_id, job_zones ( id, zone_name, status, cleaner_id, notes )')
+          .select('id, status, facility_id, job_zones ( id, zone_name, status, cleaner_id, notes, recurring_assignment_key )')
           .eq('supervisor_id', user!.id)
           .eq('scheduled_date', today)
           .neq('status', 'cancelled')
@@ -1555,7 +1558,7 @@ function DesktopFacilitiesPanel({ selectedId = null, onSelect }: {
       const facilities = (facilsRes.data ?? []) as unknown as Facility[]
       const jobs = (jobsRes.data ?? []) as unknown as {
         id: string; status: string; facility_id: string
-        job_zones: { id: string; zone_name: string; status: string; cleaner_id: string | null; notes: string | null }[]
+        job_zones: { id: string; zone_name: string; status: string; cleaner_id: string | null; notes: string | null; recurring_assignment_key: string | null }[]
       }[]
 
       const jobMap = new Map(jobs.map((j) => [j.facility_id, j]))
@@ -1569,7 +1572,7 @@ function DesktopFacilitiesPanel({ selectedId = null, onSelect }: {
             status: job.status,
             zones: (job.job_zones ?? []).filter((z) => z.status !== 'deleted').map((z) => ({
               id: z.id, zone_name: z.zone_name, status: z.status,
-              cleaner_id: z.cleaner_id, cleaner_name: null, notes: z.notes,
+              cleaner_id: z.cleaner_id, cleaner_name: null, notes: z.notes, recurring_assignment_key: z.recurring_assignment_key,
             })),
           } : null,
         }

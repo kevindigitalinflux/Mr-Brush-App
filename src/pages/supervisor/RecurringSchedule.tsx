@@ -32,10 +32,12 @@ function SyncIcon({ spinning = false }: { spinning?: boolean }) {
 
 function SyncSchedules() {
   const t = useTranslation()
+  const [confirm, setConfirm] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [message, setMessage] = useState<'sv_recurring_sync_success' | 'sv_recurring_sync_error' | null>(null)
 
   async function sync() {
+    setConfirm(false)
     setSyncing(true)
     setMessage(null)
     const release = holdAppUpdate()
@@ -53,12 +55,19 @@ function SyncSchedules() {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <button type="button" onClick={() => void sync()} disabled={syncing}
+      {!confirm && <button type="button" onClick={() => setConfirm(true)} disabled={syncing}
         className={`${schedulePrimary} inline-flex w-full items-center justify-center gap-2`}>
         <SyncIcon spinning={syncing} />
         {syncing ? t('sv_recurring_syncing') : t('sv_recurring_sync_now')}
-      </button>
+      </button>}
       <p className="font-['Lato',sans-serif] text-[11px] text-[#9E9E9E] text-center">{t('sv_recurring_sync_note')}</p>
+      {confirm && <div className="space-y-2 rounded-lg bg-[#F1DEAD] p-3 text-sm text-[#534628]">
+        <p role="status">{t('sv_recurring_sync_confirm')}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={schedulePrimary} onClick={() => void sync()}>{t('sv_recurring_sync_now')}</button>
+          <button type="button" className={scheduleButton} onClick={() => setConfirm(false)}>{t('sv_schedule_cancel')}</button>
+        </div>
+      </div>}
       {message && <p role="status" className={`text-center text-xs ${message === 'sv_recurring_sync_error' ? 'text-[#BA1A1A]' : 'text-[#2F4A3D]'}`}>{t(message)}</p>}
     </div>
   )

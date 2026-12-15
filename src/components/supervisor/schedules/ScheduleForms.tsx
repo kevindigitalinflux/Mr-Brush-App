@@ -96,6 +96,7 @@ export function ScheduleZoneForm({ context, rule, onSaved, onCancel }: {
       <label className="block text-sm font-semibold">{t('sv_schedule_zone_name')}
         <input className={scheduleInput} value={name} onChange={(event) => setName(event.target.value)} />
       </label>
+      {rule && name.trim() !== rule.zone_name && <p role="status" className="rounded-lg bg-[#F1DEAD] p-3 text-sm text-[#534628]">{t('sv_schedule_rename_warning')}</p>}
       <div role="group" aria-label={t('sv_schedule_weekdays')} className="space-y-1">
         <p className="text-sm font-semibold">{t('sv_schedule_weekdays')}</p>
         <DayOfWeekPicker value={days} onChange={setDays} />
