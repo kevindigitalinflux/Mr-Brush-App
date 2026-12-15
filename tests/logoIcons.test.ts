@@ -24,3 +24,14 @@ test('branded favicon dimensions, HTML links and shell precache agree', () => {
   assert.doesNotMatch(html + config, /favicon\.svg/)
   assert.equal(existsSync(file('public/favicon.svg')), false)
 })
+
+test('manifest uses the new maskable icon and preserves both regular icon entries', () => {
+  const manifest = JSON.parse(readFileSync(file('public/manifest.webmanifest'), 'utf8'))
+  assert.deepEqual(manifest.icons, [
+    { src: '/icon-192.png', type: 'image/png', sizes: '192x192', purpose: 'any' },
+    { src: '/icon-512.png', type: 'image/png', sizes: '512x512', purpose: 'any' },
+    { src: '/icon-maskable-512-v2.png', type: 'image/png', sizes: '512x512', purpose: 'maskable' },
+  ])
+  assert.equal(existsSync(file('public/icon-maskable-512-v2.png')), true)
+  assert.equal(existsSync(file('public/icon-maskable-512.png')), false)
+})
