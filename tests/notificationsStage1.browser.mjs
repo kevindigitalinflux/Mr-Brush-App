@@ -12,6 +12,8 @@ const origin = 'http://127.0.0.1:4263'
 const site = 'dist/notification-fixture'
 const screenshots = 'notifications-stage1-screenshots.local'
 const promptOnly = process.argv.includes('--prompt')
+const smsOnly = process.argv.includes('--sms-install')
+let smsResult = 'queued', smsRequests = 0
 const emailOnly = process.argv.includes('--test-email')
 const cleanerContactOnly = process.argv.includes('--cleaner-contact')
 const uid = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
@@ -97,11 +99,17 @@ const http = createServer(async (req, res) => {
       res.writeHead(200, { 'content-range': '*/0' })
       return res.end()
     }
+    if (path === '/rest/v1/rpc/send_install_link' && smsOnly) {
+      assert.equal(owner, boss)
+      assert.deepEqual(await data(), { p_cleaner: cleaner })
+      smsRequests++
+      return reply(smsResult)
+    }
     if (path === '/rest/v1/profiles') {
       const id = url.searchParams.get('id')?.slice(3)
       const role = users[id]
       const row = { id, role, display_id: role === 'supervisor' ? 'S9000' : role === 'client' ? 'CL9000' : 'C9000',
-        full_name: 'Fixture ' + (role ?? 'Cleaner'), company_id: uid(10), is_active: true, tutorial_seen_at: tutorialSeen ? '2026-12-08T00:00:00Z' : null }
+        language_preference: smsOnly ? 'es' : 'en', full_name: 'Fixture ' + (role ?? 'Cleaner'), company_id: uid(10), is_active: true, tutorial_seen_at: tutorialSeen ? '2026-12-08T00:00:00Z' : null }
       return reply(id ? row : [row])
     }
     if (path === '/rest/v1/jobs') return reply(owner === cleaner && url.searchParams.has('scheduled_date') ? [{
@@ -556,8 +564,52 @@ async function exerciseCleanerContact(browser) {
   console.log('Cleaner contact screenshots: ' + directory)
 }
 
+async function exerciseSmsInstall(browser) {
+  const out = join(tmpdir(), 'mr-brush-sms-install')
+  await mkdir(out, { recursive: true })
+  for (const language of ['en', 'es']) {
+    reset()
+    smsRequests = 0
+    const { ctx, page } = await setup(browser, { viewport: { width: 390, height: 900 }, reducedMotion: 'reduce' }, boss, { language })
+    const cases = language === 'en' ? {
+      queued: 'Install text queued.', sms_disabled: 'Text messages are turned off.', test_mode: 'Test mode blocked this text.',
+      no_phone: 'This cleaner has no valid UK phone number.', already_sent_today: 'An install text has already been requested today.',
+      daily_cap: 'The daily text limit has been reached.', not_allowed: 'You cannot text this cleaner.',
+    } : { queued: 'SMS de instalación en cola.' }
+    try {
+      await page.goto(origin + '/supervisor/workers/' + cleaner)
+      const trigger = button(page, language === 'en' ? 'Text install link' : 'Enviar enlace por SMS')
+      await trigger.waitFor()
+      const card = page.locator('section').filter({ has: trigger }).last()
+      await card.screenshot({ path: join(out, language + '-button.png'), animations: 'disabled' })
+      for (const [code, result] of Object.entries(cases)) {
+        smsResult = code
+        const before = smsRequests
+        await trigger.click()
+        const preview = page.locator('blockquote').filter({ hasText: 'Tu ID de acceso es C9000.' })
+        await preview.waitFor()
+        assert.equal(await preview.textContent(), 'Mr Brush & Co: instala la app en tu telefono aqui: https://app.mrbrushandco.co.uk/install Tu ID de acceso es C9000.')
+        assert.equal(smsRequests, before)
+        await page.getByText(language === 'en' ? 'Estimated cost: about 5p.' : 'Coste aproximado: 5 peniques.', { exact: true }).waitFor()
+        if (code === 'queued') await preview.locator('..').screenshot({ path: join(out, language + '-review.png'), animations: 'disabled' })
+        await button(page, language === 'en' ? 'Send text' : 'Enviar SMS').click()
+        const status = page.getByRole('status').filter({ hasText: result })
+        await status.waitFor()
+        assert.equal(smsRequests, before + 1)
+        await status.locator('..').screenshot({ path: join(out, language + '-' + code + '.png'), animations: 'disabled' })
+      }
+    } finally { await ctx.close() }
+    assert.deepEqual(failures, [])
+  }
+  console.log('SMS install screenshots: ' + out)
+}
+
 try {
-  if (emailOnly) {
+  if (smsOnly) {
+    const executablePath = process.argv.find((arg) => arg.startsWith('--chromium-executable='))?.slice('--chromium-executable='.length)
+    const browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
+    try { await exerciseSmsInstall(browser) } finally { await browser.close() }
+  } else if (emailOnly) {
     const out = join(tmpdir(), 'mr-brush-schedule-guardrails')
     await mkdir(out, { recursive: true })
     const executablePath = process.argv.find((arg) => arg.startsWith('--chromium-executable='))?.slice('--chromium-executable='.length)
