@@ -679,3 +679,9 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Physical Chrome prompt timing, iPhone home-screen installation and real Instagram or WhatsApp browsers remain unverified. No deployment or production changes.
 
 - Install review follow-up (2026-12-15): Only Android phones can open the native prompt from the Android button. The desktop Chromium fixture captured a prompt but opened the steps with zero prompt calls. The Android fixture still called the prompt once. TypeScript, 97 Node tests, build, ESLint and the browser fixture passed.
+
+## 2026-12-15 (Claude): install buttons LIVE
+
+- Released: "Get the app" card under the sign-in card (phone-matched button first, other as a link; both side by side with a QR code on computers), public `/install` page, platform and in-app-browser detection, Safari/Chrome hand-off notices, en/es/pt. Android button only triggers Chrome's install prompt on an Android phone (fixed in review: it used to install on desktop Chrome). Merge `9ec90ae` on `main`; rollback tag `pre-install-buttons-20261215` points at `7d43d9c`. No database or function changes. QR decodes to https://app.mrbrushandco.co.uk/install (decoded independently).
+- Not verified: real Chrome install-prompt timing, iPhone Add to Home Screen, Instagram/WhatsApp in-app browsers. Kevin reinstalls on the Pixel to test; an iPhone check is still wanted.
+- Next: SMS automation (kickoff questions first).
