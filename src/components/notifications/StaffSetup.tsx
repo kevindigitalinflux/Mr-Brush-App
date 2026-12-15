@@ -13,6 +13,7 @@ import { ContactForm } from './ContactForm'
 import { DeviceNotifications } from './DeviceNotifications'
 import { InstallHelp } from './InstallHelp'
 import { NotificationHomePrompt } from './NotificationHomePrompt'
+import { TestEmailButton } from './TestEmailButton'
 import { setupButton, setupCard, setupTitle } from './styles'
 
 const deferKey = (id: string) => 'mr-brush-setup-later:' + id
@@ -34,6 +35,7 @@ function SetupForUser({ shiftToday, children }: { shiftToday: boolean; children?
   const { pathname, search } = useLocation()
   const t = useTranslation()
   const [contact, setContact] = useState<MyContact | null>()
+  const [hasSavedEmail, setHasSavedEmail] = useState(false)
   const [step, setStep] = useState(1)
   const [finished, setFinished] = useState(false)
   const id = user?.id
@@ -94,7 +96,7 @@ function SetupForUser({ shiftToday, children }: { shiftToday: boolean; children?
       ][step])}</h2>
       {step === 1 && <>
         <p className="text-sm text-[#434B4D]">{t(user.role === 'cleaner' ? 'setup_cleaner_contact_explainer' : 'setup_contact_explainer')}</p>
-        <ContactForm contact={contact} onSaved={() => setStep(2)} onLater={policy === 'deferrable' ? postpone : undefined} />
+        <ContactForm contact={contact} onSaved={(hasEmail) => { setHasSavedEmail(hasEmail); setStep(2) }} onLater={policy === 'deferrable' ? postpone : undefined} />
       </>}
       {step === 2 && <StaffPhotoEditor companyId={user.company_id} profileId={user.id} name={user.name} onSaved={() => setStep(3)} />}
       {step === 3 && <InstallHelp onInstalled={() => setStep(4)} />}
@@ -105,6 +107,7 @@ function SetupForUser({ shiftToday, children }: { shiftToday: boolean; children?
       }}>
         {t((step === 2 && contact.has_photo) || (step === 3 && isInstalledApp()) ? 'setup_continue' : 'setup_skip')}
       </button>}
+      {step > 1 && hasSavedEmail && <TestEmailButton />}
       {step === 5 && <button type="button" className={setupButton} onClick={() => setFinished(true)}>{t('setup_done')}</button>}
     </section>
   </>)

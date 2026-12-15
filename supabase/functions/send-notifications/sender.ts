@@ -14,6 +14,7 @@ export interface PreparedNotification {
   role: 'supervisor' | 'cleaner'
   language: string | null
   email: string | null
+  first_name?: string | null
   url: string
   params: NotificationParams
 }
@@ -58,7 +59,7 @@ async function sendClaim(sender: Sender, claim: ClaimedNotification) {
         outcome = { status: 'dropped', channel, error: !item.email ? 'no_contact_email' : 'inactive_recipient' }
       } else {
         attempted = true
-        outcome = mailOutcome(await sender.email(item, renderCleanerEmail(item.language)))
+        outcome = mailOutcome(await sender.email(item, renderCleanerEmail(item.language, item.first_name)))
       }
     } else {
       const pushOutcome = await deliverPush(sender, claim, item, () => { attempted = true })

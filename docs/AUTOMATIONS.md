@@ -7,6 +7,12 @@
 - State. The function records acceptance or failure and removes endpoints that return 404 or 410. The service worker independently records a receipt after presenting the notification on the matching signed-in device. The Profile UI distinguishes those outcomes.
 - Owner. The Mr Brush app team owns the function and SQL. Release requires a reviewed SQL trial, the `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` function secrets, and the matching public key in `src/lib/pushPublicKey.ts`. Keys are provisioned at release.
 
+## Staff test email
+
+- A staff member with a saved email taps Send me a test email in setup or Profile. The authenticated service sends only to the caller’s current saved address.
+- The `claim_test_email` database function grants up to three attempts per staff member per London calendar day. It records attempts before sending so concurrent requests cannot exceed the limit.
+- Uses the existing plain-text Gmail SMTP transport and `GMAIL_APP_PASSWORD`. Acceptance is reported only after SMTP accepts the message. This explicit self-test is separate from the notification queue.
+
 ## Complaints, recleans and reminders (stage 2)
 
 - Trigger. Complaint inserts create a bell entry and queue push for active facility supervisors and configured extras in the same company. Entry into `reclean_requested` queues push. WF-11 continues to own the reclean bell entry.

@@ -12,6 +12,7 @@ const origin = 'http://127.0.0.1:4263'
 const site = 'dist/notification-fixture'
 const screenshots = 'notifications-stage1-screenshots.local'
 const promptOnly = process.argv.includes('--prompt')
+const emailOnly = process.argv.includes('--test-email')
 const cleanerContactOnly = process.argv.includes('--cleaner-contact')
 const uid = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 const users = { [uid(1)]: 'cleaner', [uid(2)]: 'supervisor', [uid(3)]: 'client' }
@@ -171,6 +172,10 @@ const http = createServer(async (req, res) => {
     }
     if (path === '/functions/v1/send-test-notification') {
       const input = await data()
+      if (emailOnly) {
+        assert.deepEqual(input, { channel: 'email' })
+        return reply({ code: 'not_configured' }, 503)
+      }
       if (subscriptions.get(input.endpoint) !== owner) return unauthorized()
       assert.equal(input.language, 'en')
       testsSent.push(owner)
@@ -552,7 +557,39 @@ async function exerciseCleanerContact(browser) {
 }
 
 try {
-  if (cleanerContactOnly) {
+  if (emailOnly) {
+    const out = join(tmpdir(), 'mr-brush-schedule-guardrails')
+    await mkdir(out, { recursive: true })
+    const executablePath = process.argv.find((arg) => arg.startsWith('--chromium-executable='))?.slice('--chromium-executable='.length)
+    for (const [engine, type] of [['webkit', webkit], ['chromium', chromium]]) {
+      const browser = await type.launch(engine === 'chromium' ? (executablePath ? { executablePath } : { channel: 'chrome' }) : {})
+      try {
+        for (const width of [390, 1440]) {
+          const device = { viewport: { width, height: 940 }, reducedMotion: 'reduce' }
+          for (const [id, path] of [[cleaner, home], [boss, '/supervisor/dashboard']]) {
+            reset()
+            tutorialSeen = true
+            const { ctx, page } = await setup(browser, device, id)
+            try {
+              await page.goto(origin + path)
+              await page.getByRole('heading', { name: 'Set up your account' }).waitFor()
+              assert.equal(await button(page, 'Send me a test email').count(), 0)
+              contacts[id] = { phone: null, contact_email: email, has_photo: false, setup_complete: false }
+              await page.reload()
+              const test = button(page, 'Send me a test email')
+              await test.scrollIntoViewIfNeeded()
+              await page.getByText(/drag it to Primary/).waitFor()
+              await page.screenshot({ path: join(out, engine + '-' + width + '-test-email-' + users[id] + '.png'), animations: 'disabled' })
+              await test.click()
+              await page.getByText('Could not send the test email.', { exact: true }).waitFor()
+              assert.deepEqual(failures, [])
+            } finally { await ctx.close() }
+          }
+        }
+      } finally { await browser.close() }
+    }
+    console.log('Test email screenshots: ' + out)
+  } else if (cleanerContactOnly) {
     const executablePath = process.argv.find((arg) => arg.startsWith('--chromium-executable='))?.slice('--chromium-executable='.length)
     const browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
     try { await exerciseCleanerContact(browser) } finally { await browser.close() }
