@@ -26,3 +26,9 @@
 - Reclean notifications create an independent email queue row for eligible cleaners with a saved email. The row uses the push event key with an `:email` suffix. It follows the same test mode, quiet hours, retries, stale-event checks and retention. WF-11 still owns the bell entry. Evening reminders are push only.
 - Set `notification_settings.cleaner_email_mode` to `always` (default) for push plus email, `fallback` to send only when push did not succeed and no active push subscription remains, or `off` to disable cleaner email. A queued email rechecks the mode and current address. In fallback mode, the email waits for its push row to finish. Switching modes does not backfill past events.
 - The Mr Brush app team owns this queue. The sender uses `GMAIL_APP_PASSWORD`. Without it the email uses the existing retry schedule and push uses its own row.
+
+## Supervisor install texts
+
+- An authorized supervisor reviews the cleaner-language text on the worker profile and confirms. The database queues one request per cleaner per London day and rechecks the kill switch, test allow-list, phone, quiet hours and daily cap before the sender contacts The SMS Works. The queue reserves a daily slot while a provider request is in flight. The daily cap defaults to 20 and SMS defaults to disabled.
+- The existing sender uses the `SMSWORKS_TOKEN` Edge Function secret and accepts basic GSM text of up to 160 characters. The provider tag is the compact queue UUID and the callback matches only the provider message ID. The private delivery log keeps the phone hash, provider ID, segment count and status. Reports that arrive early are attached when acceptance is recorded. An ambiguous timeout or transport reset is never automatically retried.
+- The Mr Brush app team owns this automation. Claude owns the SQL trial and release review.

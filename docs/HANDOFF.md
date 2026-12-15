@@ -685,3 +685,32 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Released: "Get the app" card under the sign-in card (phone-matched button first, other as a link; both side by side with a QR code on computers), public `/install` page, platform and in-app-browser detection, Safari/Chrome hand-off notices, en/es/pt. Android button only triggers Chrome's install prompt on an Android phone (fixed in review: it used to install on desktop Chrome). Merge `9ec90ae` on `main`; rollback tag `pre-install-buttons-20261215` points at `7d43d9c`. No database or function changes. QR decodes to https://app.mrbrushandco.co.uk/install (decoded independently).
 - Not verified: real Chrome install-prompt timing, iPhone Add to Home Screen, Instagram/WhatsApp in-app browsers. Kevin reinstalls on the Pixel to test; an iPhone check is still wanted.
 - Next: SMS automation (kickoff questions first).
+
+## 2026-12-15 (Codex) SMS Stage 1 ready for review
+
+### Result
+
+- A scoped supervisor can review and queue one install-link text from the cleaner profile. The shared notification sender and authenticated delivery-report endpoint complete the offline-tested path. SMS defaults to disabled.
+
+### Acceptance evidence
+
+- The Chromium loopback fixture verified the button, exact synthetic recipient-language review, cost, zero queue writes before confirm, every English result and the Spanish queue result. Twelve synthetic screenshots are at `C:/Users/kevin/AppData/Local/Temp/mr-brush-sms-install`. Reproduce with `node tests/notificationsStage1.browser.mjs --sms-install` and the optional Chromium executable argument.
+- Node passed 100 tests including the three locale messages, GSM refusals, outcome mappings and the latest SQL preparation branches. TypeScript, production build and changed-file ESLint passed. Deno type-checked both Edge Functions and the relevant suite passed 23 tests. The fake provider covered 201 acceptance, HTTP failures, certain pre-send failures, timeout and unreadable acceptance. It verified all 32 tag characters, the original queue UUID, omitted TTL and provider-message-ID report matching.
+- Offline PostgreSQL parsing passed for 19 forward and 10 rollback statements. The latest prepare JSON construction for existing kinds is intact. SMS-only rows expose phone and display ID only to the service sender. The existing bell paths are unchanged.
+
+### What changed
+
+- Repository `C:/Users/kevin/Projects/mr-brush-app`, worktree `C:/Users/kevin/Projects/mr-brush-app-sms`, branch `feature/sms-install-link`, base `c06b7aea87a4681d52f6ed368f2f3b27285b1c7f`. SQL `220457db1417c0558c480f06cea91881b61347c9`, sender and callback `b326cb09b10d026a177efef64faed219daeb5e3b`, UI and browser fixture `a226e9012b4fff8b353121446e2435267eba0183`. The commit containing this entry adds docs.
+- Opened the brief, CLAUDE.md, the existing handoff and automation docs, the stage 1 and stage 2 notification migrations, the cleaner contact and latest notification email migrations, profile hardening, the Worker profile, sender, copy and function wiring, queue and bell consumers, and browser fixtures. Verified The SMS Works developer docs and its response model.
+
+### Not verified
+
+- Claude’s rolled-back SQL trial must confirm the existing constraint names and execute guard order, all RPC codes, grants, cap concurrency, cross-midnight duplicate protection, quiet hours, unchanged existing outputs and an early report followed by submit. Live credits, token, sender ID, real delivery and per-message callback handling remain unverified. No provider call, SMS, live SQL, deployment or secret access took place.
+
+### Deviations and open questions
+
+- Kevin approved the alphanumeric compact tag and omission of TTL. Unclassified Fetch transport errors are treated as ambiguous because Fetch cannot establish whether the provider received the request. HTTP 5xx and known pre-send connection failures retain the requested retry behavior.
+- The supervisor preview uses the loaded cleaner profile. The RPC snapshots the current language at enqueue and the sender stops if that queued sign-in ID later changes. A language edit between profile load and confirmation can make the preview stale. The single-argument RPC has no reviewed-language token.
+- Reports arriving before the submit record can create a private stub keyed by provider message ID. It attaches to the queue row when the sender records acceptance. The app never sees a stub.
+
+- SMS trial follow-up (2026-12-15): The send-time daily cap ignores the row being prepared and still counts other in-flight slots and unknown outcomes. TypeScript, 101 Node tests, build, changed-file ESLint and offline SQL parsing passed. Re-run trial check 2k before release.

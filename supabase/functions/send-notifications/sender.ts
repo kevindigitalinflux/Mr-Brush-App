@@ -1,5 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
-import { renderCleanerEmail, renderNotification, type NotificationKind, type NotificationParams } from './copy.ts'
+import { renderCleanerEmail, renderNotification, renderSms, type NotificationKind, type NotificationParams } from './copy.ts'
+
+import type { SmsResult } from './smsworks.ts'
 
 export interface ClaimedNotification {
   id: string
@@ -8,8 +10,10 @@ export interface ClaimedNotification {
 
 export interface PreparedNotification {
   id: string
-  channel?: 'push' | 'email'
-  kind: NotificationKind
+  channel?: 'push' | 'email' | 'sms'
+  kind: NotificationKind | 'install_link'
+  phone?: string
+  display_id?: string
   recipient_id: string
   role: 'supervisor' | 'cleaner'
   language: string | null
@@ -22,7 +26,7 @@ export interface PreparedNotification {
 export type PushResult = 'accepted' | 'accepted_unrecorded' | 'gone' | 'retry' | 'refused' | 'unknown' | 'unconfigured'
 export type MailResult = 'accepted' | 'retry' | 'refused' | 'unknown' | 'unconfigured'
 type Copy = ReturnType<typeof renderNotification>
-type Outcome = { status: 'sent' | 'retry' | 'failed' | 'dropped'; channel: 'push' | 'email'; error: string | null }
+type Outcome = { status: 'sent' | 'retry' | 'failed' | 'dropped'; channel: 'push' | 'email' | 'sms'; error: string | null }
 
 export interface Sender {
   claim(): Promise<ClaimedNotification[]>
@@ -30,6 +34,7 @@ export interface Sender {
   recordReminder(claim: ClaimedNotification, copy: Copy): Promise<void>
   push(claim: ClaimedNotification, item: PreparedNotification, copy: Copy): Promise<PushResult[] | null>
   email(item: PreparedNotification, copy: Copy): Promise<MailResult>
+  sms?(item: PreparedNotification, content: string): Promise<SmsResult>
   finish(claim: ClaimedNotification, outcome: Outcome): Promise<void>
 }
 
@@ -53,7 +58,11 @@ async function sendClaim(sender: Sender, claim: ClaimedNotification) {
   try {
     const item = await sender.prepare(claim)
     if (!item) return
-    if (item.channel === 'email') {
+    if (item.channel === 'sms') {
+      channel = 'sms'
+      attempted = true
+      outcome = await deliverSms(sender, item)
+    } else if (item.channel === 'email') {
       channel = 'email'
       if (item.role !== 'cleaner' || !item.email) {
         outcome = { status: 'dropped', channel, error: !item.email ? 'no_contact_email' : 'inactive_recipient' }
@@ -73,9 +82,24 @@ async function sendClaim(sender: Sender, claim: ClaimedNotification) {
   await sender.finish(claim, outcome)
 }
 
+async function deliverSms(sender: Sender, item: PreparedNotification): Promise<Outcome> {
+  if (item.kind !== 'install_link' || !item.display_id || !item.phone || item.role !== 'cleaner') {
+    return { status: 'failed', channel: 'sms', error: 'invalid_sms_recipient' }
+  }
+  const result = await sender.sms?.(item, renderSms(item.kind, { display_id: item.display_id }, item.language))
+  switch (result?.status) {
+    case 'accepted': return { status: 'sent', channel: 'sms', error: null }
+    case 'refused': return { status: 'failed', channel: 'sms', error: result.code ?? 'sms_refused' }
+    case 'unknown': return { status: 'failed', channel: 'sms', error: 'send_outcome_unknown' }
+    case 'retry': return { status: 'retry', channel: 'sms', error: 'sms_temporary_error' }
+    default: return { status: 'retry', channel: 'sms', error: 'sms_not_configured' }
+  }
+}
+
 async function deliverPush(sender: Sender, claim: ClaimedNotification, item: PreparedNotification,
   markAttempted: () => void): Promise<Outcome | null> {
   let outcome: Outcome
+  if (item.kind === 'install_link') return { status: 'failed', channel: 'push', error: 'invalid_channel' }
   const message = renderNotification(item.kind, item.params, item.language)
   if (item.kind === 'evening' || item.kind === 'payroll') await sender.recordReminder(claim, message)
   markAttempted()

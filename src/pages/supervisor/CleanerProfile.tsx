@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
+import { TextInstallLink } from '../../components/notifications/TextInstallLink'
 import { TeamContactCard } from '../../components/notifications/TeamContactCard'
 import { CleanerGuideReadiness } from '../../components/supervisor/GuideReadinessCards'
 import { StaffPhotoEditor } from '../../components/StaffPhotoEditor'
@@ -18,6 +19,7 @@ import { gsap, useGSAP } from '../../lib/gsap'
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface CleanerDetail {
+  language_preference: string | null
   role: string
   id: string
   display_id: string
@@ -493,7 +495,7 @@ function CleanerProfileForId({ cleanerId, onBack, panelMode = false }: CleanerPr
 
     const { data: profile } = await supabase
       .from('profiles')
-      .select('id, display_id, full_name, role')
+      .select('id, display_id, full_name, role, language_preference')
       .eq('id', cleanerId)
       .single()
 
@@ -514,6 +516,7 @@ function CleanerProfileForId({ cleanerId, onBack, panelMode = false }: CleanerPr
         id:            profile.id,
         display_id:    profile.display_id,
         role:          profile.role,
+        language_preference: profile.language_preference,
         full_name:     profile.full_name ?? profile.display_id,
         avg_rating:    avg,
         total_ratings: cleanerRatings.length,
@@ -665,6 +668,8 @@ function DesktopCleanerDetails({ cleaner, user, initials, submitted, ratings, on
       {user.role === 'supervisor' && <CleanerGuideReadiness cleaner={cleaner} />}
       {user.role === 'supervisor' && <div className="profile-section">
         <TeamContactCard key={`contact/${cleaner.id}`} cleanerId={cleaner.id} />
+        {cleaner.role === 'cleaner' && <TextInstallLink key={cleaner.id} cleanerId={cleaner.id}
+          displayId={cleaner.display_id} language={cleaner.language_preference} />}
         <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
           name={cleaner.full_name} supervisor />
       </div>}
@@ -731,6 +736,8 @@ function MobileCleanerDetails({ cleaner, user, initials, submitted, ratings, onR
       {user.role === 'supervisor' && <CleanerGuideReadiness cleaner={cleaner} />}
       {user.role === 'supervisor' && <div className="profile-section">
         <TeamContactCard key={`contact/${cleaner.id}`} cleanerId={cleaner.id} />
+        {cleaner.role === 'cleaner' && <TextInstallLink key={cleaner.id} cleanerId={cleaner.id}
+          displayId={cleaner.display_id} language={cleaner.language_preference} />}
         <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
           name={cleaner.full_name} supervisor />
       </div>}
