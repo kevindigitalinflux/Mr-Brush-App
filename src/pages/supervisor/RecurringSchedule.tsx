@@ -116,7 +116,7 @@ function SchedulesForFacility({ facilityId }: { facilityId: string }) {
       window.clearTimeout(timer)
       request.current?.abort()
     }
-  }, [reload])
+  }, [reload, today])
 
   useEffect(() => {
     const update = () => setToday(londonTodayString())
@@ -151,6 +151,12 @@ function SchedulesForFacility({ facilityId }: { facilityId: string }) {
             </div>
           </header>
           <SyncSchedules />
+          {!!data?.duplicates.length && <ul className="space-y-1 rounded-lg bg-[#F1DEAD] p-3 text-sm text-[#534628]">
+            {data.duplicates.map(({ cleaner_id, cleaner_name, extra_count }) => <li key={cleaner_id}>
+              {t(extra_count === 1 ? 'sv_schedule_duplicate_one' : 'sv_schedule_duplicate_many')
+                .replace('{count}', String(extra_count)).replace('{name}', () => cleaner_name)}
+            </li>)}
+          </ul>}
           {failed && <div className="space-y-2" role="alert">
             <p className="text-sm text-[#BA1A1A]">{t('sv_schedule_load_error')}</p>
             <button className={scheduleButton} type="button" onClick={() => void reload()}>{t('sv_schedule_retry')}</button>

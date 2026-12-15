@@ -4,7 +4,7 @@ import type { RecurringScheduleData, ScheduleRule } from './recurringSchedule'
 
 /** Reads the facility with its schedules and both child lists. The database orders the rules. */
 export async function loadRecurringSchedules(facilityId: string, companyId: string, signal: AbortSignal) {
-  const [facility, cleaners, schedules] = await Promise.all([
+  const [facility, cleaners, schedules, duplicates] = await Promise.all([
     supabase.from('facilities').select('name').eq('id', facilityId).abortSignal(signal).single(),
     supabase.from('profiles').select('id,full_name,display_id').eq('company_id', companyId).eq('role', 'cleaner')
       .order('full_name').abortSignal(signal),
@@ -18,10 +18,13 @@ export async function loadRecurringSchedules(facilityId: string, companyId: stri
       .order('id', { referencedTable: 'recurring_zone_rules' })
       .order('start_date', { referencedTable: 'recurring_schedule_assignments', nullsFirst: true })
       .order('id', { referencedTable: 'recurring_schedule_assignments' }).abortSignal(signal),
+    supabase.rpc('recurring_duplicate_check').eq('facility_id', facilityId).gt('extra_count', 0).abortSignal(signal),
   ])
   const error = facility.error ?? cleaners.error ?? schedules.error
   if (error) throw error
+  if (duplicates.error && !signal.aborted) console.warn('Could not check recurring task counts.')
   return {
+    duplicates: (duplicates.data ?? []) as { cleaner_id: string; cleaner_name: string; extra_count: number }[],
     facilityName: facility.data?.name as string,
     cleaners: (cleaners.data ?? []) as Cleaner[],
     schedules: (schedules.data ?? []) as unknown as RecurringScheduleData[],
