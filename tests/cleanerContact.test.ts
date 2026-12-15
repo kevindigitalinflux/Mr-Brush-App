@@ -56,7 +56,7 @@ function fixture(result: MailResult, prepared: PreparedNotification | null = ema
 }
 
 test('reclean copy is private and localized in all three languages', () => {
-  const copies = ['en', 'es', 'pt'].map(renderCleanerEmail)
+  const copies = ['en', 'es', 'pt'].map((locale) => renderCleanerEmail(locale))
   assert.equal(new Set(copies.map((copy) => copy.title)).size, 3)
   assert.equal(new Set(copies.map((copy) => copy.body)).size, 3)
 })

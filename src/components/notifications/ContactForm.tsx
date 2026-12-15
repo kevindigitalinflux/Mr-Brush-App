@@ -4,12 +4,13 @@ import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { saveMyContact, type MyContact } from '../../lib/contactSettings'
 import { normalizeContactEmail, normalizeContactPhone } from '../../lib/notificationSetup'
 import { useTranslation } from '../../lib/useTranslation'
+import { TestEmailButton } from './TestEmailButton'
 import { setupButton, setupPrimary } from './styles'
 
 const field = 'mt-1 min-h-[52px] w-full rounded-lg border border-[#D0CFCA] px-3 text-base text-[#1A1C19] focus-visible:outline-[#2F4A3D]'
 
 export function ContactForm({ contact, onSaved, onLater }: {
-  contact: MyContact; onSaved?: () => void; onLater?: () => void
+  contact: MyContact; onSaved?: (hasEmail: boolean) => void; onLater?: () => void
 }) {
   const t = useTranslation()
   const optionalEmail = useApp().user?.role === 'cleaner'
@@ -44,7 +45,7 @@ export function ContactForm({ contact, onSaved, onLater }: {
       setEmail(address ?? '')
       setBaseline({ phone: number, email: address ?? '' })
       setSaved(true)
-      onSaved?.()
+      onSaved?.(!!address)
     } catch {
       setMessage('setup_save_error')
       console.warn('Could not save staff contact settings.')
@@ -72,6 +73,7 @@ export function ContactForm({ contact, onSaved, onLater }: {
         </button>
         {onLater && <button type="button" className={setupButton} disabled={busy} onClick={onLater}>{t('setup_later')}</button>}
       </div>
+      {baseline.email && <TestEmailButton key={baseline.email} disabled={busy} />}
     </form>
   )
 }

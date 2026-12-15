@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -123,6 +125,9 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'content-range': '*/0' })
       res.end()
       return
+    }
+    if (path === '/rest/v1/rpc/recurring_duplicate_check') {
+      send([{ cleaner_id: uid(51), cleaner_name: 'Fixture Cleaner', extra_count: 9 }]); return
     }
     if (path === '/fixture-sync' && req.method === 'POST') {
       syncs++
@@ -799,6 +804,8 @@ async function desktop(browser) {
     await button(renamed, 'Confirm deletion').click()
     await renamed.getByText('No assignments yet.').waitFor()
     await button(page, "Sync Today's Zones Now").click()
+    await page.getByText('This creates today’s tasks for everyone who is due and never duplicates tasks that already exist.').waitFor()
+    await button(page, "Sync Today's Zones Now").click()
     await page.getByText('Synced — check zones for today.').waitFor()
     assert.equal(syncs, 1)
     await button(renamed, 'Delete schedule').click()
@@ -812,21 +819,56 @@ async function desktop(browser) {
     await ctx.close()
   }
 }
+async function guardrails(browser, engine) {
+  const out = join(tmpdir(), 'mr-brush-schedule-guardrails')
+  await mkdir(out, { recursive: true })
+  for (const width of [390, 1440]) {
+    reset()
+    const { ctx, page } = await setup(browser, { viewport: { width, height: 940 }, reducedMotion: 'reduce' })
+    const shot = (name) => page.screenshot({ path: join(out, engine + '-' + width + '-' + name + '.png'), animations: 'disabled' })
+    try {
+      await page.goto(origin + route)
+      await page.getByText('Fixture Cleaner has 9 more tasks than the schedule calls for today. Check for duplicates.').waitFor()
+      await shot('duplicate-note')
+      await button(page, "Sync Today's Zones Now").click()
+      await page.getByText('This creates today’s tasks for everyone who is due and never duplicates tasks that already exist.').waitFor()
+      await shot('sync-confirm')
+      await button(page, 'Cancel').click()
+      const schedule = button(page, 'Fixture Day Schedule')
+      await schedule.waitFor()
+      if (await schedule.getAttribute('aria-expanded') === 'false') await schedule.click()
+      await button(page, 'Edit zone').first().click()
+      await page.getByRole('form', { name: 'Edit zone' }).getByLabel('Zone name').fill('Updated fixture name')
+      const warning = page.getByText('Today’s and future tasks that have not been started will be renamed too. Tasks already started keep the old name.')
+      await warning.scrollIntoViewIfNeeded()
+      await shot('rename-warning')
+    } finally { await ctx.close() }
+  }
+  console.log(engine + ' schedule guardrails screenshots: ' + out)
+}
+const guardrailsOnly = process.argv.includes('--guardrails')
+const chromePath = process.argv.find((arg) => arg.startsWith('--chromium-executable='))?.split('=').slice(1).join('=')
 try {
   await mkdir(screenshots, { recursive: true })
   const wk = await webkit.launch()
   try {
-    await mobile(wk, devices['iPhone 13'], 'webkit')
-    await jobMobile(wk, devices['iPhone 13'], 'webkit', 'iphone-13-webkit')
+    if (guardrailsOnly) await guardrails(wk, 'webkit')
+    else {
+      await mobile(wk, devices['iPhone 13'], 'webkit')
+      await jobMobile(wk, devices['iPhone 13'], 'webkit', 'iphone-13-webkit')
+    }
   } finally {
     await wk.close()
   }
-  const chrome = await chromium.launch({ channel: 'chrome' })
+  const chrome = await chromium.launch(chromePath ? { executablePath: chromePath } : { channel: 'chrome' })
   try {
-    await mobile(chrome, devices['Pixel 7'], 'chromium')
-    await jobMobile(chrome, devices['Pixel 7'], 'chromium', 'pixel-7-chromium')
-    await jobDesktop(chrome)
-    await desktop(chrome)
+    if (guardrailsOnly) await guardrails(chrome, 'chromium')
+    else {
+      await mobile(chrome, devices['Pixel 7'], 'chromium')
+      await jobMobile(chrome, devices['Pixel 7'], 'chromium', 'pixel-7-chromium')
+      await jobDesktop(chrome)
+      await desktop(chrome)
+    }
   } finally {
     await chrome.close()
   }

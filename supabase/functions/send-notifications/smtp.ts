@@ -15,7 +15,7 @@ export async function sendNotificationEmail(
   })
   try {
     const result = await transport.sendMail({
-      from, to, subject, text: body + '\n\nhttps://app.mrbrushandco.co.uk/' + (cleanerCopy ? '' : 'supervisor/issues'),
+      from: { name: 'Mr Brush & Co', address: from }, to, subject, text: body + '\n\nhttps://app.mrbrushandco.co.uk/' + (cleanerCopy ? '' : 'supervisor/issues'),
       messageId: '<' + id + '@mrbrushandco.co.uk>',
       disableFileAccess: true, disableUrlAccess: true,
     })
