@@ -15,6 +15,7 @@ begin
       and j.scheduled_date >= (statement_timestamp() at time zone 'Europe/London')::date
       and z.status = 'not_started' and z.zone_name = old.zone_name
       and z.recurring_assignment_key = z.job_id::text || '::' || old.zone_name || '::' || z.cleaner_id::text
+      and exists (select 1 from public.recurring_schedule_assignments a where a.schedule_id = new.schedule_id and a.cleaner_id = z.cleaner_id)
       and not exists (select 1 from public.cleaning_logs l where l.job_zone_id = z.id)
     order by z.id for update of z
   loop
