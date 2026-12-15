@@ -11,6 +11,7 @@ import { AppUpdate } from './components/AppUpdate'
 import { SplashScreen } from './pages/cleaner/SplashScreen'
 import { LanguageSelect } from './pages/cleaner/LanguageSelect'
 import { Login } from './pages/cleaner/Login'
+import { Install } from './pages/install/Install'
 import { Home } from './pages/cleaner/Home'
 import { ZoneList } from './pages/cleaner/ZoneList'
 import { ZoneSubmission } from './pages/cleaner/ZoneSubmission'
@@ -61,6 +62,7 @@ export default function App() {
             <Route path="/" element={<AppLaunch />} />
             <Route path="/language" element={<LanguageSelect />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/install" element={<Install />} />
 
             {/* Protected — all portal routes require authentication */}
             <Route element={<RequireAuth />}>
