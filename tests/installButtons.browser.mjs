@@ -106,6 +106,17 @@ async function chromiumScenarios(browser, width) {
     assert.ok(form.y + form.height <= (await card(page).boundingBox()).y)
     if (width >= 1024) assert.equal(await qr(page).getAttribute('src'), '/install-qr.svg')
     await shot()
+    await page.evaluate(() => {
+      window.fixturePromptCalls = 0
+      const event = new Event('beforeinstallprompt', { cancelable: true })
+      Object.assign(event, { prompt: async () => { window.fixturePromptCalls++ }, userChoice: Promise.resolve({ outcome: 'dismissed' }) })
+      window.dispatchEvent(event)
+      if (!event.defaultPrevented) throw new Error('The install hook did not capture the desktop prompt')
+    })
+    await first.click()
+    await page.getByText('Open the browser menu and look for Install app or Add to home screen.').waitFor()
+    assert.equal(await first.getAttribute('aria-expanded'), 'true')
+    assert.equal(await page.evaluate(() => window.fixturePromptCalls), 0)
   })
   await scenario(browser, width, 'public-install', { ua: desktop, path: '/install' }, async (page, shot) => {
     await page.getByRole('heading', { name: 'Get the app' }).waitFor()

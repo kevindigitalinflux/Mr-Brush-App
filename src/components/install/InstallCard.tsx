@@ -31,7 +31,7 @@ export function InstallCard({ guide = false, language, className = '' }: {
   const both = guide || platform === 'desktop'
 
   function toggle(phone: Phone) {
-    if (phone === 'android' && available && browser !== 'android-webview') {
+    if (phone === 'android' && platform === 'android' && available && browser !== 'android-webview') {
       void install().catch(() => {
         console.warn('The app install prompt failed.')
         setExpanded((current) => ({ ...current, android: true }))
