@@ -714,3 +714,11 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Reports arriving before the submit record can create a private stub keyed by provider message ID. It attaches to the queue row when the sender records acceptance. The app never sees a stub.
 
 - SMS trial follow-up (2026-12-15): The send-time daily cap ignores the row being prepared and still counts other in-flight slots and unknown outcomes. TypeScript, 101 Node tests, build, changed-file ESLint and offline SQL parsing passed. Re-run trial check 2k before release.
+
+## 2026-12-15 (evening): SMS stage 1 LIVE, switched OFF (Claude release record)
+
+- Rolled-back SQL trial on the fixed migration: 49 of 49 checks and 7 of 7 rollback checks passed, including 2k.
+- Release order: rollback tag `pre-sms-stage1-20261215` (on `c06b7ae`), edge functions deployed through the connector (`send-notifications` version 8, new `sms-delivery-report` version 1, both without JWT; refusals checked live: 401 without a secret or with a wrong token, 405 on GET), migration applied by Kevin in the SQL Editor (verified live: `sms_enabled` false, cap 20, test mode ON, `sms_log` empty, grants as designed, cap fix present), then merge `a5fff78` pushed to main. Live bundle `index-B8lG5q5S.js` contains the new button (build id 2026-12-15T20:18:51Z).
+- Rollback: run the migration's own rollback block (proven by the trial), redeploy the old `send-notifications` from the tag, and revert the merge.
+- Secret `SMSWORKS_TOKEN` was saved by Kevin in Supabase Edge Functions secrets; its presence and `JWT ` prefix are proven only by the first real send.
+- NOT yet verified: a real send, the sender name MrBrush being accepted, per-message `deliveryreporturl` being honoured, free credit amount, iPhone install. Next: live text test (SMS on for the test only, test mode stays ON, allow-list S0003 and C0004; C0004 needs a temporary `cleaner_facility_hours` row at F0003 so S0003's team includes it; remove afterwards). Stages 2 (missed-alert fallback) and 3 (cover offers) are unbuilt.
