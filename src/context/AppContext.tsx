@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Language } from '../lib/i18n'
+import { LANG_KEY, readStoredLang } from '../lib/languagePreference'
 import type { UserRole } from '../lib/auth'
 import { flushOfflineQueue } from '../lib/offlineQueue'
 import { holdAppUpdate } from '../lib/appUpdateWork'
@@ -51,15 +52,6 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null)
 
-const LANG_KEY = 'mr_brush_lang'
-
-function readStoredLang(): Language {
-  try {
-    const v = localStorage.getItem(LANG_KEY)
-    if (v === 'en' || v === 'es' || v === 'pt') return v
-  } catch { /* ignore */ }
-  return 'en'
-}
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setCurrentUser] = useState<User | null>(null)

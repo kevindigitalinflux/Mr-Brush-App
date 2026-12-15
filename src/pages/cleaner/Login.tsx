@@ -8,6 +8,7 @@ import type { UserRole } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
 import { gsap, useGSAP } from '../../lib/gsap'
 import { useIsDesktop } from '../../hooks/useIsDesktop'
+import { InstallCard } from '../../components/install/InstallCard'
 import logoSrc from '../../assets/logo/logo.png'
 
 // ─── Icons ───────────────────────────────────────────────────────────────────
@@ -200,6 +201,7 @@ function DesktopLogin() {
               Forgotten your User ID?<br />Let your supervisor know
             </p>
           </div>
+          <InstallCard />
         </div>
       </div>
     </div>
@@ -214,10 +216,12 @@ function MobileLogin() {
   const containerRef = useRef<HTMLDivElement>(null)
 
   useGSAP(() => {
-    gsap.timeline({ defaults: { ease: 'power2.out' } })
+    const timeline = gsap.timeline({ defaults: { ease: 'power2.out' } })
       .from('.login-logo',  { scale: 0.8, opacity: 0, duration: 0.45, ease: 'back.out(1.4)' })
       .from('.login-title', { opacity: 0, y: 12, duration: 0.35 }, '-=0.2')
       .from('.login-card',  { opacity: 0, y: 16, duration: 0.4 }, '-=0.2')
+    const installCard = containerRef.current?.querySelector('.login-install')
+    if (installCard) timeline.from(installCard, { opacity: 0, y: 8, duration: 0.25 }, '-=0.05')
   }, { scope: containerRef })
 
   return (
@@ -238,6 +242,7 @@ function MobileLogin() {
             </p>
           </div>
         </div>
+        <InstallCard className="login-install" />
       </div>
     </div>
   )
