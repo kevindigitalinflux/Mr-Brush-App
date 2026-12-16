@@ -36,7 +36,11 @@ test('SMS distinguishes preflight failures, HTTP refusals, retryable errors, and
     assert.deepEqual(await sendSmsWorks({ ...config, content }, never), { status: 'refused', code })
   }
   assert.equal((await sendSmsWorks(config, async () => new Response(null, { status: 503 }))).status, 'retry')
-  assert.equal((await sendSmsWorks(config, async () => new Response(null, { status: 400 }))).status, 'refused')
+  assert.deepEqual(await sendSmsWorks(config, async () => new Response(null, { status: 400 })),
+    { status: 'refused', code: 'sms_refused_http400' })
+  assert.deepEqual(await sendSmsWorks(config, async () => new Response(
+    JSON.stringify({ status: 'error', errorCode: 4004, message: 'secret detail' }), { status: 400 })),
+  { status: 'refused', code: 'sms_refused_http400_e4004' })
   assert.equal((await sendSmsWorks(config, async () => new Response('broken', { status: 201 }))).status, 'unknown')
   assert.equal((await sendSmsWorks(config, async () => { throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } }) })).status, 'retry')
   assert.equal((await sendSmsWorks(config, async () => { throw new DOMException('deadline', 'TimeoutError') })).status, 'unknown')
