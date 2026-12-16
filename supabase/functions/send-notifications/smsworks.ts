@@ -11,6 +11,18 @@ function definitelyBeforeSend(error: unknown) {
     || /dns error|connection refused|network is unreachable/i.test(failure?.message ?? '')
 }
 
+/** Builds a short diagnostic code (HTTP status plus the provider's numeric errorCode); never stores the response body. */
+async function refusalCode(response: Response) {
+  let providerCode = ''
+  try {
+    const data: { errorCode?: unknown } | null = await response.json()
+    if (typeof data?.errorCode === 'number' && Number.isInteger(data.errorCode)) providerCode = '_e' + data.errorCode
+  } catch {
+    // The body was not JSON; the HTTP status alone is still recorded.
+  }
+  return 'sms_refused_http' + response.status + providerCode
+}
+
 /** Submits one validated segment and distinguishes refusal from ambiguous delivery. */
 export async function sendSmsWorks(input: { token?: string; notificationSecret: string; projectUrl: string;
   phone: string; queueId: string; content: string }, transport: typeof fetch = fetch): Promise<SmsResult> {
@@ -36,7 +48,7 @@ export async function sendSmsWorks(input: { token?: string; notificationSecret: 
     return { status: !signal.aborted && definitelyBeforeSend(error) ? 'retry' : 'unknown' }
   }
   if (response.status >= 500) return { status: 'retry' }
-  if (response.status >= 400) return { status: 'refused' }
+  if (response.status >= 400) return { status: 'refused', code: await refusalCode(response) }
   if (!response.ok) return { status: 'unknown' }
   try {
     const data: { messageid?: unknown } | null = await response.json()
