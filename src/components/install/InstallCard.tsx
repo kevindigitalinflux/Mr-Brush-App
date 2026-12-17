@@ -25,34 +25,37 @@ export function InstallCard({ guide = false, language, className = '' }: {
   const primary = platform === 'android' ? 'android' : 'ios'
   const other = primary === 'ios' ? 'android' : 'ios'
   const phones = [primary, other] as const
-  const [selected, setSelected] = useState<Phone | null>()
+  const [expanded, setExpanded] = useState<Phone | null>(null)
   const canInstall = platform === 'android' && browser !== 'android-webview'
     && /Chrome\//i.test(ua) && !/SamsungBrowser\/|EdgA\/|OPR\//i.test(ua)
 
   const offerInstall = canInstall && available
-  // Keep the first Android tap available for the native prompt, then keep the user's selection.
-  const expanded = selected === undefined ? (platform === 'desktop' || offerInstall ? null : primary) : selected
-
   function requestInstall() {
     void install().catch(() => console.warn('The app install prompt failed.'))
   }
 
   function togglePhone(phone: Phone) {
     const opening = expanded !== phone
-    setSelected(opening ? phone : null)
+    setExpanded(opening ? phone : null)
     if (opening && phone === 'android' && offerInstall) requestInstall()
   }
 
   if (installed) return guide ? <p className="text-center text-[#2F4A3D]">{t('install_already')}</p> : null
 
+  const appleWarning = browser === 'ios-webview'
+  const chromeWarning = platform === 'android' && !canInstall
   const Heading = guide ? 'h1' : 'h2'
   return <section aria-labelledby={key + '-title'}
     className={'space-y-4 rounded-xl border border-[#C3C8C2] bg-white p-5 text-[#1A1C19] shadow-sm sm:p-6 ' + className}>
-    {guide && <img src={logo} alt="Mr Brush & Co." className="mx-auto size-20 object-contain" />}
+    {guide && <img src={logo} alt="Mr Brush & Co." className="mx-auto size-44 object-contain" />}
     <div className={guide ? 'text-center' : ''}>
       <Heading id={key + '-title'} className="font-['Poppins',sans-serif] text-xl font-semibold">{t('install_card_title')}</Heading>
       <p className="mt-1 text-sm text-[#434844]">{t('install_card_intro')}</p>
     </div>
+    {(appleWarning || chromeWarning) && <div className="space-y-1 rounded-xl bg-[#F1DEAD] p-3 text-lg text-[#41361F]" role="note">
+      <p className="font-bold">{t(appleWarning ? 'install_open_safari' : 'install_open_chrome')}</p>
+      <p className="select-all break-all">{installAddress}</p>
+    </div>}
     <div className="grid gap-3 sm:grid-cols-2">
       {phones.map(phone => <button key={phone} type="button" id={key + phone + '-button'}
         aria-controls={key + phone} aria-expanded={expanded === phone}
@@ -65,14 +68,8 @@ export function InstallCard({ guide = false, language, className = '' }: {
       </button>)}
     </div>
     {phones.map(phone => {
-      const appleWarning = phone === 'ios' && browser === 'ios-webview'
-      const chromeWarning = phone === 'android' && platform === 'android' && !canInstall
       return <div key={phone} id={key + phone} role="region" aria-labelledby={key + phone + '-button'}
         hidden={expanded !== phone} className="space-y-3">
-        {(appleWarning || chromeWarning) && <div className="space-y-1 rounded-xl bg-[#F1DEAD] p-3 text-lg text-[#41361F]" role="note">
-          <p className="font-bold">{t(appleWarning ? 'install_open_safari' : 'install_open_chrome')}</p>
-          <p className="select-all break-all">{installAddress}</p>
-        </div>}
         <InstallSteps phone={phone} language={language} androidChrome={canInstall} appleBrowser={/CriOS\//i.test(ua) ? 'Chrome' : 'Safari'}
           onInstall={offerInstall ? requestInstall : undefined} />
       </div>
