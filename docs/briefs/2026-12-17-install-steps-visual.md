@@ -55,24 +55,34 @@ Portuguese: Mr Brush is UK-only for now (Kevin, 2026-12-17), so Brazilian Portug
 
 Chrome only (Samsung Internet and other Android browsers are out of scope; keep the existing "open this page in Chrome first" line). Checked on 2026-12-17 against Google's own page, support.google.com/chrome/answer/9658361 (Android), in English and Spanish:
 
+**Main route (tested by Kevin on his Pixel, 2026-12-17):** the install button in the app.
 1. Open the page in **Chrome**.
-2. On the right of the address bar, tap **More** (the three vertical dots).
-3. Tap **Install and create shortcut**, then tap **Install**.
-4. Follow the on-screen prompts, then open Mr Brush from the home screen.
+2. Tap the app's own **Install on Android** button (it is on the sign-in install card and the install page). Chrome opens a pop-up titled **Install app**. In it: on the left the Mr Brush logo, next to it **Mr Brush & Co** in bold, and under that `app.mrbrushandco.co.uk`; at the bottom two buttons, **Cancel** and **Install**.
+3. Tap **Install**. Then open Mr Brush from the home screen.
 
-Google's help forum says the option reads **Install app** instead of "Install and create shortcut" for a site that counts as an installable web app (ours has a manifest, so it may show either), and it can vanish from the menu if the app is already on the phone. The older wording "Add to Home screen" is retired. So the picture and the bold words must cover both: draw the row as "Install and create shortcut" and add the caption "or Install app". Kevin will confirm which one his Pixel shows (ask him; it decides which wording leads).
+Draw step 2 as that pop-up (logo left, bold name, address under it, Cancel on the left and Install on the right, with Install ringed). The button only does something when Chrome offers the install, so if the pop-up does not appear, the person uses the menu route below.
+
+**Fallback route (Chrome menu):**
+1. On the right of the address bar, tap **More** (the three vertical dots). Kevin's Pixel has the address bar at the top.
+2. Tap the row **Install app and create shortcut** (the exact words Kevin's Pixel shows when the app is not installed). Google's help page words it "Install and create shortcut", and the forum says "Install app" on some sites, so Chrome versions differ. Draw the Pixel wording and add the caption "or Install app".
+3. Tap **Install** in the pop-up. Then open Mr Brush from the home screen.
+
+The older wording "Add to Home screen" is retired. The menu row can vanish if the app is already on the phone; in that case the picture is not needed, because the app is installed.
 
 The wording each language shows (Google's own words):
 
 | | English | Spanish (es-ES) | Portuguese |
 |---|---|---|---|
 | Menu | More (three dots) | Más | Mais |
-| Menu row | Install and create shortcut (or Install app) | Instalar y crear acceso directo | Instalar e criar atalho |
-| Confirm | Install | Instalar | Instalar |
+| Menu row | Install app and create shortcut (Pixel; Google's page says "Install and create shortcut") | Instalar y crear acceso directo (Google's Spanish page; Pixel wording unconfirmed) | Instalar e criar atalho (unconfirmed for Portugal) |
+| Pop-up title | Install app | Instalar app (unconfirmed) | Instalar app (unconfirmed) |
+| Pop-up buttons | Cancel, Install | Cancelar, Instalar | Cancelar, Instalar |
+
+The pop-up and menu words come from Chrome in the phone's own language, so a Spanish phone may show slightly different words from the table. Treat the Spanish and Portuguese Android words as best available, and say so in the report.
 
 Portuguese caveat: Google's Portuguese help page served the Brazilian version when I asked for Portugal's, so the Portuguese Android words above are unverified for pt-PT. Mark them in the report as unverified and ask Kevin or Roberto to confirm on a Portuguese-language Android before release, or fall back to the English words in brackets for Portuguese Android until confirmed.
 
-The picture: the same phone outline and ring style as the iPhone steps. Step 1 circles the three dots at the top right (Chrome's bar is at the top by default; some phones move it to the bottom, so add one line "Three dots at the bottom? Same steps."), step 2 circles the menu row, step 3 circles **Install**, step 4 shows the icon on the home screen.
+The picture: the same phone outline and ring style as the iPhone steps. Main route: (1) the Install on Android button ringed on the page, (2) the Install app pop-up with Install ringed, (3) the icon on the home screen. Fallback route: (1) the three dots at the top right ringed (Kevin's Pixel has the bar at the top; Chrome can move it to the bottom on some phones, which I have not verified, so add one line "Three dots at the bottom? Same steps."), (2) the menu row ringed, (3) the pop-up with Install ringed, (4) the home screen icon.
 
 ## Gates and things only Kevin or Roberto can confirm
 
