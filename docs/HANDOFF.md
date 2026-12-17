@@ -732,3 +732,12 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - The 360 × 780 Chromium and WebKit screenshots and full-guide captures are indexed at `C:/Users/kevin/AppData/Local/Temp/mr-brush-install-steps-screenshots/index.html`. Guide text colour pairs measure at least 8.91:1.
 - The unconfirmed Spanish Android pop-up title and Portuguese Android install wording use English in brackets. Kevin or Roberto should confirm the Chrome menu and pop-up on real Spanish and Portuguese Android devices before release. Roberto’s physical iPhone check remains pending.
 - Build complete and tested locally. Independent review pending. No push, merge, tag or deployment.
+
+## 2026-12-17 — Visual install steps, round 2
+
+- Kevin directs, Codex builds, and Claude reviews. This continues from `df2711d8d8164b14523145c168c01956f6873e0f` on `feature/install-steps-visual` in `C:/Users/kevin/Projects/mr-brush-app-install-steps`, repository `kevindigitalinflux/Mr-Brush-App`.
+- Built Safari and Chrome disclosures on iPhone, full portrait pictures, larger uncropped app icons, and local Spanish and Portuguese Android terminology. Both browser selectors appear above the steps. The Android header expands the guide and opens the native prompt once if Chrome offers it. Before selection, the Android guide starts closed while the prompt is available and open when it is unavailable.
+- Verified 102 Node tests, 28 Playwright cases, TypeScript, production build, and scoped lint. Repository-wide lint still reports 45 errors in unchanged files. The lowest checked guide text contrast is 7.49:1.
+- The [local gallery](C:/Users/kevin/AppData/Local/Temp/mr-brush-install-steps-round-2/index.html) has 18 viewport captures at 360 × 780 and matching full guide and expanded help captures.
+- Physical iPhone and Pixel behaviour, Spanish and Portuguese Chrome menu wording on real devices, and notifications from iPhone shortcuts installed through Chrome remain unverified.
+- Built and tested locally. Round 2 independent review pending. No push, merge, or deployment.

@@ -1,17 +1,31 @@
 import type { ReactNode } from 'react'
 
-/** Frames the relevant area of a phone screen. */
-export function InstallPicture({ label, children, dark = false }: {
-  label: string; children: ReactNode; dark?: boolean
+/** Shows a full portrait phone, including its status and gesture areas. */
+export function InstallPicture({ label, children, wallpaper }: {
+  label: string; children: ReactNode; wallpaper?: string
 }) {
-  return <svg role="img" aria-label={label} viewBox="0 0 300 270"
-    className="mx-auto block w-full max-w-[300px] font-sans">
-    <rect x="15" y="4" width="270" height="262" rx="27" fill="#1A1C19" />
-    <rect x="21" y="10" width="258" height="250" rx="22" fill={dark ? '#2F4A3D' : '#F4F4EE'} />
-    <rect x="121" y="15" width="58" height="8" rx="4" fill="#1A1C19" />
-    {children}
-    <rect x="118" y="250" width="64" height="4" rx="2" fill={dark ? '#F4F4EE' : '#1A1C19'} />
+  return <svg role="img" aria-label={label} viewBox="0 0 300 580"
+    className="mx-auto block w-full max-w-[240px] font-sans">
+    <PhoneFrame wallpaper={wallpaper}>{children}</PhoneFrame>
   </svg>
+}
+
+/** Draws the reusable phone outline within an SVG. */
+export function PhoneFrame({ children, wallpaper = '#FFFFFF' }: {
+  children: ReactNode; wallpaper?: string
+}) {
+  return <>
+    <rect x="4" y="4" width="292" height="572" rx="42" fill="#1A1C19" />
+    <rect x="12" y="12" width="276" height="556" rx="35" fill={wallpaper} />
+    {children}
+    <rect x="114" y="22" width="72" height="14" rx="7" fill="#1A1C19" />
+    <rect x="111" y="553" width="78" height="4" rx="2" fill={wallpaper === '#384853' ? '#F4F4EE' : '#1A1C19'} />
+  </>
+}
+
+/** Dims browser content behind a menu, sheet, or pop-up. */
+export function PictureScrim() {
+  return <rect x="12" y="12" width="276" height="556" rx="35" fill="#1A1C19" opacity=".27" />
 }
 
 /** Highlights the touch target within the simplified phone screen. */
@@ -22,26 +36,33 @@ export function PictureRing({ x, y, width, height }: {
 }
 
 /** Wraps menu text at word boundaries without shrinking the font. */
-export function PictureText({ x, y, text, wrapAt = 25, color = '#1A1C19' }: {
-  x: number; y: number; text: string; wrapAt?: number; color?: string
+export function PictureText({ x, y, text, wrapAt = 25, color = '#1A1C19', start = false, bold = false }: {
+  x: number; y: number; text: string; wrapAt?: number; color?: string; start?: boolean; bold?: boolean
 }) {
   const words = text.split(' ')
   const breakAt = words.findIndex((_, index) => words.slice(0, index + 1).join(' ').length > wrapAt)
   const lines = breakAt > 0 ? [words.slice(0, breakAt).join(' '), words.slice(breakAt).join(' ')] : [text]
-  return <text x={x} y={y - (lines.length - 1) * 9} textAnchor="middle" fontSize="16" fill={color}>
-    {lines.map((line, index) => <tspan key={line} x={x} dy={index ? 18 : 0}>{line}</tspan>)}
+  return <text x={x} y={y - (lines.length - 1) * 10} textAnchor={start ? 'start' : 'middle'} fontSize="16"
+    fontWeight={bold ? 700 : 500} fill={color}>
+    {lines.map((line, index) => <tspan key={line} x={x} dy={index ? 20 : 0}>{line}</tspan>)}
   </text>
 }
 
-/** Draws the actual app icon among generic home-screen icons. */
+/** Places the actual square app icon without stretching it. */
+export function PictureAppIcon({ x, y, size }: { x: number; y: number; size: number }) {
+  return <image href="/icon-192.png" x={x} y={y} width={size} height={size} />
+}
+
+/** Draws the app icon, surrounding icons, and dock. */
 export function HomePicture({ label }: { label: string }) {
-  return <InstallPicture label={label} dark>
-    {[44, 100, 156, 212].map((x) => <g key={x} fill="#8F9E94">
-      <rect x={x} y="45" width="38" height="38" rx="9" />
-      <rect x={x} y="98" width="38" height="38" rx="9" />
-      <rect x={x} y="207" width="38" height="28" rx="8" />
-    </g>)}
-    <PictureRing x={107} y={145} width={86} height={53} />
-    <image href="/icon-192.png" x="130" y="151" width="40" height="40" />
+  return <InstallPicture label={label} wallpaper="#384853">
+    {[67, 167, 288, 384].flatMap(y => [29, 116, 203].map(x => x === 116 && y === 167 ? null :
+      <rect key={x + ':' + y} x={x} y={y} width="68" height="68" rx="15" fill="#74808A" />))}
+    <rect x="98" y="149" width="104" height="104" rx="20" fill="#F4F4EE" />
+    <PictureRing x={103} y={154} width={94} height={94} />
+    <PictureAppIcon x={110} y={161} size={80} />
+    <PictureText x={150} y={271} text="Mr Brush" color="#FFFFFF" bold />
+    <rect x="27" y="481" width="246" height="60" rx="25" fill="#F4F4EE" />
+    {[39, 96, 153, 210].map(x => <rect key={x} x={x} y="491" width="50" height="40" rx="11" fill="#8E989F" />)}
   </InstallPicture>
 }

@@ -5,7 +5,8 @@ import type { Language } from '../../lib/i18n'
 import { useAppInstall } from '../../lib/installApp'
 import { detectPlatform, inAppBrowser } from '../../lib/installPlatform'
 import { useTranslation } from '../../lib/useTranslation'
-import { DisclosureChevron, InstallSteps, installAddress } from './InstallSteps'
+import { InstallSteps, installAddress } from './InstallSteps'
+import { DisclosureChevron } from './InstallStepCard'
 import { InstallGlyph } from './InstallGlyph'
 
 type Phone = 'android' | 'ios'
@@ -24,9 +25,23 @@ export function InstallCard({ guide = false, language, className = '' }: {
   const primary = platform === 'android' ? 'android' : 'ios'
   const other = primary === 'ios' ? 'android' : 'ios'
   const phones = [primary, other] as const
-  const [expanded, setExpanded] = useState<Phone | null>(platform === 'desktop' ? null : primary)
+  const [selected, setSelected] = useState<Phone | null>()
   const canInstall = platform === 'android' && browser !== 'android-webview'
     && /Chrome\//i.test(ua) && !/SamsungBrowser\/|EdgA\/|OPR\//i.test(ua)
+
+  const offerInstall = canInstall && available
+  // Keep the first Android tap available for the native prompt, then keep the user's selection.
+  const expanded = selected === undefined ? (platform === 'desktop' || offerInstall ? null : primary) : selected
+
+  function requestInstall() {
+    void install().catch(() => console.warn('The app install prompt failed.'))
+  }
+
+  function togglePhone(phone: Phone) {
+    const opening = expanded !== phone
+    setSelected(opening ? phone : null)
+    if (opening && phone === 'android' && offerInstall) requestInstall()
+  }
 
   if (installed) return guide ? <p className="text-center text-[#2F4A3D]">{t('install_already')}</p> : null
 
@@ -41,7 +56,7 @@ export function InstallCard({ guide = false, language, className = '' }: {
     <div className="grid gap-3 sm:grid-cols-2">
       {phones.map(phone => <button key={phone} type="button" id={key + phone + '-button'}
         aria-controls={key + phone} aria-expanded={expanded === phone}
-        onClick={() => setExpanded(current => current === phone ? null : phone)}
+        onClick={() => togglePhone(phone)}
         className={'group flex min-h-12 items-center gap-2 rounded-xl px-3 py-2 text-lg font-semibold text-white ' + focus
           + (phone === 'android' ? ' bg-[#2F4A3D]' : ' bg-[#1A1C19]')}>
         <InstallGlyph phone={phone} />
@@ -58,9 +73,8 @@ export function InstallCard({ guide = false, language, className = '' }: {
           <p className="font-bold">{t(appleWarning ? 'install_open_safari' : 'install_open_chrome')}</p>
           <p className="select-all break-all">{installAddress}</p>
         </div>}
-        <InstallSteps phone={phone} language={language} androidChrome={canInstall} onInstall={phone === 'android' && canInstall && available ? () => {
-          void install().catch(() => console.warn('The app install prompt failed.'))
-        } : undefined} />
+        <InstallSteps phone={phone} language={language} androidChrome={canInstall} appleBrowser={/CriOS\//i.test(ua) ? 'Chrome' : 'Safari'}
+          onInstall={offerInstall ? requestInstall : undefined} />
       </div>
     })}
     {platform === 'desktop' && <figure className="hidden flex-col items-center gap-1 text-center lg:flex">
