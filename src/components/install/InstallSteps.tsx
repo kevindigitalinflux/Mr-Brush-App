@@ -1,40 +1,96 @@
-import { useTranslation } from '../../lib/useTranslation'
+import { useRef } from 'react'
 import type { Language } from '../../lib/i18n'
+import { useTranslation } from '../../lib/useTranslation'
+import { AndroidControl } from './AndroidInstallPictures'
+import { AppleControl, SafariOptions } from './AppleInstallPictures'
+import { HomePicture } from './InstallPicture'
+import { InstallInstruction, InstallStepCard, stepDisclosure, stepList } from './InstallStepCard'
 
 export const installAddress = 'https://app.mrbrushandco.co.uk/install'
 
-/** Explains browser-menu installation for one platform. */
-export function InstallSteps({ phone, panelId, open, shareMenu = false, language }: {
-  phone: 'android' | 'ios'; panelId: string; open: boolean; shareMenu?: boolean; language?: Language
-}) {
+function AppleSteps({ language }: { language?: Language }) {
   const t = useTranslation(language)
-  return <div id={panelId} tabIndex={-1} hidden={!open} className="mt-3 space-y-2 rounded-xl bg-[#F4F4EE] p-4 text-sm text-[#434844] focus:outline-2 focus:outline-[#2F4A3D]">
-    {phone === 'ios' ? <>
-      <ol className="list-decimal space-y-2 pl-5">
-        <li>{t(shareMenu ? 'install_share_menu' : 'setup_ios_share')}{' '}
-          <svg className="inline align-text-bottom" width="16" height="16" viewBox="0 0 24 24"
-            fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 15V3m-4 4 4-4 4 4M7 12H4v9h16v-9h-3" />
-          </svg>
-        </li>
-        <li>{t('setup_ios_add')}</li>
-        <li>{t('setup_ios_open')}</li>
-      </ol>
-      <p>{t('setup_ios_switch')}</p>
-    </> : <ol className="list-decimal space-y-2 pl-5">
-      <li>{t('setup_install_menu')}</li>
-      <li>{t('install_menu_confirm')}</li>
-    </ol>}
-  </div>
+  return <>
+    <p className="text-lg"><InstallInstruction text={t('install_visual_safari')} /></p>
+    <ol role="list" className={stepList}>
+      <InstallStepCard number={1} text={t('install_visual_safari_options')} picture={<SafariOptions language={language} />} />
+      <InstallStepCard number={2} text={t('install_visual_tap_share')} picture={<AppleControl kind="share" label={t('install_visual_share')} />} />
+      <InstallStepCard number={3} text={t('install_visual_tap_add_home')} picture={<AppleControl kind="home" label={t('install_visual_add_home')} />} />
+      <InstallStepCard number={4} text={t('install_visual_toggle_web_app')} picture={<AppleControl kind="toggle" label={t('install_visual_web_app')} />} />
+      <InstallStepCard number={5} text={t('install_visual_tap_add')} picture={<AppleControl kind="add" label={t('install_visual_add')} />} />
+      <InstallStepCard number={6} text={t('install_visual_home')} picture={<HomePicture label={t('install_visual_home_art')} />} />
+    </ol>
+    <details className="group space-y-2">
+      <summary className={stepDisclosure}>{t('install_visual_missing')}<DisclosureChevron /></summary>
+      <p className="text-lg"><InstallInstruction text={t('install_visual_edit_steps')} /></p>
+    </details>
+    <p className="text-lg">{t('install_visual_supervisor')}</p>
+  </>
 }
 
-/** Draws a monochrome device glyph alongside the visible button label. */
-export function InstallGlyph({ phone }: { phone: 'android' | 'ios' }) {
-  return <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" className="shrink-0">
-    {phone === 'ios' ? <path fill="currentColor" d="M17.2 12.5c0-2 1-3.5 2.6-4.4-1.2-1.6-2.7-2.2-4.1-2.2-1.5 0-2.5.8-3.6.8-1.2 0-2.3-.8-3.8-.8C5.5 5.9 3 8.4 3 12c0 4 2.9 9.2 5.5 9.2 1.3 0 2.1-.8 3.6-.8 1.4 0 2.3.8 3.6.8 2.3 0 4.4-3.9 5-5.6-2.2-.8-3.5-2.5-3.5-3.1zM15.2 4.5c.8-.9 1.4-2.1 1.4-3.4-1.2.1-2.5.9-3.3 1.7-.7.8-1.4 2-1.3 3.2 1.2.1 2.4-.6 3.2-1.5z" /> : <>
-      <path d="M7 7 5 4m12 3 2-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M2 18a10 10 0 0 1 20 0v2H2z" fill="currentColor" />
-      <circle cx="8" cy="14.5" r="1" fill="#2F4A3D" /><circle cx="16" cy="14.5" r="1" fill="#2F4A3D" />
-    </>}
+function AndroidSteps({ language, androidChrome, onInstall }: {
+  language?: Language; androidChrome: boolean; onInstall?: () => void
+}) {
+  const t = useTranslation(language)
+  const installButton = t('install_android')
+  const menu = useRef<HTMLDetailsElement>(null)
+  const menuSummary = useRef<HTMLElement>(null)
+
+  function openInstall() {
+    if (onInstall) {
+      onInstall()
+    } else if (menu.current) {
+      menu.current.open = true
+      menuSummary.current?.focus()
+    }
+  }
+  function confirm(number: number) {
+    return <InstallStepCard number={number} text={t('install_visual_tap_button').replace('{button}', t('install_visual_install'))}
+      picture={<AndroidControl language={language} kind="popup" />} />
+  }
+  function home(number: number) {
+    return <InstallStepCard number={number} text={t('install_visual_home')} picture={<HomePicture label={t('install_visual_home_art')} />} />
+  }
+  return <>
+    <p className="text-lg"><InstallInstruction text={t('install_visual_chrome')} /></p>
+    <ol role="list" className={stepList}>
+      <InstallStepCard number={1} text={t('install_visual_tap_button').replace('{button}', installButton)}
+        picture={<AndroidControl language={language} kind="button" />}>
+        {androidChrome && <button type="button" onClick={openInstall}
+          className="min-h-12 w-full rounded-xl bg-[#2F4A3D] px-3 py-2 text-lg font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F4A3D]">
+          {installButton}
+        </button>}
+        <p className="text-lg">{t('install_visual_no_popup')}</p>
+      </InstallStepCard>
+      {confirm(2)}
+      {home(3)}
+    </ol>
+    <details ref={menu} className="group space-y-3">
+      <summary ref={menuSummary} className={stepDisclosure}>{t('install_visual_menu')}<DisclosureChevron /></summary>
+      <ol role="list" className={stepList}>
+        <InstallStepCard number={1} text={t('install_visual_more_step')} picture={<AndroidControl language={language} kind="more" />} />
+        <InstallStepCard number={2} text={t('install_visual_tap_row').replace('{row}', t('install_visual_menu_row'))}
+          picture={<AndroidControl language={language} kind="row" />}>
+          <p className="text-lg">{t('install_visual_alternate')}</p>
+        </InstallStepCard>
+        {confirm(3)}
+        {home(4)}
+      </ol>
+    </details>
+  </>
+}
+
+/** Indicates whether the associated guide disclosure is open. */
+export function DisclosureChevron() {
+  return <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"
+    className="shrink-0 group-open:rotate-180 group-aria-expanded:rotate-180">
+    <path d="m5 8 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
   </svg>
+}
+
+/** Renders the illustrated steps for a single phone. */
+export function InstallSteps({ phone, language, androidChrome, onInstall }: {
+  phone: 'android' | 'ios'; language?: Language; androidChrome: boolean; onInstall?: () => void
+}) {
+  return phone === 'ios' ? <AppleSteps language={language} /> : <AndroidSteps language={language} androidChrome={androidChrome} onInstall={onInstall} />
 }

@@ -722,3 +722,13 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Rollback: run the migration's own rollback block (proven by the trial), redeploy the old `send-notifications` from the tag, and revert the merge.
 - Secret `SMSWORKS_TOKEN` was saved by Kevin in Supabase Edge Functions secrets; its presence and `JWT ` prefix are proven only by the first real send.
 - NOT yet verified: a real send, the sender name MrBrush being accepted, per-message `deliveryreporturl` being honoured, free credit amount, iPhone install. Next: live text test (SMS on for the test only, test mode stays ON, allow-list S0003 and C0004; C0004 needs a temporary `cleaner_facility_hours` row at F0003 so S0003's team includes it; remove afterwards). Stages 2 (missed-alert fallback) and 3 (cover offers) are unbuilt.
+
+
+## 2026-12-17 — Visual install steps
+
+- Kevin directs, Codex builds, and Claude reviews. Worktree `C:/Users/kevin/Projects/mr-brush-app-install-steps`, branch `feature/install-steps-visual`, from `origin/main` at `18093ad58976a6d4dfc229792e066610665a5a9f`. Repository `kevindigitalinflux/Mr-Brush-App`.
+- Built the illustrated EN, ES and PT install guides for sign-in and `/install`. The detected phone opens first. Desktop opens neither. The Android button opens Chrome’s native prompt when available and opens its menu guide when the prompt is unavailable.
+- Verified 101 Node tests, TypeScript, production build, scoped ESLint, and 20 Playwright cases. Repository-wide lint reports 45 errors in existing files outside this change. The build emits Vite’s chunk-size warning.
+- The 360 × 780 Chromium and WebKit screenshots and full-guide captures are indexed at `C:/Users/kevin/AppData/Local/Temp/mr-brush-install-steps-screenshots/index.html`. Guide text colour pairs measure at least 8.91:1.
+- The unconfirmed Spanish Android pop-up title and Portuguese Android install wording use English in brackets. Kevin or Roberto should confirm the Chrome menu and pop-up on real Spanish and Portuguese Android devices before release. Roberto’s physical iPhone check remains pending.
+- Build complete and tested locally. Independent review pending. No push, merge, tag or deployment.

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { chromium, webkit, devices } from 'playwright'
 
 const origin = 'http://127.0.0.1:4271'
-const out = join(tmpdir(), 'mr-brush-install')
+const out = join(tmpdir(), 'mr-brush-install-steps-screenshots')
 const site = 'dist/install-fixture'
 const vite = 'node_modules/vite/bin/vite.js'
 const appAddress = 'https://app.mrbrushandco.co.uk/install'
@@ -24,7 +24,7 @@ const server = spawn(process.execPath, [vite, 'preview', '--host', '127.0.0.1', 
   { stdio: 'inherit', windowsHide: true })
 
 async function visit(browser, { width, ua, locale = 'en-GB', stored, installed = false, touch = false, mobile = false, path = '/login' }) {
-  const ctx = await browser.newContext({ viewport: { width, height: 980 }, userAgent: ua, locale,
+  const ctx = await browser.newContext({ viewport: { width, height: width === 360 ? 780 : 980 }, userAgent: ua, locale,
     hasTouch: touch, isMobile: mobile, serviceWorkers: 'block' })
   try {
     await ctx.route(/^(?!http:\/\/127\.0\.0\.1:4271(?:\/|$))https?:\/\//, (route) => route.abort())
@@ -54,111 +54,143 @@ async function visit(browser, { width, ua, locale = 'en-GB', stored, installed =
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const card = (page) => page.getByRole('region', { name: 'Get the app' })
 const qr = (page) => page.getByAltText('Scan to open the Mr Brush install page on your phone.')
-async function screenshot(locator, name) {
-  await locator.page().waitForFunction(() => [...document.querySelectorAll('.dl-card, .login-card, .login-install')]
-    .every((element) => getComputedStyle(element).opacity === '1'))
-  await locator.screenshot({ path: join(out, name + '.png'), animations: 'disabled' })
-}
-
-async function scenario(browser, width, state, options, check) {
-  const { ctx, page } = await visit(browser, { width, ...options })
-  try { await check(page, (target = card(page)) => screenshot(target, width + '-' + state)) }
+async function scenario(browser, options, check) {
+  const { ctx, page } = await visit(browser, { width: 360, ...options })
+  try { await check(page) }
   finally { await ctx.close() }
 }
 
-async function chromiumScenarios(browser, width) {
-  await scenario(browser, width, 'android-prompt', { ua: android, touch: true }, async (page, shot) => {
-    const install = button(page, 'Install on Android')
-    await install.waitFor()
-    await page.evaluate(() => {
-      window.fixturePromptCalls = 0
-      const event = new Event('beforeinstallprompt', { cancelable: true })
-      Object.assign(event, { prompt: async () => { window.fixturePromptCalls++ }, userChoice: Promise.resolve({ outcome: 'dismissed' }) })
-      window.dispatchEvent(event)
-      if (!event.defaultPrevented) throw new Error('The install hook did not capture the prompt')
-    })
-    assert.equal(await button(page, 'Add to iPhone').count(), 0)
-    await shot()
-    await install.click()
-    await page.waitForFunction(() => window.fixturePromptCalls === 1)
-  })
-  await scenario(browser, width, 'android-menu', { ua: android, touch: true }, async (page, shot) => {
-    await button(page, 'Install on Android').click()
-    await page.getByText('Open the browser menu and look for Install app or Add to home screen.').waitFor()
-    await shot()
-    await button(page, 'On a different phone?').click()
-    assert.equal(await button(page, 'Add to iPhone').getAttribute('aria-expanded'), 'true')
-  })
-  await scenario(browser, width, 'android-webview', { ua: android.replace(') AppleWebKit', '; wv) AppleWebKit'), touch: true }, async (page, shot) => {
-    await page.getByText('Open this page in Chrome first.').waitFor()
-    await shot()
-  })
-  await scenario(browser, width, 'desktop-login', { ua: desktop }, async (page, shot) => {
-    const first = button(page, 'Install on Android'), second = button(page, 'Add to iPhone')
-    await first.waitFor()
-    await second.waitFor()
-    const firstBox = await first.boundingBox(), secondBox = await second.boundingBox()
-    assert.equal(Math.round(firstBox.width), Math.round(secondBox.width))
-    assert.equal(Math.round(firstBox.height), 56)
-    assert.equal(Math.round(secondBox.height), 56)
-    assert.equal(await qr(page).isVisible(), width >= 1024)
-    const form = await page.locator('form').boundingBox()
-    assert.ok(form.y + form.height <= (await card(page).boundingBox()).y)
-    if (width >= 1024) assert.equal(await qr(page).getAttribute('src'), '/install-qr.svg')
-    await shot()
-    await page.evaluate(() => {
-      window.fixturePromptCalls = 0
-      const event = new Event('beforeinstallprompt', { cancelable: true })
-      Object.assign(event, { prompt: async () => { window.fixturePromptCalls++ }, userChoice: Promise.resolve({ outcome: 'dismissed' }) })
-      window.dispatchEvent(event)
-      if (!event.defaultPrevented) throw new Error('The install hook did not capture the desktop prompt')
-    })
-    await first.click()
-    await page.getByText('Open the browser menu and look for Install app or Add to home screen.').waitFor()
-    assert.equal(await first.getAttribute('aria-expanded'), 'true')
-    assert.equal(await page.evaluate(() => window.fixturePromptCalls), 0)
-  })
-  await scenario(browser, width, 'public-install', { ua: desktop, path: '/install' }, async (page, shot) => {
-    await page.getByRole('heading', { name: 'Get the app' }).waitFor()
-    await page.getByText('Open the browser menu and look for Install app or Add to home screen.').waitFor()
-    await page.getByText(/In Safari, tap Share/).waitFor()
-    assert.equal(await page.getByRole('link', { name: 'Sign In', exact: true }).getAttribute('href'), '/login')
-    assert.equal(await qr(page).isVisible(), width >= 1024)
-    if (width >= 1024) {
-      await page.getByText(appAddress, { exact: true }).waitFor()
-      await screenshot(qr(page), 'qr-rendered-at-104px')
-    }
-    await shot(page.getByRole('main'))
-  })
-  await scenario(browser, width, 'installed-login', { ua: desktop, installed: true }, async (page, shot) => {
-    await page.locator('form').waitFor()
-    assert.equal(await card(page).count(), 0)
-    await shot(page.locator('body'))
-  })
-  await scenario(browser, width, 'installed-page', { ua: desktop, installed: true, path: '/install' }, async (page, shot) => {
-    await page.getByText('The app is already installed.').waitFor()
-    assert.equal(await card(page).count(), 0)
-    await shot(page.getByRole('main'))
+async function dispatchPrompt(page) {
+  await page.evaluate(() => {
+    window.fixturePromptCalls = 0
+    const event = new Event('beforeinstallprompt', { cancelable: true })
+    Object.assign(event, { prompt: async () => { window.fixturePromptCalls++ }, userChoice: Promise.resolve({ outcome: 'dismissed' }) })
+    window.dispatchEvent(event)
+    if (!event.defaultPrevented) throw new Error('The install hook did not capture the prompt')
   })
 }
 
-async function iphoneScenarios(browser, width) {
-  const touch = { touch: true, mobile: width === 390 }
-  await scenario(browser, width, 'iphone-steps', { ...touch, ua: ios }, async (page, shot) => {
-    const add = button(page, 'Add to iPhone')
-    await add.click()
-    assert.equal(await add.getAttribute('aria-expanded'), 'true')
-    await page.getByText(/In Safari, tap Share/).waitFor()
-    await shot()
-    await add.click()
-    assert.equal(await add.getAttribute('aria-expanded'), 'false')
+async function keyboardToggle(page, name, key, expanded) {
+  const control = button(page, name)
+  await control.focus()
+  await page.keyboard.press(key)
+  assert.equal(await control.getAttribute('aria-expanded'), String(expanded))
+}
+
+async function loginScenarios(browser) {
+  await scenario(browser, { ua: android, touch: true }, async page => {
+    assert.equal(await button(page, 'Android').getAttribute('aria-expanded'), 'true')
+    await dispatchPrompt(page)
+    await button(page, 'Install on Android').click()
+    await page.waitForFunction(() => window.fixturePromptCalls === 1)
   })
-  await scenario(browser, width, 'iphone-webview', { ...touch, ua: iphoneApp }, async (page, shot) => {
-    await button(page, 'Add to iPhone').click()
+  await scenario(browser, { ua: android, touch: true }, async page => {
+    await button(page, 'Install on Android').click()
+    assert.notEqual(await page.locator('details').filter({ hasText: 'Use the Chrome menu' }).getAttribute('open'), null)
+    await page.getByText('Install app and create shortcut', { exact: true }).first().waitFor()
+    await keyboardToggle(page, 'iPhone', 'Enter', true)
+  })
+  await scenario(browser, { ua: android.replace(') AppleWebKit', '; wv) AppleWebKit'), touch: true }, async page => {
+    await page.getByText('Open this page in Chrome first.').waitFor()
+  })
+  await scenario(browser, { ua: iphoneApp, touch: true }, async page => {
     await page.getByText('Open this page in Safari first.').waitFor()
     await page.getByText(appAddress, { exact: true }).waitFor()
-    await shot()
   })
+  await scenario(browser, { ua: desktop, width: 1440 }, async page => {
+    const first = button(page, 'Android'), second = button(page, 'iPhone')
+    assert.equal(await first.getAttribute('aria-expanded'), 'false')
+    assert.equal(await second.getAttribute('aria-expanded'), 'false')
+    const firstBox = await first.boundingBox(), secondBox = await second.boundingBox()
+    assert.equal(Math.round(firstBox.width), Math.round(secondBox.width))
+    assert.ok(firstBox.height >= 48 && secondBox.height >= 48)
+    const form = await page.locator('form').boundingBox()
+    assert.ok(form.y + form.height <= (await card(page).boundingBox()).y)
+    assert.equal(await qr(page).getAttribute('src'), '/install-qr.svg')
+    await dispatchPrompt(page)
+    await keyboardToggle(page, 'Android', 'Enter', true)
+    assert.equal(await page.evaluate(() => window.fixturePromptCalls), 0)
+    assert.equal(await button(page, 'Install on Android').count(), 0)
+  })
+  await scenario(browser, { ua: desktop, width: 1440, path: '/install' }, async page => {
+    assert.equal(await qr(page).isVisible(), true)
+    assert.equal(await page.getByRole('link', { name: 'Sign In', exact: true }).getAttribute('href'), '/login')
+    assert.equal(await button(page, 'Android').getAttribute('aria-expanded'), 'false')
+    assert.equal(await button(page, 'iPhone').getAttribute('aria-expanded'), 'false')
+  })
+  await scenario(browser, { ua: desktop, installed: true }, async page => {
+    await page.locator('form').waitFor()
+    assert.equal(await card(page).count(), 0)
+  })
+  await scenario(browser, { ua: desktop, installed: true, path: '/install' }, async page => {
+    await page.getByText('The app is already installed.').waitFor()
+    assert.equal(await card(page).count(), 0)
+  })
+}
+
+const languages = [
+  { locale: 'en-GB', share: 'Share', home: 'Add to Home Screen', toggle: 'Open as Web App', add: 'Add', edit: 'Edit Actions',
+    menu: 'Use the Chrome menu', row: 'Install app and create shortcut', title: 'Install app', install: 'Install', cancel: 'Cancel' },
+  { locale: 'es-ES', share: 'Compartir', home: 'Añadir a pantalla de inicio', toggle: 'Abrir como app web', add: 'Añadir', edit: 'Editar acciones',
+    menu: 'Usar el menú de Chrome', row: 'Instalar y crear acceso directo', title: '[Install app]', install: 'Instalar', cancel: 'Cancelar' },
+  { locale: 'pt-PT', share: 'Partilhar', home: 'Adicionar ao ecrã principal', toggle: 'Abrir como aplicação web', add: 'Adicionar', edit: 'Editar ações',
+    menu: 'Usar o menu do Chrome', row: '[Install app and create shortcut]', title: '[Install app]', install: 'Instalar', cancel: 'Cancelar' },
+]
+
+async function checkPictures(panel, count) {
+  const pictures = panel.getByRole('img')
+  assert.equal(await pictures.count(), count)
+  for (const picture of await pictures.all()) {
+    assert.ok((await picture.getAttribute('aria-label'))?.trim())
+    assert.ok(await picture.evaluate(svg => Array.from(svg.querySelectorAll('text')).every(text => {
+      const box = text.getBoundingClientRect(), frame = svg.getBoundingClientRect()
+      return box.left >= frame.left && box.right <= frame.right
+        && box.top >= frame.top && box.bottom <= frame.bottom
+        && Number(text.getAttribute('font-size')) >= 12
+    })), 'SVG text must fit in its frame: ' + await picture.getAttribute('aria-label') + ' ' + JSON.stringify(await picture.evaluate(svg => [...svg.querySelectorAll('text')].map(text => [text.textContent, text.getBoundingClientRect().toJSON(), svg.getBoundingClientRect().toJSON()]))))
+  }
+  assert.ok(await panel.evaluate(element => element.scrollWidth <= element.clientWidth))
+}
+
+async function visualScenarios(browser, engine) {
+  for (const words of languages) {
+    for (const [name, ua, other, count] of [['iPhone', ios, 'Android', 6], ['Android', android, 'iPhone', 3]]) {
+      await scenario(browser, { ua, path: '/install', locale: words.locale, touch: true, mobile: true }, async page => {
+        const phone = button(page, name)
+        assert.equal(await phone.getAttribute('aria-expanded'), 'true')
+        assert.equal(await button(page, other).getAttribute('aria-expanded'), 'false')
+        assert.ok((await phone.boundingBox()).height >= 48)
+        const panel = page.getByRole('region', { name, exact: true })
+        await checkPictures(panel, count)
+        const artwork = await panel.getByRole('img').allTextContents()
+        for (const word of name === 'iPhone'
+          ? [words.share, words.home, words.toggle, words.add]
+          : [words.title, words.cancel, words.install]) {
+          assert.ok(artwork.some(text => text.includes(word.replaceAll(' ', '')) || text.includes(word)
+            || text.replaceAll(' ', '').includes(word.replaceAll(' ', ''))), word)
+        }
+        const details = panel.locator('details')
+        assert.equal(await details.getAttribute('open'), null)
+        const filename = `${engine}-${name.toLowerCase()}-${words.locale}`
+        await page.screenshot({ path: join(out, filename + '-viewport.png'), animations: 'disabled' })
+        await page.screenshot({ path: join(out, filename + '-full.png'), fullPage: true, animations: 'disabled' })
+        await details.locator('summary').focus()
+        await page.keyboard.press('Space')
+        assert.notEqual(await details.getAttribute('open'), null)
+        if (name === 'iPhone') await details.getByText(words.edit, { exact: true }).waitFor()
+        else {
+          await checkPictures(panel, 7)
+          assert.equal(await details.getByRole('img', { name: words.row, exact: true }).count(), 1)
+        }
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.screenshot({ path: join(out, filename + '-help.png'), fullPage: true, animations: 'disabled' })
+        await keyboardToggle(page, other, 'Enter', true)
+        assert.equal(await phone.getAttribute('aria-expanded'), 'false')
+        await keyboardToggle(page, name, 'Space', true)
+        assert.equal(await button(page, other).getAttribute('aria-expanded'), 'false')
+      })
+    }
+  }
 }
 
 try {
@@ -170,18 +202,11 @@ try {
   }
   const chrome = await chromium.launch(chromePath ? { executablePath: chromePath } : { channel: 'chrome' })
   try {
-    for (const width of [390, 1440]) await chromiumScenarios(chrome, width)
-    await scenario(chrome, 390, 'spanish', { ua: android, locale: 'es-ES', path: '/install' }, async (page, shot) => {
-      await page.getByRole('heading', { name: 'Descarga la app' }).waitFor()
-      await shot(page.getByRole('main'))
-    })
-    await scenario(chrome, 1440, 'portuguese', { ua: desktop, locale: 'es-ES', stored: 'pt', path: '/install' }, async (page, shot) => {
-      await page.getByRole('heading', { name: 'Obter a app' }).waitFor()
-      await shot(page.getByRole('main'))
-    })
+    await loginScenarios(chrome)
+    await visualScenarios(chrome, 'chromium')
   } finally { await chrome.close() }
   const safari = await webkit.launch()
-  try { for (const width of [390, 1440]) await iphoneScenarios(safari, width) }
+  try { await visualScenarios(safari, 'webkit') }
   finally { await safari.close() }
-  console.log('Install fixtures passed. Screenshots: ' + out)
+  console.log('8 login/public regression cases and 12 illustrated guide cases passed. Screenshots: ' + out)
 } finally { server.kill() }
