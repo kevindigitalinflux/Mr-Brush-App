@@ -84,7 +84,8 @@ async function keyboardToggle(page, name, key, expanded) {
 
 async function loginScenarios(browser) {
   await scenario(browser, { ua: android, touch: true }, async page => {
-    assert.equal(await button(page, 'Android').getAttribute('aria-expanded'), 'true')
+    assert.equal(await button(page, 'Android').getAttribute('aria-expanded'), 'false')
+    assert.equal(await button(page, 'iPhone').getAttribute('aria-expanded'), 'false')
     await dispatchPrompt(page)
     const header = button(page, 'Android')
     await header.getAttribute('aria-expanded').then(value => assert.equal(value, 'false'))
@@ -103,7 +104,6 @@ async function loginScenarios(browser) {
   })
   await scenario(browser, { ua: android, touch: true }, async page => {
     const header = button(page, 'Android')
-    await header.click()
     await header.click()
     assert.equal(await header.getAttribute('aria-expanded'), 'true')
     assert.equal(await page.evaluate(() => window.fixturePromptCalls), undefined)
@@ -126,6 +126,8 @@ async function loginScenarios(browser) {
     await page.getByText('Install app and create shortcut', { exact: true }).first().waitFor()
   })
   await scenario(browser, { ua: firefoxIos, touch: true, path: '/install' }, async page => {
+    assert.equal(await button(page, 'iPhone').getAttribute('aria-expanded'), 'false')
+    await button(page, 'iPhone').click()
     assert.equal(await button(page, 'Safari').getAttribute('aria-expanded'), 'true')
     assert.equal(await button(page, 'Chrome').getAttribute('aria-expanded'), 'false')
     assert.equal(await page.getByRole('note').count(), 0)
@@ -216,8 +218,10 @@ async function visualScenarios(browser, engine) {
       const other = variant.browser ? 'Android' : 'iPhone'
       await scenario(browser, { ua, path: '/install', locale: words.locale, touch: true, mobile: true }, async page => {
         const phone = button(page, name)
-        assert.equal(await phone.getAttribute('aria-expanded'), 'true')
+        assert.equal(await phone.getAttribute('aria-expanded'), 'false')
         assert.equal(await button(page, other).getAttribute('aria-expanded'), 'false')
+        await phone.click()
+        assert.equal(await phone.getAttribute('aria-expanded'), 'true')
         assert.ok((await phone.boundingBox()).height >= 48)
         assert.equal(await page.getByRole('note').count(), 0)
         const panel = page.getByRole('region', { name, exact: true })
