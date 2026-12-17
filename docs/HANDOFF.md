@@ -722,3 +722,22 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Rollback: run the migration's own rollback block (proven by the trial), redeploy the old `send-notifications` from the tag, and revert the merge.
 - Secret `SMSWORKS_TOKEN` was saved by Kevin in Supabase Edge Functions secrets; its presence and `JWT ` prefix are proven only by the first real send.
 - NOT yet verified: a real send, the sender name MrBrush being accepted, per-message `deliveryreporturl` being honoured, free credit amount, iPhone install. Next: live text test (SMS on for the test only, test mode stays ON, allow-list S0003 and C0004; C0004 needs a temporary `cleaner_facility_hours` row at F0003 so S0003's team includes it; remove afterwards). Stages 2 (missed-alert fallback) and 3 (cover offers) are unbuilt.
+
+
+## 2026-12-17 — Visual install steps
+
+- Kevin directs, Codex builds, and Claude reviews. Worktree `C:/Users/kevin/Projects/mr-brush-app-install-steps`, branch `feature/install-steps-visual`, from `origin/main` at `18093ad58976a6d4dfc229792e066610665a5a9f`. Repository `kevindigitalinflux/Mr-Brush-App`.
+- Built the illustrated EN, ES and PT install guides for sign-in and `/install`. The detected phone opens first. Desktop opens neither. The Android button opens Chrome’s native prompt when available and opens its menu guide when the prompt is unavailable.
+- Verified 101 Node tests, TypeScript, production build, scoped ESLint, and 20 Playwright cases. Repository-wide lint reports 45 errors in existing files outside this change. The build emits Vite’s chunk-size warning.
+- The 360 × 780 Chromium and WebKit screenshots and full-guide captures are indexed at `C:/Users/kevin/AppData/Local/Temp/mr-brush-install-steps-screenshots/index.html`. Guide text colour pairs measure at least 8.91:1.
+- The unconfirmed Spanish Android pop-up title and Portuguese Android install wording use English in brackets. Kevin or Roberto should confirm the Chrome menu and pop-up on real Spanish and Portuguese Android devices before release. Roberto’s physical iPhone check remains pending.
+- Build complete and tested locally. Independent review pending. No push, merge, tag or deployment.
+
+## 2026-12-17 — Visual install steps, round 2
+
+- Kevin directs, Codex builds, and Claude reviews. This continues from `df2711d8d8164b14523145c168c01956f6873e0f` on `feature/install-steps-visual` in `C:/Users/kevin/Projects/mr-brush-app-install-steps`, repository `kevindigitalinflux/Mr-Brush-App`.
+- Built Safari and Chrome disclosures on iPhone, full portrait pictures, larger uncropped app icons, and local Spanish and Portuguese Android terminology. Both browser selectors appear above the steps. The Android header expands the guide and opens the native prompt once if Chrome offers it. Before selection, the Android guide starts closed while the prompt is available and open when it is unavailable.
+- Verified 102 Node tests, 28 Playwright cases, TypeScript, production build, and scoped lint. Repository-wide lint still reports 45 errors in unchanged files. The lowest checked guide text contrast is 7.49:1.
+- The [local gallery](C:/Users/kevin/AppData/Local/Temp/mr-brush-install-steps-round-2/index.html) has 18 viewport captures at 360 × 780 and matching full guide and expanded help captures.
+- Physical iPhone and Pixel behaviour, Spanish and Portuguese Chrome menu wording on real devices, and notifications from iPhone shortcuts installed through Chrome remain unverified.
+- Built and tested locally. Round 2 independent review pending. No push, merge, or deployment.
