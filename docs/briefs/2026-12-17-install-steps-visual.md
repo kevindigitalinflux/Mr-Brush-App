@@ -49,11 +49,30 @@ The wording each phone shows (use these exact words in pictures and bold text; t
 | Confirm | Add | Añadir | Adicionar |
 | Page Menu | Page Menu (three dots) | Menú de página | Menu Página |
 
-Portuguese caveat: Apple's pt-PT and pt-BR menus differ (for example Compartilhar and Adicionar à Tela de Início in Brazil). Kevin's Portuguese users may be either. I have only verified pt-PT. Build the picture text from the table, and keep the picture strings in `i18n` so a pt-BR variant can be added later without code changes. Do not guess pt-BR wording.
+Portuguese: Mr Brush is UK-only for now (Kevin, 2026-12-17), so Brazilian Portuguese does not matter. Use the pt-PT wording in the table. Keep the picture strings in `i18n` like every other string.
 
 ## The Android steps
 
-Keep the existing meaning (Chrome menu, "Install app" or "Add to home screen", confirm, then open Mr Brush from the home screen) in the same step-card layout with a drawn picture of the Chrome three-dot menu. Kevin installed on a Pixel through the earlier version and it worked; I have not researched Android menu pictures, so check the current Chrome wording before drawing and use the words Chrome shows. If you cannot confirm a word, leave it out of the picture rather than inventing it.
+Chrome only (Samsung Internet and other Android browsers are out of scope; keep the existing "open this page in Chrome first" line). Checked on 2026-12-17 against Google's own page, support.google.com/chrome/answer/9658361 (Android), in English and Spanish:
+
+1. Open the page in **Chrome**.
+2. On the right of the address bar, tap **More** (the three vertical dots).
+3. Tap **Install and create shortcut**, then tap **Install**.
+4. Follow the on-screen prompts, then open Mr Brush from the home screen.
+
+Google's help forum says the option reads **Install app** instead of "Install and create shortcut" for a site that counts as an installable web app (ours has a manifest, so it may show either), and it can vanish from the menu if the app is already on the phone. The older wording "Add to Home screen" is retired. So the picture and the bold words must cover both: draw the row as "Install and create shortcut" and add the caption "or Install app". Kevin will confirm which one his Pixel shows (ask him; it decides which wording leads).
+
+The wording each language shows (Google's own words):
+
+| | English | Spanish (es-ES) | Portuguese |
+|---|---|---|---|
+| Menu | More (three dots) | Más | Mais |
+| Menu row | Install and create shortcut (or Install app) | Instalar y crear acceso directo | Instalar e criar atalho |
+| Confirm | Install | Instalar | Instalar |
+
+Portuguese caveat: Google's Portuguese help page served the Brazilian version when I asked for Portugal's, so the Portuguese Android words above are unverified for pt-PT. Mark them in the report as unverified and ask Kevin or Roberto to confirm on a Portuguese-language Android before release, or fall back to the English words in brackets for Portuguese Android until confirmed.
+
+The picture: the same phone outline and ring style as the iPhone steps. Step 1 circles the three dots at the top right (Chrome's bar is at the top by default; some phones move it to the bottom, so add one line "Three dots at the bottom? Same steps."), step 2 circles the menu row, step 3 circles **Install**, step 4 shows the icon on the home screen.
 
 ## Gates and things only Kevin or Roberto can confirm
 
