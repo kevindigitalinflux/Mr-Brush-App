@@ -8,6 +8,7 @@ import { DesktopSidebar } from '../../components/DesktopSidebar'
 import { TutorialVideo } from '../../components/cleaner/TutorialVideo'
 import { GuideEntryCard } from '../../components/guide/GuideEntryCard'
 import { CameraCheckCard } from '../../components/cleaner/CameraCheckCard'
+import { ShiftTodayCard } from '../../components/cleaner/ShiftTodayCard'
 import { SavedWorkNotice } from '../../components/cleaner/SavedWorkNotice'
 import { useCleanerDays } from '../../hooks/useCleanerWork'
 import { useTranslation } from '../../lib/useTranslation'
@@ -140,6 +141,7 @@ function DesktopJobCard({ job, onPress }: { job: DisplayJob; onPress: () => void
 // ─── Desktop Home ─────────────────────────────────────────────────────────────
 
 function DesktopHome() {
+  const { user } = useApp()
   const navigate = useNavigate()
   const { jobs, totalZones, doneZones, loading, source } = useJobData()
   const containerRef = useRef<HTMLDivElement>(null)
@@ -181,6 +183,7 @@ function DesktopHome() {
             <CameraCheckCard />
             <TutorialVideo />
           </StaffSetup>
+          {user && <ShiftTodayCard key={user.id} owner={user.id} />}
           <GuideEntryCard to="/cleaner/guide" />
 
           <div>
@@ -214,6 +217,7 @@ function DesktopHome() {
 // ─── Mobile Home ──────────────────────────────────────────────────────────────
 
 function MobileHome() {
+  const { user } = useApp()
   const navigate = useNavigate()
   const { jobs, totalZones, doneZones, allDone, loading, source } = useJobData()
   const t = useTranslation()
@@ -258,6 +262,7 @@ function MobileHome() {
               <CameraCheckCard />
               <TutorialVideo />
             </StaffSetup>
+            {user && <ShiftTodayCard key={user.id} owner={user.id} />}
             <GuideEntryCard to="/cleaner/guide" />
           </div>
 

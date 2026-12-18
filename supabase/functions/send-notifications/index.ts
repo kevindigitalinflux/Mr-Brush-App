@@ -4,6 +4,7 @@ import { runNotificationQueue, validNotifySecret, type Sender, type PreparedNoti
 import { sendNotificationEmail } from './smtp.ts'
 import { sendSmsWorks } from './smsworks.ts'
 import { renderNotification } from './copy.ts'
+import { isShiftKind } from './shiftCopy.ts'
 
 function createSender(db: SupabaseClient, projectUrl: string, notificationSecret: string): Sender {
   const args = (claim: ClaimedNotification) => ({ p_id: claim.id, p_claim: claim.claim_token })
@@ -37,7 +38,8 @@ function createSender(db: SupabaseClient, projectUrl: string, notificationSecret
       const current = await prepare(claim)
       if (!current || current.kind === 'install_link') return null
       const payload = { ...renderNotification(current.kind, current.params, current.language),
-        owner: current.recipient_id, kind: current.kind, role: current.role, url: current.url }
+        owner: current.recipient_id, kind: current.kind, role: current.role, url: current.url,
+        ...(isShiftKind(current.kind) ? { eventId: current.id } : {}) }
       return await Promise.all(devices.map((device) => sendWebPush(db, device, payload, 60, { publicKey, privateKey })
         .catch(() => 'unknown' as const)))
     },

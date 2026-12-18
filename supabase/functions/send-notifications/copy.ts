@@ -1,4 +1,6 @@
-export type NotificationKind = 'complaint' | 'reclean' | 'evening' | 'payroll'
+import { isShiftKind, renderShiftAlert, type ShiftKind } from './shiftCopy.ts'
+
+export type NotificationKind = 'complaint' | 'reclean' | 'evening' | 'payroll' | ShiftKind
 export type NotificationParams = Record<string, unknown>
 
 const copy = {
@@ -47,6 +49,7 @@ function shortText(value: unknown, limit: number, fallback: string) {
 
 export function renderNotification(kind: NotificationKind, params: NotificationParams, preferred: string | null) {
   const language = preferred === 'es' || preferred === 'pt' ? preferred : 'en'
+  if (isShiftKind(kind)) return renderShiftAlert(kind, params, language)
   const words = copy[language]
   const facility = shortText(params.facility, 180, words.facility)
   let text: string[]

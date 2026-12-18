@@ -128,6 +128,8 @@ const server = createServer(async (req, res) => {
     } else if (path === '/auth/v1/logout' && req.method === 'POST') {
       res.writeHead(204)
       res.end()
+    } else if (path === '/rest/v1/rpc/staff_shift_alerts_enabled') {
+      send(false)
     } else if (path.startsWith('/rest/v1/rpc/')) {
       assert.ok(['/rest/v1/rpc/get_my_profile_photo', '/rest/v1/rpc/get_my_contact',
         '/rest/v1/rpc/supervisor_team_setup', '/rest/v1/rpc/get_team_contact'].includes(path), path)

@@ -166,7 +166,7 @@ function SchedulesForFacility({ facilityId }: { facilityId: string }) {
             {adding ? <ScheduleNameForm facilityId={facilityId} onSaved={reload} onCancel={() => setAdding(false)} />
               : <button className={schedulePrimary} type="button" onClick={() => setAdding(true)}>{t('sv_schedule_add')}</button>}
             {!data.schedules.length && <p className="rounded-xl border border-dashed border-[#D0CFCA] p-4 text-sm">{t('sv_schedule_empty')}</p>}
-            {data.schedules.map((schedule) => <ScheduleCard key={schedule.id} schedule={schedule} facilityId={facilityId}
+            {data.schedules.map((schedule) => <ScheduleCard key={schedule.id} schedule={schedule} facilityId={facilityId} shiftAlertsEnabled={data.shiftAlertsEnabled}
               cleaners={data.cleaners} today={today} reload={reload} onOrder={(ids) => setRuleOrder(schedule.id, ids)} />)}
           </>}
         </div>

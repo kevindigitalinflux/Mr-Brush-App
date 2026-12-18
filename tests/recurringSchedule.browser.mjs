@@ -223,6 +223,10 @@ const server = createServer(async (req, res) => {
     }
     if (path.startsWith('/rest/v1/rpc/') && req.method === 'POST') {
       const name = path.split('/').at(-1)
+      if (name === 'staff_shift_alerts_enabled') {
+        send(false)
+        return
+      }
       if (name === 'get_my_profile_photo') {
         send(null)
         return

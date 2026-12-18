@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { postZoneSubmission } from './webhooks'
 import { noPhotoPayload } from './noPhotoPayload'
 import { postNoPhotoReport } from './postNoPhotoReport'
+import { flushShiftStarts } from './shiftStartQueue'
 import { shrinkImage } from './shrinkImage'
 
 const QUEUE_KEY = 'offline_queue_v2'
@@ -57,7 +58,13 @@ export function flushOfflineQueue(
   onZoneComplete: (zoneId: string, noPhoto: boolean) => void,
   onZoneFailed: (zoneId: string) => void = () => {}
 ): Promise<void> {
-  pendingFlush = pendingFlush.then(() => uploadQueuedSubmissions(cleanerId, onZoneComplete, onZoneFailed))
+  pendingFlush = pendingFlush.then(async () => {
+    const [shifts, submissions] = await Promise.allSettled([
+      flushShiftStarts(cleanerId), uploadQueuedSubmissions(cleanerId, onZoneComplete, onZoneFailed),
+    ])
+    if (shifts.status === 'rejected') console.warn('Offline shift start queue flush failed.')
+    if (submissions.status === 'rejected') throw submissions.reason
+  })
     .catch((error: unknown) => { console.error('Offline queue flush failed:', error) })
   return pendingFlush
 }
