@@ -21,7 +21,7 @@ const baseShift = { schedule_id: schedule, facility_name: 'Fixture Site', shift_
 const zone = { id: uid(7), zone_name: 'Fixture Zone', cleaner_id: cleaner, status: 'not_started', notes: null }
 const warnings = []
 let requestLog, times, started, failStart, showShift
-let upcoming, alertsEnabled
+let upcoming, alertsEnabled, flagCalls
 
 execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', site], {
   env: { ...process.env, VITE_SUPABASE_URL: origin, VITE_SUPABASE_ANON_KEY: 'fixture-key',
@@ -37,6 +37,7 @@ function reset() {
   failStart = false
   showShift = true
   alertsEnabled = true
+  flagCalls = 0
   upcoming = []
 }
 
@@ -70,7 +71,7 @@ const server = createServer(async (req, res) => {
     }
     if (path.pathname === '/rest/v1/rpc/get_my_contact') return json({ setup_complete: true })
     if (path.pathname === '/rest/v1/rpc/get_my_profile_photo') return json(null)
-    if (path.pathname === '/rest/v1/rpc/staff_shift_alerts_enabled') return json(alertsEnabled)
+    if (path.pathname === '/rest/v1/rpc/staff_shift_alerts_enabled') { flagCalls++; return json(alertsEnabled) }
     if (path.pathname === '/rest/v1/rpc/my_shifts_today') {
       assert.equal(owner, cleaner)
       return json(alertsEnabled && showShift ? [{ ...baseShift, ...started }] : [])
@@ -175,6 +176,24 @@ async function capture(locator, path) {
   await locator.waitFor()
   await locator.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   await locator.screenshot({ path: screenshots + '/' + path + '.png', animations: 'disabled' })
+}
+
+async function flagPolling(browser, device, enabled) {
+  reset()
+  alertsEnabled = enabled
+  const { page, ctx } = await open(browser, device, 'cleaner')
+  try {
+    await page.clock.install({ time: new Date(fixedNow) })
+    const checked = page.waitForResponse(response => response.url().endsWith('/rpc/staff_shift_alerts_enabled'))
+    await page.goto(origin + '/cleaner/home')
+    await checked
+    assert.equal(flagCalls, 1)
+    for (let i = 0; i < 4; i++) {
+      await page.clock.runFor(15_000)
+      await new Promise(resolve => setTimeout(resolve, 150))
+    }
+    assert.equal(flagCalls, enabled ? 5 : 1)
+  } finally { await ctx.close() }
 }
 
 async function cleanOnline(browser, device, prefix, language) {
@@ -345,6 +364,8 @@ try {
   ]) {
     const browser = await type.launch(options)
     try {
+      await flagPolling(browser, device, false)
+      await flagPolling(browser, device, true)
       for (const language of Object.keys(words)) await cleanOnline(browser, device, prefix, language)
       await cleanOutsideWindow(browser, device, prefix)
       await cleanOffline(browser, device, prefix)

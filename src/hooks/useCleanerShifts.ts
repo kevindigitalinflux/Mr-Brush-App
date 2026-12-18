@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { readCleanerWork, withNetworkTimeout } from '../lib/cleanerCache'
 import { cleanerCache } from '../lib/cleanerWork'
@@ -15,7 +15,10 @@ export function useCleanerShifts(owner: string) {
   const [result, setResult] = useState<{ date: string; shifts: TodayShift[]; enabled: boolean }>()
   const [taps, setTaps] = useState<ShiftTap[]>([])
 
+  const gate = useRef<{ owner: string; enabled: boolean; checkedAt: number } | null>(null)
+
   useEffect(() => {
+    if (gate.current?.owner !== owner) gate.current = null
     const controller = new AbortController()
     let request = 0
     let prefetched = false
@@ -38,9 +41,14 @@ export function useCleanerShifts(owner: string) {
       const sequence = ++request
       try {
         const response = await readCleanerWork(async (signal) => {
+          const previous = gate.current
+          if (previous && !previous.enabled && Date.now() - previous.checkedAt < 300_000) {
+            return { enabled: false, shifts: [] }
+          }
           const status = await supabase.rpc('staff_shift_alerts_enabled').abortSignal(signal)
           if (status.error) throw status.error
           const enabled = status.data === true
+          if (!controller.signal.aborted) gate.current = { owner, enabled, checkedAt: Date.now() }
           return { enabled, shifts: enabled ? await fetchTodayShifts(signal) : [] }
         }, async () => {
           const shifts = await cleanerCache.shifts(owner, today)
@@ -75,11 +83,18 @@ export function useCleanerShifts(owner: string) {
     }
     void load()
     void loadTaps()
-    const poll = window.setInterval(refresh, 15_000)
+    const poll = window.setInterval(() => {
+      if (gate.current?.enabled !== false) refresh()
+    }, 15_000)
+    const foreground = () => {
+      if (!document.hidden && gate.current?.enabled === false && Date.now() - gate.current.checkedAt >= 300_000) refresh()
+    }
+    document.addEventListener('visibilitychange', foreground)
     window.addEventListener(shiftQueueChanged, loadTaps)
     return () => {
       controller.abort()
       window.clearInterval(poll)
+      document.removeEventListener('visibilitychange', foreground)
       window.removeEventListener(shiftQueueChanged, loadTaps)
     }
   }, [owner, today, isOnline])
