@@ -4,6 +4,7 @@ import { LANG_KEY, readStoredLang } from '../lib/languagePreference'
 import type { UserRole } from '../lib/auth'
 import { flushOfflineQueue } from '../lib/offlineQueue'
 import { holdAppUpdate } from '../lib/appUpdateWork'
+import { watchShiftUpdateHold } from '../lib/shiftStartQueue'
 import { supabase } from '../lib/supabase'
 import { loadSessionProfile } from '../lib/cleanerSession'
 import { cleanerCache } from '../lib/cleanerWork'
@@ -152,6 +153,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!isOnline || !user) return
     runFlush()
   }, [isOnline, user, runFlush])
+
+  const shiftQueueOwner = user?.role === 'cleaner' ? user.id : null
+  useEffect(() => {
+    if (shiftQueueOwner) return watchShiftUpdateHold(shiftQueueOwner)
+  }, [shiftQueueOwner])
 
   const retryOfflineQueue = useCallback(() => {
     setFailedZones(new Set())

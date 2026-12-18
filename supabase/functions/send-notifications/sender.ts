@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { renderCleanerEmail, renderNotification, renderSms, type NotificationKind, type NotificationParams } from './copy.ts'
 
+import { isShiftKind } from './shiftCopy.ts'
 import type { SmsResult } from './smsworks.ts'
 
 export interface ClaimedNotification {
@@ -101,7 +102,7 @@ async function deliverPush(sender: Sender, claim: ClaimedNotification, item: Pre
   let outcome: Outcome
   if (item.kind === 'install_link') return { status: 'failed', channel: 'push', error: 'invalid_channel' }
   const message = renderNotification(item.kind, item.params, item.language)
-  if (item.kind === 'evening' || item.kind === 'payroll') await sender.recordReminder(claim, message)
+  if (item.kind === 'evening' || item.kind === 'payroll' || isShiftKind(item.kind)) await sender.recordReminder(claim, message)
   markAttempted()
   const push = await sender.push(claim, item, message)
   if (push === null) return null
