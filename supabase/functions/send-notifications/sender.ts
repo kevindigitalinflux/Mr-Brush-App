@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
-import { renderCleanerEmail, renderNotification, renderSms, type NotificationKind, type NotificationParams } from './copy.ts'
+import { renderAlertText, renderCleanerEmail, renderNotification, renderSms, type NotificationKind, type NotificationParams } from './copy.ts'
 
 import { isShiftKind } from './shiftCopy.ts'
 import type { SmsResult } from './smsworks.ts'
@@ -12,7 +12,7 @@ export interface ClaimedNotification {
 export interface PreparedNotification {
   id: string
   channel?: 'push' | 'email' | 'sms'
-  kind: NotificationKind | 'install_link'
+  kind: NotificationKind | 'install_link' | 'alert_text'
   phone?: string
   display_id?: string
   recipient_id: string
@@ -83,11 +83,20 @@ async function sendClaim(sender: Sender, claim: ClaimedNotification) {
   await sender.finish(claim, outcome)
 }
 
-async function deliverSms(sender: Sender, item: PreparedNotification): Promise<Outcome> {
-  if (item.kind !== 'install_link' || !item.display_id || !item.phone || item.role !== 'cleaner') {
-    return { status: 'failed', channel: 'sms', error: 'invalid_sms_recipient' }
+function smsContent(item: PreparedNotification) {
+  if (!item.phone) return null
+  if (item.kind === 'install_link' && item.display_id && item.role === 'cleaner') {
+    return renderSms(item.kind, { display_id: item.display_id }, item.language)
   }
-  const result = await sender.sms?.(item, renderSms(item.kind, { display_id: item.display_id }, item.language))
+  // A missed complaint or shift alert is texted to supervisors and managers only.
+  if (item.kind === 'alert_text' && item.role === 'supervisor') return renderAlertText(item.params, item.language)
+  return null
+}
+
+async function deliverSms(sender: Sender, item: PreparedNotification): Promise<Outcome> {
+  const content = smsContent(item)
+  if (!content) return { status: 'failed', channel: 'sms', error: 'invalid_sms_recipient' }
+  const result = await sender.sms?.(item, content)
   switch (result?.status) {
     case 'accepted': return { status: 'sent', channel: 'sms', error: null }
     case 'refused': return { status: 'failed', channel: 'sms', error: result.code ?? 'sms_refused' }
@@ -100,7 +109,7 @@ async function deliverSms(sender: Sender, item: PreparedNotification): Promise<O
 async function deliverPush(sender: Sender, claim: ClaimedNotification, item: PreparedNotification,
   markAttempted: () => void): Promise<Outcome | null> {
   let outcome: Outcome
-  if (item.kind === 'install_link') return { status: 'failed', channel: 'push', error: 'invalid_channel' }
+  if (item.kind === 'install_link' || item.kind === 'alert_text') return { status: 'failed', channel: 'push', error: 'invalid_channel' }
   const message = renderNotification(item.kind, item.params, item.language)
   if (item.kind === 'evening' || item.kind === 'payroll' || isShiftKind(item.kind)) await sender.recordReminder(claim, message)
   markAttempted()

@@ -8,6 +8,7 @@ import { RequireAuth } from './components/RequireAuth'
 import { isInstalledApp } from './lib/installApp'
 import { getRouteForRole } from './lib/auth'
 import { AppUpdate } from './components/AppUpdate'
+import { NotificationOpenedTracker } from './components/NotificationOpenedTracker'
 import { SplashScreen } from './pages/cleaner/SplashScreen'
 import { LanguageSelect } from './pages/cleaner/LanguageSelect'
 import { Login } from './pages/cleaner/Login'
@@ -57,6 +58,7 @@ export default function App() {
         <BrowserRouter>
           <GlobalOfflineBanner />
           <AppUpdate />
+          <NotificationOpenedTracker />
           <Routes>
             {/* Public */}
             <Route path="/" element={<AppLaunch />} />

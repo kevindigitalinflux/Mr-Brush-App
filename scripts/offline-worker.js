@@ -76,7 +76,7 @@ globalThis.addEventListener('fetch', (event) => {
 })
 
 const pushRoutes = {
-  complaint: { role: 'supervisor', path: '/supervisor/issues' },
+  complaint: { role: 'supervisor', path: '/supervisor/issues', perEvent: true },
   reclean: { role: 'cleaner', path: '/cleaner/notifications' },
   evening: { role: 'cleaner', path: '/cleaner/home' },
   payroll: { role: 'supervisor', path: '/supervisor/pay-records' },
@@ -172,7 +172,7 @@ async function presentStaffPush(payload) {
   const tag = 'mr-brush-' + payload.kind + (eventId ? '-' + eventId : '')
   await globalThis.registration.showNotification(payload.title, {
     body: payload.body, tag, icon: '/icon-192.png',
-    data: { path: payload.path, url: payload.url, role: payload.role, owner: payload.owner, kind: payload.kind },
+    data: { path: payload.path, url: payload.url, role: payload.role, owner: payload.owner, kind: payload.kind, eventId },
   })
   if (payload.kind !== 'test') {
     if ((await updatePushBinding('read'))?.owner !== payload.owner) await closeStaffNotifications((owner) => owner === payload.owner)
@@ -206,10 +206,18 @@ globalThis.addEventListener('notificationclick', (event) => {
     if (!path || typeof data.owner !== 'string') return
     const binding = await updatePushBinding('read')
     if (binding?.owner !== data.owner) return
-    const target = new URL(path, globalThis.location.origin).href
+    const base = new URL(path, globalThis.location.origin)
+    // The app records that the alert was opened; a missed alert is texted only if this never happens.
+    const openedId = typeof data.eventId === 'string' && /^[0-9a-f-]{36}$/.test(data.eventId) ? data.eventId : null
     const windows = await globalThis.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const existing = windows.find((client) => client.url === target)
-    if (existing) await existing.focus()
-    else await globalThis.clients.openWindow(target)
+    const existing = windows.find((client) => client.url === base.href)
+    if (existing) {
+      await existing.focus()
+      if (openedId) existing.postMessage({ type: 'MR_BRUSH_NOTIFICATION_OPENED', id: openedId })
+      return
+    }
+    const target = new URL(base)
+    if (openedId) target.searchParams.set('n', openedId)
+    await globalThis.clients.openWindow(target.href)
   })().catch(() => console.warn('Could not open the notification destination.')))
 })

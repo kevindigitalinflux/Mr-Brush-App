@@ -88,4 +88,4 @@ function renderPersonalEmail(kind: 'recleanEmail' | 'testEmail', preferred: stri
   return name ? { ...message, body: words.greeting + ' ' + name + ',\n\n' + message.body } : message
 }
 
-export { renderSms } from '../_shared/smsCopy.ts'
+export { renderAlertText, renderSms } from '../_shared/smsCopy.ts'

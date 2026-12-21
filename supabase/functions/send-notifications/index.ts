@@ -36,10 +36,10 @@ function createSender(db: SupabaseClient, projectUrl: string, notificationSecret
       const privateKey = Deno.env.get('VAPID_PRIVATE_KEY')
       if (!publicKey || !privateKey) return ['unconfigured']
       const current = await prepare(claim)
-      if (!current || current.kind === 'install_link') return null
+      if (!current || current.kind === 'install_link' || current.kind === 'alert_text') return null
       const payload = { ...renderNotification(current.kind, current.params, current.language),
         owner: current.recipient_id, kind: current.kind, role: current.role, url: current.url,
-        ...(isShiftKind(current.kind) ? { eventId: current.id } : {}) }
+        ...(isShiftKind(current.kind) || current.kind === 'complaint' ? { eventId: current.id } : {}) }
       return await Promise.all(devices.map((device) => sendWebPush(db, device, payload, 60, { publicKey, privateKey })
         .catch(() => 'unknown' as const)))
     },
