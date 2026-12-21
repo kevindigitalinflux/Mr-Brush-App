@@ -1,5 +1,8 @@
 # Handoff: Journey replacement cover (R001), Journey guide, tutorial video
 
+> **Update 2026-12-21 (read first):** this file is the older Journey-cover record. For the notification programme, see the 2026-12-21 addendum at the end of `CLAUDE.md` (SMS stage 2 text fallback live and switched off, alert pop-up live, role record, rollback tags `pre-sms-fallback-20261221` and `pre-alert-popup-20261221`, test results, open gates) and `docs/briefs/2026-12-21-*.md`. Next task: SMS stage 3 (cover offers), starting with a planning conversation; also the backlog item to add a tap-to-open link to the fallback texts.
+
+
 Written 2026-11-20 by Claude (Sonnet 5.5) for Kevin. This is the authoritative task record. The vault copy at `Mr Brush & Co/Handoff.md` is a summary that points here.
 
 ## Identity and authority
