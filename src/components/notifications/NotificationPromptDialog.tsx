@@ -4,16 +4,15 @@ import { useApp } from '../../context/AppContext'
 import { DevicePushError, enableDevicePush, pushAvailability, sendDeviceTest, warnDevicePush } from '../../lib/devicePush'
 import { isAppleMobile } from '../../lib/installApp'
 import type { PromptKind } from '../../lib/notificationPromptPolicy'
+import { promptCard, promptPrimary, promptSecondary, promptTitle } from '../../lib/promptStyles'
 import { setNotificationPromptDeferral } from '../../lib/notificationPromptStorage'
 import { useTranslation } from '../../lib/useTranslation'
 import { InstallHelp } from './InstallHelp'
 
-// A dark card with a brass button, so the prompt stands out from the ivory screens behind it.
-const card = "space-y-4 rounded-xl border-2 border-[#B8A77A] bg-[#1A1C19] p-5 font-['Lato',sans-serif] text-[#F4F4EE]"
-const title = "font-['Poppins',sans-serif] text-lg font-semibold text-white"
-const button = 'inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-bold focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50'
-const primary = button + ' bg-[#B8A77A] text-[#1A1C19] hover:bg-[#C9BA8E]'
-const secondary = button + ' border border-[#F4F4EE] text-[#F4F4EE] hover:bg-white/10'
+const card = promptCard
+const title = promptTitle
+const primary = promptPrimary
+const secondary = promptSecondary
 
 type View = PromptKind | 'installSteps' | 'connected'
 

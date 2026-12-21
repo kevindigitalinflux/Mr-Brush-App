@@ -1,10 +1,12 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
+import { useImportantAlerts } from '../../hooks/useImportantAlerts'
 import { getAppUpdateWork, subscribeAppUpdateWork } from '../../lib/appUpdateWork'
 import { pushAvailability, restoreDevicePush, warnDevicePush } from '../../lib/devicePush'
 import { notificationPromptPolicy, type PromptKind } from '../../lib/notificationPromptPolicy'
 import { notificationPromptDeferredAt, setNotificationPromptDeferral } from '../../lib/notificationPromptStorage'
+import { AlertPopupDialog } from './AlertPopupDialog'
 import { NotificationPromptDialog } from './NotificationPromptDialog'
 
 function readDeferrals(id: string) {
@@ -21,6 +23,8 @@ export function NotificationHomePrompt({ setupReady, children }: { setupReady: b
     role === 'cleaner' && location.pathname === '/cleaner/home'
     || role === 'supervisor' && location.pathname === '/supervisor/dashboard'
   )
+  const staffRole = role === 'cleaner' || role === 'supervisor' ? role : undefined
+  const popup = useImportantAlerts(staffRole, home && !!id)
   const work = useSyncExternalStore(subscribeAppUpdateWork, getAppUpdateWork)
   const eligible = !!id && home && isOnline && setupReady && !work
   const [decision, setDecision] = useState<{ key: string; kind: PromptKind | null; deferred?: boolean }>()
@@ -69,6 +73,10 @@ export function NotificationHomePrompt({ setupReady, children }: { setupReady: b
     return () => controller.abort()
   }, [checked, decision, eligible, home, id, role, setupReady])
 
+  // An unread important alert comes first; the connect prompt returns once none is showing.
+  if (home && staffRole && popup.alerts.length) {
+    return <>{children}<AlertPopupDialog alerts={popup.alerts} role={staffRole} acknowledge={popup.acknowledge} /></>
+  }
   if (!eligible) return children
   if (!checked) return null
   if (!decision.kind || (role !== 'cleaner' && role !== 'supervisor') || !id) return children
