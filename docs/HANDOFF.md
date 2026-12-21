@@ -762,3 +762,8 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 - Release: tag `pre-notifications-stage3-20261218`; edge function `send-notifications` version 11 (live version 10 was found newer than the 9 Claude had recorded; content matched main); app merged `main` `5ffbdc0`; live bundle and service worker verified.
 - Kevin entered the shift times (Cristina 06:30 to 10:30, Roberto 06:30 to 14:30), deleted Roberto's schedule dates up to 18 Dec (kept 4 to 15 Jan) and paused Cristina's schedule (office closed until 4 Jan).
 - NEXT: before 4 Jan un-pause "Part time Wed/Thu". Sun 3 Jan evening: tell Roberto and Cristina about the Start my shift button, then switch `shift_alerts_enabled` on (test mode stays on; only S0003 and C0004 receive). Check the queue and S0003's bell on Mon 4 Jan and Wed 6 Jan. Not yet verified live: finished and unfinished alerts, real push, offline Start on an iPhone. Later: when scaling, empty `extra_recipient_ids` so only assigned supervisors get shift alerts.
+
+## 2026-12-21 (Claude) — Duplicate warning fix live, live check
+
+- Fix applied and merged (`f65a610`): see the CLAUDE.md addendum of 2026-12-21. Trial result: Roberto 16 live, 0 due, extra 16 before and 0 after; permissions unchanged.
+- Live check 21 Dec (read-only, as S0003): 0 warnings, 0 live tasks, 0 due today; shift alerts switch OFF, test mode ON, SMS OFF; Cristina's schedule still paused, Roberto's active; cron tick 13 s old; no queue rows in 3 days. The false-alarm case itself cannot recur until a schedule is edited again; real-duplicate behaviour to be seen on Wed 6 Jan.
