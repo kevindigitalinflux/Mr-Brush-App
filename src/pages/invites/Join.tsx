@@ -7,6 +7,7 @@ import { staffAction, signInStaff, type InviteCheck } from '../../lib/staffInvit
 import { JoinForm } from '../../components/invites/JoinForm'
 import { inviteCard, invitePrimary } from '../../components/invites/styles'
 import { StaffPhotoEditor } from '../../components/StaffPhotoEditor'
+import { InviteLanguagePicker } from '../../components/invites/InviteLanguagePicker'
 import logo from '../../assets/logo/logo.png'
 
 export function Join() {
@@ -15,7 +16,7 @@ export function Join() {
   const t = useTranslation()
   const navigate = useNavigate()
   const [invite, setInvite] = useState<InviteCheck | null>()
-  const [created, setCreated] = useState<{ id: string; route: string }>()
+  const [created, setCreated] = useState<{ id: string; route: string; pending?: boolean }>()
   const [copied, setCopied] = useState(false)
   const chooseLanguage = useEffectEvent((value: InviteCheck) => setLanguage(value.language))
   useEffect(() => {
@@ -26,7 +27,8 @@ export function Join() {
     return () => { active = false }
   }, [token])
 
-  async function success(id: string, password: string) {
+  async function success(id: string, password: string, pending: boolean) {
+    if (pending) { setCreated({ id, route: "/login", pending }); return }
     let route = '/login'
     try {
       const profile = await signInStaff(id, password, language)
@@ -42,17 +44,15 @@ export function Join() {
   return <main className="min-h-screen bg-[#F4F4EE] px-4 py-8 text-[#1A1C19]">
     <section className={'mx-auto max-w-md ' + inviteCard}>
       <img src={logo} alt="Mr Brush & Co" className="mx-auto size-20 object-contain" />
-      <div className="flex justify-center gap-2">
-        {(['en','es','pt'] as const).map(lang => <button type="button" key={lang} aria-pressed={lang === language}
-          className="min-h-12 rounded-lg border border-[#D0CFCA] px-4 aria-pressed:bg-[#E3E3DD]" onClick={() => setLanguage(lang)}>{lang.toUpperCase()}</button>)}
-      </div>
+      <InviteLanguagePicker language={language} onChange={setLanguage} />
       {created ? <>
         <h1 className="text-xl font-semibold">{t('invite_new_id')}</h1>
         <p className="text-center text-4xl font-bold">{created.id}</p>
         <button className={invitePrimary} onClick={() => void navigator.clipboard.writeText(created.id).then(() => setCopied(true)).catch(() => setCopied(false))}>{t(copied ? 'invite_copied' : 'invite_copy')}</button>
         <p>{t('invite_screenshot')}</p>
+        {created.pending && <p role="status">{t('invite_pending_done')}</p>}
         {user && created.route !== '/login' && invite?.kind !== 'reset' && <StaffPhotoEditor companyId={user.company_id} profileId={user.id} name={user.name} />}
-        <Link className="block text-center font-bold underline" to={created.route} replace>{t(created.route === '/login' ? 'invite_signin' : 'invite_continue')}</Link>
+        {!created.pending && <Link className="block text-center font-bold underline" to={created.route} replace>{t(created.route === '/login' ? 'invite_signin' : 'invite_continue')}</Link>}
       </> : invite === undefined ? <p role="status">{t('invite_loading')}</p> : invite === null ? <p role="alert">{t('invite_invalid')}</p> : <>
         <h1 className="text-2xl font-semibold">{t(invite.kind === 'reset' ? 'invite_reset_title' : 'invite_join')}</h1>
         <JoinForm key={token} token={token} invite={invite} onSuccess={success} />

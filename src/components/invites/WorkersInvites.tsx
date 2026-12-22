@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
 import { supabase } from '../../lib/supabase'
 import { inviteRpc } from '../../lib/staffInvites'
+import { PendingSupervisors } from './PendingSupervisors'
 import { InviteSheet } from './InviteSheet'
 import { inviteCard, invitePrimary } from './styles'
 
@@ -39,6 +40,7 @@ export function WorkersInvites() {
   const reload = () => setRevision(value => value + 1)
   if (!data) return error ? <p role="alert">{t('invite_error')}</p> : <p role="status">{t('invite_loading')}</p>
   return <div className="mb-5 space-y-3">
+    {data.shared && <PendingSupervisors onActivated={reload} />}
     <button className={invitePrimary} type="button" onClick={() => setOpen(true)}>{t('invite_title')}</button>
     {open && <InviteSheet shared={data.shared} close={() => setOpen(false)} onCreated={reload} />}
     {!!data.staff.length && <section className={inviteCard}><h2 className="font-bold">{t('invite_waiting')}</h2>

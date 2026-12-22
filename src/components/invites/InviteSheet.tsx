@@ -12,6 +12,7 @@ import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 export function InviteSheet({ shared, close, onCreated }: { shared: boolean; close(): void; onCreated(): void }) {
   const t = useTranslation()
   const [kind, setKind] = useState<'personal' | 'shared'>('personal')
+  const [staffType, setStaffType] = useState('permanent')
   const [language, setLanguage] = useState<Language>('en')
   const [contacts, setContacts] = useState<Awaited<ReturnType<typeof loadCoverContacts>>>([])
   const [link, setLink] = useState<InviteLink>()
@@ -34,27 +35,28 @@ export function InviteSheet({ shared, close, onCreated }: { shared: boolean; clo
         const who = String(values.get('label') ?? '').trim()
         setLabel(who); setBusy(true); setError(false)
         void inviteRpc<InviteLink>('supervisor_create_staff_invite', {
-          p_kind: kind, p_staff_type: values.get('staff_type'), p_language: language, p_label: who || null,
-          p_pool_id: kind === 'personal' ? values.get('pool_id') || null : null,
-          p_expires_hours: kind === 'shared' ? Number(values.get('hours')) : 168,
+          p_kind: kind, p_staff_type: staffType, p_language: language, p_label: who || null,
+          p_pool_id: kind === 'personal' && staffType !== 'supervisor' ? values.get('pool_id') || null : null,
+          p_expires_hours: kind === 'shared' ? Number(values.get('hours')) : staffType === 'supervisor' ? 24 : 168,
           p_max_uses: kind === 'shared' ? Number(values.get('uses')) : 1,
         }).then(result => { setLink(result); onCreated() }).catch(() => setError(true)).finally(() => setBusy(false))
       }}>
         <label className={inviteField}>{t('invite_title')}<select className={inviteInput} value={kind}
           onChange={event => setKind(event.target.value === 'shared' ? 'shared' : 'personal')}>
           <option value="personal">{t('invite_personal')}</option>
-          {shared && <option value="shared" disabled={!sharedInviteConfigured}>{t('invite_shared')}</option>}
+          {shared && staffType !== 'supervisor' && <option value="shared" disabled={!sharedInviteConfigured}>{t('invite_shared')}</option>}
         </select></label>
         <InviteHelp key={kind} kind={kind} />
         {shared && !sharedInviteConfigured && <p className="text-sm">{t('invite_no_shared')}</p>}
-        <label className={inviteField}>{t('invite_staff_type')}<select name="staff_type" className={inviteInput}>
-          <option value="permanent">{t('invite_permanent')}</option><option value="replacement">{t('invite_replacement')}</option></select></label>
+        <label className={inviteField}>{t('invite_staff_type')}<select name="staff_type" className={inviteInput} value={staffType} onChange={event => { setStaffType(event.target.value); if (event.target.value === "supervisor") setKind("personal") }}>
+          <option value="permanent">{t('invite_permanent')}</option><option value="replacement">{t('invite_replacement')}</option>{shared && <option value="supervisor">{t('invite_supervisor')}</option>}</select></label>
+        {staffType === 'supervisor' && <p>{t('invite_pending_note')}</p>}
         <label className={inviteField}>{t('invite_language')}<select value={language} className={inviteInput}
           onChange={event => setLanguage(event.target.value as Language)}>
           <option value="en">English</option><option value="es">Español</option><option value="pt">Português</option>
         </select></label>
         <label className={inviteField}>{t('invite_label')}<input name="label" maxLength={60} className={inviteInput} /></label>
-        {kind === 'personal' && <label className={inviteField}>{t('invite_pool')}<select name="pool_id" className={inviteInput}>
+        {kind === 'personal' && staffType !== 'supervisor' && <label className={inviteField}>{t('invite_pool')}<select name="pool_id" className={inviteInput}>
           <option value="">—</option>{contacts.filter(contact => !contact.profile_id).map(contact =>
             <option key={contact.id} value={contact.id!}>{contact.full_name}</option>)}
         </select></label>}

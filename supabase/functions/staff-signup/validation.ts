@@ -19,7 +19,9 @@ function hasControl(value: string) {
   return Array.from(value).some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
 }
 
-export function signupFields(body: Record<string, unknown>) {
+export function signupFields(body: Record<string, unknown>, staffType: unknown) {
+  const supervisor = staffType === "supervisor"
+  if (!["permanent", "replacement", "supervisor"].includes(String(staffType))) return null
   const fullName = text(body.full_name)
   const phone = mobile(body.phone)
   const email = text(body.contact_email).toLowerCase()
@@ -28,13 +30,14 @@ export function signupFields(body: Record<string, unknown>) {
   const level = body.english_level
   if (fullName.length < 2 || fullName.length > 80 || hasControl(fullName)
     || !phone || !validPassword(body.password, fullName, phone)
-    || !['en', 'es', 'pt'].includes(text(body.language)) || !Number.isInteger(level) || Number(level) < 1 || Number(level) > 5
-    || body.consent !== true || area.length > 80 || (!area && !station)
+    || !['en', 'es', 'pt'].includes(text(body.language)) || (!supervisor && (!Number.isInteger(level) || Number(level) < 1 || Number(level) > 5))
+    || body.consent !== true || body.privacy_ack !== true || body.privacy_version !== "2026-12-22"
+    || area.length > 80 || (!supervisor && !area && !station) || (supervisor && !email)
     || hasControl(area) || (station && !/^[A-Z0-9]{1,32}$/.test(station))
     || (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) return null
   return {
     p_full_name: fullName, p_phone: phone, p_language: text(body.language),
-    p_contact_email: email || null, p_area_label: area || null, p_station_id: station || null,
-    p_area_latitude: null, p_area_longitude: null, p_english_level: Number(level), p_consent: true,
+    p_contact_email: email || null, p_area_label: area || null, p_station_id: supervisor ? null : station || null,
+    p_area_latitude: null, p_area_longitude: null, p_english_level: supervisor ? null : Number(level), p_consent: true, p_privacy_ack: true, p_privacy_version: "2026-12-22",
   }
 }

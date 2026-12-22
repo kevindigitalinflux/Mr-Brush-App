@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
+import { SupervisorFacilityAccess } from '../../components/invites/SupervisorFacilities'
 import { ResetLink } from '../../components/invites/ResetLink'
 import { TextInstallLink } from '../../components/notifications/TextInstallLink'
 import { TeamContactCard } from '../../components/notifications/TeamContactCard'
@@ -672,6 +673,7 @@ function DesktopCleanerDetails({ cleaner, user, initials, submitted, ratings, on
         {cleaner.role === 'cleaner' && <TextInstallLink key={cleaner.id} cleanerId={cleaner.id}
           displayId={cleaner.display_id} language={cleaner.language_preference} />}
         <ResetLink key={'reset/' + cleaner.id} profileId={cleaner.id} role={cleaner.role} />
+        {cleaner.role === 'supervisor' && <SupervisorFacilityAccess profileId={cleaner.id} />}
         <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
           name={cleaner.full_name} supervisor />
       </div>}
@@ -741,6 +743,7 @@ function MobileCleanerDetails({ cleaner, user, initials, submitted, ratings, onR
         {cleaner.role === 'cleaner' && <TextInstallLink key={cleaner.id} cleanerId={cleaner.id}
           displayId={cleaner.display_id} language={cleaner.language_preference} />}
         <ResetLink key={'reset/' + cleaner.id} profileId={cleaner.id} role={cleaner.role} />
+        {cleaner.role === 'supervisor' && <SupervisorFacilityAccess profileId={cleaner.id} />}
         <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
           name={cleaner.full_name} supervisor />
       </div>}

@@ -61,3 +61,7 @@ The public staff-signup Edge Function handles invite validation, account creatio
 The overall IP budget is 60 requests per hour. Failed token lookups use a separate five-per-hour budget; the function reads the recent failed count from staff_signup_attempts before peeking. Service-role SELECT access must be confirmed against the applied database. Shared links additionally require the Turnstile site key and secret.
 
 Before enabling the function, confirm the trusted ingress header using presence-only diagnostic logs and forged-header tests. Set STAFF_IP_HEADER to the verified single-IP header name. Missing, unconfigured or malformed IP headers fail closed, without storing a shared unknown bucket. Never log header values, credentials, invite tokens or passwords.
+
+### Staff invites round 2
+
+Signup sends separate consent and privacy acknowledgement/version to the 14-parameter staff_signup_complete RPC. Manager-only personal supervisor links create pending accounts; activation and facility assignments use the manager RPCs. The supervisor_signup bell points to Workers. Station data is bundled from the new TfL seed for the anonymous join page. The seed is reviewed and applied by Claude before deploying the new form.

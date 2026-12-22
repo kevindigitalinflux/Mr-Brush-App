@@ -3,7 +3,7 @@ import { handleStaffRequest, type StaffAdmin } from '../supabase/functions/staff
 
 const token = 'abcdefghijklmnopqrstuv'
 const password = 'Synthetic-test-pass!'
-const body = { action: 'create', token, full_name: 'Test Person', phone: '07700900123', password, language: 'en', area: 'London', english_level: 3, consent: true }
+const body = { action: 'create', token, full_name: 'Test Person', phone: '07700900123', password, language: 'en', area: 'London', english_level: 3, consent: true, privacy_ack: true, privacy_version: '2026-12-22' }
 function fake() {
   let sequence = 0, peeks = 0
   const counts = new Map<string, number>()
@@ -18,7 +18,7 @@ function fake() {
         counts.set(key, count)
         return count <= Number(args.p_limit)
       }
-      if (name === 'staff_invite_peek') { peeks++; return args.p_token_hash === '58bee62c5730617e6ef0be833bfbf58220bdab3283ff67085380d7249fe83232' ? { ok: false } : { ok: true, kind: 'personal', language: 'en' } }
+      if (name === 'staff_invite_peek') { peeks++; return args.p_token_hash === '58bee62c5730617e6ef0be833bfbf58220bdab3283ff67085380d7249fe83232' ? { ok: false } : { ok: true, kind: 'personal', staff_type: 'permanent', language: 'en' } }
       if (name === 'staff_signup_reserve') { const id = String(++sequence); return { ok: true, signup_id: id, display_id: 'C000' + id } }
       if (name === 'staff_signup_complete') {
         const phone = String(args.p_phone)
@@ -98,7 +98,7 @@ Deno.test('shared link requires challenge before reservation', async () => {
   const rpc = admin.rpc
   let reservations = 0
   admin.rpc = async (name, args) => {
-    if (name === 'staff_invite_peek') return { ok: true, kind: 'shared', language: 'en' }
+    if (name === 'staff_invite_peek') return { ok: true, kind: 'shared', staff_type: 'permanent', language: 'en' }
     if (name === 'staff_signup_reserve') reservations++
     return rpc(name, args)
   }
@@ -161,4 +161,46 @@ Deno.test('forgot is uniform and cooldown suppresses repeat requests', async () 
   }
   assert.deepEqual(results, [{ ok: true }, { ok: true }, { ok: true }])
   assert.deepEqual(requests, ['C0001', 'C9999'])
+})
+
+
+Deno.test('supervisor signup requires email and returns pending without area or English level', async () => {
+  const { admin } = fake()
+  const rpc = admin.rpc
+  let completions = 0
+  admin.rpc = async (name, args) => {
+    if (name === 'staff_invite_peek') return { ok: true, kind: 'personal', staff_type: 'supervisor', language: 'en' }
+    if (name === 'staff_signup_reserve') return { ok: true, signup_id: 'sup', display_id: 'S0004' }
+    if (name === 'staff_signup_complete') {
+      completions++
+      assert.equal(args.p_english_level, null)
+      assert.equal(args.p_station_id, null)
+      assert.equal(args.p_privacy_ack, true)
+      assert.equal(args.p_privacy_version, '2026-12-22')
+      assert.equal(args.p_contact_email, 'test@example.test')
+      return { ok: true, pending: true }
+    }
+    return rpc(name, args)
+  }
+  const supervisor = { ...body, area: undefined, english_level: undefined }
+  assert.equal((await handleStaffRequest(request(supervisor), admin)).status, 400)
+  const result = await handleStaffRequest(request({ ...supervisor, contact_email: 'test@example.test' }), admin)
+  assert.deepEqual(await result.json(), { display_id: 'S0004', pending: true })
+  assert.equal(completions, 1)
+})
+
+Deno.test('both signup consents and the privacy version are mandatory before reservation', async () => {
+  const { admin } = fake()
+  const rpc = admin.rpc
+  let reservations = 0
+  admin.rpc = async (name, args) => {
+    if (name === 'staff_signup_reserve') reservations++
+    return rpc(name, args)
+  }
+  for (const invalid of [{ consent: false }, { privacy_ack: false }, { privacy_version: 'obsolete' }]) {
+    const result = await handleStaffRequest(request({ ...body, ...invalid }), admin)
+    assert.equal(result.status, 400)
+    assert.deepEqual(await result.json(), { ok: false, error: 'invalid_request' })
+  }
+  assert.equal(reservations, 0)
 })

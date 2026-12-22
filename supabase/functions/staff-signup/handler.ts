@@ -28,7 +28,7 @@ async function attempt(admin: StaffAdmin, ip: string, action: string, limit: num
 }
 
 async function create(admin: StaffAdmin, body: Row, hashValue: string, invite: Row) {
-  const fields = signupFields(body)
+  const fields = signupFields(body, invite.staff_type)
   if (!fields || !['personal', 'shared'].includes(text(invite.kind))) return invalid
   if (invite.kind === 'shared' && !await admin.verifyChallenge(text(body.turnstile_token))) return invalid
   const reservation = object(await admin.rpc('staff_signup_reserve', { p_token_hash: hashValue }))
@@ -40,7 +40,7 @@ async function create(admin: StaffAdmin, body: Row, hashValue: string, invite: R
     userId = await admin.create(displayId.toLowerCase() + '@internal.mrbrush.app', String(body.password))
     const saved = object(await admin.rpc('staff_signup_complete', { ...fields, p_signup_id: signupId, p_user_id: userId }))
     if (saved.ok !== true) throw new Error('incomplete')
-    return { display_id: displayId }
+    return { display_id: displayId, pending: saved.pending === true }
   } catch {
     admin.log('signup_failed')
     if (userId) {
