@@ -92,3 +92,73 @@ Deno.test('missing or untrusted IP fails closed without an unknown bucket', asyn
   assert.ok(fixture.logs.includes('ip header present: yes cf-connecting-ip'))
   assert.ok(!fixture.logs.join(' ').includes('192.0.2.'))
 })
+
+Deno.test('shared link requires challenge before reservation', async () => {
+  const { admin } = fake()
+  const rpc = admin.rpc
+  let reservations = 0
+  admin.rpc = async (name, args) => {
+    if (name === 'staff_invite_peek') return { ok: true, kind: 'shared', language: 'en' }
+    if (name === 'staff_signup_reserve') reservations++
+    return rpc(name, args)
+  }
+  const rejected = await handleStaffRequest(request(body), admin)
+  assert.equal(rejected.status, 400)
+  assert.equal(reservations, 0)
+  admin.verifyChallenge = async challenge => challenge === 'fixture-challenge'
+  const accepted = await handleStaffRequest(request({ ...body, turnstile_token: 'fixture-challenge' }), admin)
+  assert.equal(accepted.status, 200)
+  assert.equal(reservations, 1)
+})
+
+Deno.test('reset consumes one use, releases on admin failure, and denies used or expired links', async () => {
+  const { admin } = fake()
+  const rpc = admin.rpc
+  let available = true, fail = true, releases = 0, resets = 0
+  admin.rpc = async (name, args) => {
+    if (name === 'staff_invite_peek') return available ? { ok: true, kind: 'reset', display_id: 'C0001', language: 'en' } : { ok: false }
+    if (name === 'staff_reset_begin') { available = false; return { ok: true, invite_id: 'invite', profile_id: 'profile' } }
+    if (name === 'staff_reset_fail') { assert.equal(args.p_invite_id, 'invite'); releases++; available = true; return null }
+    return rpc(name, args)
+  }
+  admin.reset = async (id, value) => {
+    assert.equal(id, 'profile')
+    assert.equal(value, password)
+    resets++
+    if (fail) throw new Error('fixture failure')
+  }
+  const payload = { action: 'reset', token, password }
+  const rejected = await handleStaffRequest(request(payload), admin)
+  assert.equal(rejected.status, 400)
+  assert.equal(releases, 1)
+  fail = false
+  assert.equal((await handleStaffRequest(request(payload), admin)).status, 200)
+  const reused = await handleStaffRequest(request(payload), admin)
+  assert.deepEqual(await reused.json(), await rejected.json())
+  assert.equal(resets, 2)
+})
+
+Deno.test('forgot is uniform and cooldown suppresses repeat requests', async () => {
+  const { admin } = fake()
+  const rpc = admin.rpc
+  const subjects = new Set<unknown>()
+  const requests: unknown[] = []
+  admin.rpc = async (name, args) => {
+    if (name === 'staff_attempt' && args.p_action === 'forgot') {
+      if (subjects.has(args.p_subject_hash)) return false
+      subjects.add(args.p_subject_hash)
+    }
+    if (name === 'staff_forgot_password') { requests.push(args.p_display_id); return null }
+    return rpc(name, args)
+  }
+  const results = []
+  for (const display_id of ['C0001', 'C0001', 'C9999']) {
+    const start = Date.now()
+    const result = await handleStaffRequest(request({ action: 'forgot', display_id }), admin)
+    assert.ok(Date.now() - start >= 790)
+    assert.equal(result.status, 200)
+    results.push(await result.json())
+  }
+  assert.deepEqual(results, [{ ok: true }, { ok: true }, { ok: true }])
+  assert.deepEqual(requests, ['C0001', 'C9999'])
+})
