@@ -770,3 +770,11 @@ feature/journey-guide merged to main (b01cc92, pushed; live bundle verified to c
 
 - Fix applied and merged (`f65a610`): see the CLAUDE.md addendum of 2026-12-21. Trial result: Roberto 16 live, 0 due, extra 16 before and 0 after; permissions unchanged.
 - Live check 21 Dec (read-only, as S0003): 0 warnings, 0 live tasks, 0 due today; shift alerts switch OFF, test mode ON, SMS OFF; Cristina's schedule still paused, Roberto's active; cron tick 13 s old; no queue rows in 3 days. The false-alarm case itself cannot recur until a schedule is edited again; real-duplicate behaviour to be seen on Wed 6 Jan.
+
+## 2026-12-22 — Staff invites implementation checkpoint
+
+Worktree: C:/Users/kevin/Projects/mr-brush-app-staff-invites, branch feature/staff-invites; base 3c2755d1bb7986fb0c0b9f3b0939d0da3e3e9477. Edge implementation commit c33383966d5747131dcca3071ce10f0a2c7046d1. No live SQL, push, merge or deployment.
+
+Evidence: 120 Node tests passed; production build and tsc -b passed; five Deno tests passed, including parallel duplicate phone, eight successful check/create pairs and five failed peeks followed by a blocked sixth request. Deno index type check passed. New invite files pass ESLint. Full touched-file lint initially found pre-existing effect errors in CleanerPay, Workers and SupervisorNotifications. Chromium Pixel and WebKit iPhone fixture signup and consumed-link screens passed in en/es/pt. Screenshots: C:/Users/kevin/AppData/Local/Temp/mr-brush-staff-invites.
+
+Outstanding: complete supervisor and reset browser coverage, real signup/phone and old-session revocation, verify deployed IP header presence and spoof resistance before setting STAFF_IP_HEADER, and confirm service-role SELECT access on staff_signup_attempts for the read-only failure budget. The original RPC contract only increments attempts and cannot pre-check failed counts; the function uses a service-role count query, with errors failing closed. No SQL changes. Review and release approval pending.

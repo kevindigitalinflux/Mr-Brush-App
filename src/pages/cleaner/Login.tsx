@@ -1,6 +1,6 @@
 import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
 import { parseDisplayId, getRouteForRole } from '../../lib/auth'
@@ -145,6 +145,7 @@ function LoginFields({ state }: { state: ReturnType<typeof useLoginForm> }) {
         className="w-full h-[56px] bg-[#B8A77A] rounded-[4px] font-['Poppins',sans-serif] font-semibold text-base text-[#F8F8F2] cursor-pointer hover:bg-[#a8976a] transition-colors disabled:opacity-60 disabled:cursor-not-allowed mt-2">
         {loading ? t('submitting') : t('sign_in')}
       </button>
+      <Link to="/forgot-password" className="text-center text-sm font-semibold text-[#2F4A3D] underline">{t('invite_forgot')}</Link>
     </form>
   )
 }

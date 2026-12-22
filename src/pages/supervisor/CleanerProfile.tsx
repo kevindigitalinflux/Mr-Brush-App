@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
+import { ResetLink } from '../../components/invites/ResetLink'
 import { TextInstallLink } from '../../components/notifications/TextInstallLink'
 import { TeamContactCard } from '../../components/notifications/TeamContactCard'
 import { CleanerGuideReadiness } from '../../components/supervisor/GuideReadinessCards'
@@ -670,6 +671,7 @@ function DesktopCleanerDetails({ cleaner, user, initials, submitted, ratings, on
         <TeamContactCard key={`contact/${cleaner.id}`} cleanerId={cleaner.id} />
         {cleaner.role === 'cleaner' && <TextInstallLink key={cleaner.id} cleanerId={cleaner.id}
           displayId={cleaner.display_id} language={cleaner.language_preference} />}
+        <ResetLink key={'reset/' + cleaner.id} profileId={cleaner.id} role={cleaner.role} />
         <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
           name={cleaner.full_name} supervisor />
       </div>}
@@ -738,6 +740,7 @@ function MobileCleanerDetails({ cleaner, user, initials, submitted, ratings, onR
         <TeamContactCard key={`contact/${cleaner.id}`} cleanerId={cleaner.id} />
         {cleaner.role === 'cleaner' && <TextInstallLink key={cleaner.id} cleanerId={cleaner.id}
           displayId={cleaner.display_id} language={cleaner.language_preference} />}
+        <ResetLink key={'reset/' + cleaner.id} profileId={cleaner.id} role={cleaner.role} />
         <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
           name={cleaner.full_name} supervisor />
       </div>}

@@ -197,7 +197,7 @@ function DesktopHome() {
             ) : source === 'unavailable' ? null : jobs.length === 0 ? (
               <div className="bg-white border border-[#E3E3DD] rounded-[12px] p-12 flex flex-col items-center gap-2 shadow-sm">
                 <p className="font-['Poppins',sans-serif] font-semibold text-xl text-[#1A1C19]">{t('home_no_jobs')}</p>
-                <p className="font-['Lato',sans-serif] text-base text-[#737874]">{t('home_no_jobs_body')}</p>
+                <p className="font-['Lato',sans-serif] text-base text-[#737874]">{t('invite_site_soon')}</p>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-5">
@@ -279,7 +279,7 @@ function MobileHome() {
               <div className="bg-white border border-[#C3C8C2] rounded-[12px] flex flex-col items-center p-[33px]">
                 <h3 className="font-['Poppins',sans-serif] font-semibold text-2xl text-[#1A1C19] text-center mb-2">{t('home_no_jobs')}</h3>
                 <p className="font-['Lato',sans-serif] text-base text-[#6B5D36] text-center leading-[1.6]">
-                  {t('home_no_jobs_body')}
+                  {t('invite_site_soon')}
                 </p>
               </div>
             </div>

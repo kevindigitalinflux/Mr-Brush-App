@@ -110,11 +110,11 @@ function NotifCard({ notif, onRead }: { notif: Notif; onRead: (id: string) => vo
           </svg>
         </button>
       )}
-      {(linked === '/supervisor/pay-records' || linked === '/supervisor/jobs') && (
+      {(linked === '/supervisor/pay-records' || linked === '/supervisor/jobs' || linked?.startsWith('/supervisor/workers/')) && (
         <button type="button"
           onClick={(event) => { event.stopPropagation(); handleClick(); navigate(linked) }}
           className="self-start font-['Lato',sans-serif] font-semibold text-[12px] text-[#B8A77A] hover:text-[#8B7A5A]">
-          {t(linked === '/supervisor/jobs' ? 'notif_view_shifts' : 'notif_view_pay_records')}
+          {t(linked.startsWith('/supervisor/workers/') ? 'invite_workers' : linked === '/supervisor/jobs' ? 'notif_view_shifts' : 'notif_view_pay_records')}
         </button>
       )}
     </div>

@@ -12,6 +12,9 @@ import { NotificationOpenedTracker } from './components/NotificationOpenedTracke
 import { SplashScreen } from './pages/cleaner/SplashScreen'
 import { LanguageSelect } from './pages/cleaner/LanguageSelect'
 import { Login } from './pages/cleaner/Login'
+import { Join } from './pages/invites/Join'
+import { Privacy } from './pages/invites/Privacy'
+import { ForgotPassword } from './pages/invites/ForgotPassword'
 import { Install } from './pages/install/Install'
 import { Home } from './pages/cleaner/Home'
 import { ZoneList } from './pages/cleaner/ZoneList'
@@ -64,6 +67,9 @@ export default function App() {
             <Route path="/" element={<AppLaunch />} />
             <Route path="/language" element={<LanguageSelect />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/join/:token" element={<Join />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/install" element={<Install />} />
 
             {/* Protected — all portal routes require authentication */}

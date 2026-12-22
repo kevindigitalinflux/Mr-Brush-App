@@ -251,7 +251,7 @@ function PayContent() {
       {displayRecords.length === 0 ? (
         <div className="bg-white border border-[#D0CFCA] rounded-[12px] p-10 text-center">
           <p className="font-['Poppins',sans-serif] font-semibold text-[15px] text-[#1A1C19]">{t('pay_no_records')}</p>
-          <p className="font-['Lato',sans-serif] text-[13px] text-[#737874] mt-1">{t('pay_no_records_body')}</p>
+          <p className="font-['Lato',sans-serif] text-[13px] text-[#737874] mt-1">{t('invite_site_soon')}</p>
         </div>
       ) : (
         <>

@@ -1,3 +1,4 @@
+import { ChangePassword } from '../components/invites/ChangePassword'
 import { Link, Navigate } from 'react-router-dom'
 import { BottomNav } from '../components/BottomNav'
 import { ClientNav } from '../components/client/ClientNav'
@@ -63,6 +64,7 @@ export function Profile({ role }: { role: UserRole }) {
           <StaffPhotoEditor key={user.id} companyId={user.company_id} profileId={user.id}
             name={name} roleLabel={t(`profile_role_${role}`)} />
           {canSaveGuide(user) && <GuidePhoneStatus key={user.id} userId={user.id} />}
+          <ChangePassword key={user.id} />
           {role !== 'client' && <ProfileNotificationSettings key={`settings/${user.id}`} id={user.id} />}
         </div>
       </main>

@@ -53,3 +53,11 @@
 ## In-app alert pop-up
 
 - No database automation. The app shows a pop-up on cleaner Home and the supervisor Dashboard for unread important bell rows under 12 hours old (cleaners: `shift_nudge`, `reclean`; supervisors: `complaint`, `shift_not_started`, `shift_finished`, `shift_unfinished`; shift kinds only if created today in London). "Got it" marks the row read through the signed-in user's own row access. Rollback: `git revert 1364d87`.
+
+## Staff invite links (22 December 2026)
+
+The public staff-signup Edge Function handles invite validation, account creation, password reset and forgot-password requests. It uses the service-role database RPCs, Auth admin API and compensation on signup failure. Supervisor link creation and cancellation use signed-in RPCs. Supervisors copy links manually; no messages are sent automatically. Forgot-password requests create scoped bell notifications through the database.
+
+The overall IP budget is 60 requests per hour. Failed token lookups use a separate five-per-hour budget; the function reads the recent failed count from staff_signup_attempts before peeking. Service-role SELECT access must be confirmed against the applied database. Shared links additionally require the Turnstile site key and secret.
+
+Before enabling the function, confirm the trusted ingress header using presence-only diagnostic logs and forged-header tests. Set STAFF_IP_HEADER to the verified single-IP header name. Missing, unconfigured or malformed IP headers fail closed, without storing a shared unknown bucket. Never log header values, credentials, invite tokens or passwords.

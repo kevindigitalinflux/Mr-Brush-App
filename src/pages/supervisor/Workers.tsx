@@ -1,3 +1,4 @@
+import { WorkersInvites } from '../../components/invites/WorkersInvites'
 import { todayString } from '../../lib/dateRange'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -276,6 +277,7 @@ function DesktopWorkers() {
               Absences
             </button>
           </div>
+          <WorkersInvites />
           <WorkersList
             workers={workers}
             loading={loading}
@@ -320,7 +322,8 @@ function MobileWorkers() {
             Absences
           </button>
         </div>
-        <WorkersList
+        <WorkersInvites />
+          <WorkersList
           workers={workers}
           loading={loading}
           search={search}

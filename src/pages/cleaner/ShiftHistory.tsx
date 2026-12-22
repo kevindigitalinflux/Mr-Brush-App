@@ -294,7 +294,7 @@ function HistoryContent({ filterMonth, setFilterMonth, shifts, loading, locale, 
       {loading ? <Skeleton /> : shifts.length === 0 ? (
         <div className="sh-card bg-white border border-[#C3C8C2] rounded-[12px] p-8 flex flex-col items-center gap-2 text-center">
           <p className="font-['Poppins',sans-serif] font-semibold text-xl text-[#1A1C19]">{t('no_shifts_yet')}</p>
-          <p className="font-['Lato',sans-serif] text-base text-[#737874]">{t('no_shifts_body')}</p>
+          <p className="font-['Lato',sans-serif] text-base text-[#737874]">{t('invite_site_soon')}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
