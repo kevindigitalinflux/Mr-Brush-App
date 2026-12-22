@@ -13,3 +13,6 @@ verify_jwt = false
 
 [functions.sms-delivery-report]
 verify_jwt = false
+
+[functions.staff-signup]
+verify_jwt = false

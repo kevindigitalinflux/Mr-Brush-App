@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import { handleStaffRequest, type StaffAdmin } from '../supabase/functions/staff-signup/handler.ts'
+
+const token = 'abcdefghijklmnopqrstuv'
+const password = 'Synthetic-test-pass!'
+const body = { action: 'create', token, full_name: 'Test Person', phone: '07700900123', password, language: 'en', area: 'London', english_level: 3, consent: true }
+function fake() {
+  let sequence = 0, peeks = 0
+  const counts = new Map<string, number>()
+  const phones = new Set<string>()
+  const deleted: string[] = [], released: string[] = [], logs: string[] = []
+  const admin: StaffAdmin = {
+    salt: 'test', trustedIpHeader: 'cf-connecting-ip', async failedTokenCount(ip) { return counts.get(ip + ':token_failed') ?? 0 }, log: stage => logs.push(stage),
+    async rpc(name, args) {
+      if (name === 'staff_attempt') {
+        const key = args.p_ip_hash + ':' + args.p_action
+        const count = (counts.get(key) ?? 0) + 1
+        counts.set(key, count)
+        return count <= Number(args.p_limit)
+      }
+      if (name === 'staff_invite_peek') { peeks++; return args.p_token_hash === '58bee62c5730617e6ef0be833bfbf58220bdab3283ff67085380d7249fe83232' ? { ok: false } : { ok: true, kind: 'personal', language: 'en' } }
+      if (name === 'staff_signup_reserve') { const id = String(++sequence); return { ok: true, signup_id: id, display_id: 'C000' + id } }
+      if (name === 'staff_signup_complete') {
+        const phone = String(args.p_phone)
+        if (phones.has(phone)) throw Object.assign(new Error('staff_signup_duplicate'), { code: 'P0001' })
+        phones.add(phone); return { ok: true }
+      }
+      if (name === 'staff_signup_release') { released.push(String(args.p_signup_id)); return null }
+      throw new Error('unexpected RPC')
+    },
+    async create(email) { return email }, async delete(id) { deleted.push(id) },
+    async reset() {}, async verifyChallenge() { return false },
+  }
+  return { admin, deleted, released, logs, counts, get peeks() { return peeks } }
+}
+const request = (payload: object) => new Request('https://example.test', { method: 'POST', headers: { 'cf-connecting-ip': '192.0.2.10' }, body: JSON.stringify(payload) })
+Deno.test('parallel creates with same phone: one success, one generic failure and compensation', async () => {
+  const { admin, deleted, released, logs } = fake()
+  const responses = await Promise.all([handleStaffRequest(request(body), admin), handleStaffRequest(request(body), admin)])
+  assert.deepEqual(responses.map(r => r.status).sort(), [200, 400])
+  const results = await Promise.all(responses.map(r => r.json()))
+  const loser = results.find(r => r.ok === false)
+  assert.deepEqual(loser, { ok: false, error: 'invalid_request' })
+  assert.equal(results.filter(r => r.display_id).length, 1)
+  assert.equal(deleted.length, 1); assert.equal(released.length, 1)
+  const invalid = await handleStaffRequest(request({ ...body, token: 'bad' }), admin)
+  assert.deepEqual(await invalid.json(), loser)
+  for (const secret of [token, password, body.phone]) assert.ok(!JSON.stringify({ results, logs }).includes(secret))
+})
+Deno.test('honeypot and rate limit return generic error', async () => {
+  const { admin } = fake()
+  const bot = await handleStaffRequest(request({ ...body, website: 'bot' }), admin)
+  admin.rpc = async () => false
+  const limited = await handleStaffRequest(request(body), admin)
+  assert.deepEqual(await bot.json(), await limited.json())
+  assert.equal(limited.status, 400)
+})
+
+Deno.test('eight valid check and create pairs share one IP without consuming failure budget', async () => {
+  const fixture = fake()
+  for (let i = 0; i < 8; i++) {
+    const check = await handleStaffRequest(request({ action: 'check', token }), fixture.admin)
+    assert.equal(check.status, 200)
+    const create = await handleStaffRequest(request({ ...body, phone: '0770090012' + i }), fixture.admin)
+    assert.equal(create.status, 200)
+  }
+  assert.equal(fixture.peeks, 16)
+  assert.equal([...fixture.counts.keys()].some(key => key.endsWith(':token_failed')), false)
+})
+
+Deno.test('six failed lookups: sixth blocked before peek', async () => {
+  const fixture = fake()
+  for (let i = 0; i < 6; i++) {
+    const response = await handleStaffRequest(request({ action: 'check', token: 'zzzzzzzzzzzzzzzzzzzzzz' }), fixture.admin)
+    assert.equal(response.status, 400)
+    assert.deepEqual(await response.json(), { ok: false, error: 'invalid_request' })
+  }
+  assert.equal(fixture.peeks, 5)
+})
+
+Deno.test('missing or untrusted IP fails closed without an unknown bucket', async () => {
+  const fixture = fake()
+  for (const action of ['create', 'reset']) {
+    const response = await handleStaffRequest(new Request('https://example.test', { method: 'POST',
+      headers: { 'x-real-ip': '192.0.2.99' }, body: JSON.stringify({ ...body, action }) }), fixture.admin)
+    assert.equal(response.status, 400)
+  }
+  assert.equal(fixture.counts.size, 0)
+  assert.ok(fixture.logs.includes('client_ip_unavailable'))
+  fixture.admin.trustedIpHeader = undefined
+  await handleStaffRequest(request(body), fixture.admin)
+  assert.ok(fixture.logs.includes('ip header present: yes cf-connecting-ip'))
+  assert.ok(!fixture.logs.join(' ').includes('192.0.2.'))
+})
