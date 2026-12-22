@@ -55,7 +55,7 @@ export function InviteSheet({ shared, close, onCreated }: { shared: boolean; clo
         </select></label>
         <label className={inviteField}>{t('invite_label')}<input name="label" maxLength={60} className={inviteInput} /></label>
         {kind === 'personal' && <label className={inviteField}>{t('invite_pool')}<select name="pool_id" className={inviteInput}>
-          <option value="">—</option>{contacts.filter(contact => !contact.profile_id && contact.active).map(contact =>
+          <option value="">—</option>{contacts.filter(contact => !contact.profile_id).map(contact =>
             <option key={contact.id} value={contact.id!}>{contact.full_name}</option>)}
         </select></label>}
         {kind === 'shared' && <>

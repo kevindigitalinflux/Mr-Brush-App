@@ -17,6 +17,8 @@ execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--out
 let language = 'en', used = false, resetMode = false, inviteRows = [], password = 'Synthetic-test-pass!', forgotIds = [], resetRequests = 0
 const uid = '00000000-0000-4000-8000-000000000001'
 const boss = '00000000-0000-4000-8000-000000000002'
+const inactiveContact = '00000000-0000-4000-8000-000000000003'
+const linkedContact = '00000000-0000-4000-8000-000000000004'
 const profile = { id: uid, display_id: 'C9000', role: 'cleaner', full_name: 'Fixture Cleaner', company_id: uid, tutorial_seen_at: '2026-12-22' }
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
 const supervisor = { ...profile, id: boss, role: 'supervisor', display_id: 'S9000', full_name: 'Fixture Supervisor' }
@@ -32,8 +34,16 @@ const server = createServer(async (req,res) => {
     if (url.pathname.endsWith('/staff_invite_permissions')) return json({can_shared:true,can_reset_supervisors:true})
     if (url.pathname.endsWith('/supervisor_list_staff_invites')) return json(inviteRows)
     if (url.pathname.endsWith('/supervisor_unassigned_new_staff')) return json([{profile_id:uid,display_id:'C9000',full_name:'Fixture Cleaner',right_to_work_recorded:false,english_level:3,english_level_source:'self'}])
+    if (url.pathname.endsWith('/supervisor_cover_contacts')) {
+      assert.equal((await readBody()).p_pool,true)
+      return json([
+        {id:inactiveContact,profile_id:null,full_name:'Inactive cover contact',active:false},
+        {id:linkedContact,profile_id:uid,full_name:'Already linked contact',active:true},
+      ])
+    }
     if (url.pathname.endsWith('/supervisor_create_staff_invite')) {
       const args=await readBody(); assert.equal(args.p_kind,'personal')
+      assert.equal(args.p_pool_id,inactiveContact)
       inviteRows=[{id:uid,kind:'personal',state:'active',label:args.p_label,uses:0,max_uses:1,expires_at:'2027-01-01',signups:[]}]
       return json({id:uid,token:'abcdefghijklmnopqrstuv',expires_at:'2027-01-01'})
     }
@@ -115,6 +125,11 @@ async function supervisorFlow(browser,device,name,lang) {
     await help.getByText(t.invite_how_shared,{exact:true}).waitFor()
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-shared-help.png'),fullPage:true})
     await kind.selectOption('personal')
+    const pool=page.locator('[name=pool_id]')
+    await pool.selectOption(inactiveContact)
+    assert.equal(await pool.inputValue(),inactiveContact)
+    assert.equal(await pool.locator('option[value="'+linkedContact+'"]').count(),0)
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-inactive-cover-contact.png'),fullPage:true})
     await page.locator('[name=label]').fill('Fixture invitation')
     await button('invite_create').click()
     await button('invite_copy').click()
