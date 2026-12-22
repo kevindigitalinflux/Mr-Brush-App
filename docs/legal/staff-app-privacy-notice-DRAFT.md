@@ -49,7 +49,7 @@ Each person signs in with their own ID and password. Access to information is li
 You can ask us to: tell you what we hold about you; correct it; delete it; restrict or object to our use of it; give you a copy in a portable format; and stop texting you cover offers. Ask your supervisor or write to us at the address above. We will reply within one month. You can complain to the Information Commissioner's Office at ico.org.uk or on 0303 123 1113; we would appreciate the chance to put things right first.
 
 ## Children
-The app is for adults who are legally allowed to work in the UK. We do not knowingly collect information from children.
+We do not collect information from children.
 
 ## Changes
 We may update this notice. The date at the top shows the latest version. If a change matters to you, we will tell you in the app.
