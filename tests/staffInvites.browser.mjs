@@ -293,6 +293,7 @@ try {
         const privacy=page.getByRole('button',{name:strings[language].invite_privacy,exact:true})
         await privacy.click()
         await page.getByRole('dialog').waitFor()
+        await page.getByRole('dialog').getByText('a contact email (optional for cleaners, required for supervisors)',{exact:false}).waitFor()
         await page.screenshot({path:join(screenshots,name+'-'+language+'-privacy.png'),fullPage:true})
         await page.getByRole('dialog').getByRole('button',{name:strings[language].invite_close,exact:true}).click()
         assert.equal(await page.locator('[name=full_name]').inputValue(),'Fixture Cleaner')
