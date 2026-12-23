@@ -8,14 +8,19 @@ import { chromium, devices, webkit } from 'playwright'
 import { strings } from '../src/lib/i18n/index.ts'
 
 const fixtureFlags = {"gb": "iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAMAAABevo0zAAAAM1BMVEX///+6w9fzytGrtc3WTWM3UInxxMvIEC4BIWnAyNqqtc22wNT0ztTs7vT109n88fPO1OI8OV3ZAAABE0lEQVRIx+3XtxaDMAwF0AfBlFD//2tDDbasYnIYMvAGBpd7WJAEihJbWlezeQHVHuDNn3EZumI5MWvrQyNt0Oe2wyppgSEHlIVB6qBrkYdCRhcoqYEcV7smWnRpoItepnE1lg2VlECWq1dQJ3lQ4A5QIzlQ5E5QJmNQ4XxQIimociHIkyFocBTkyN4He4ObwYZm6jEO5Zxh3C95IMKdfoquIyUeeE8ugdXNecAH/AX8/y+FKw5b9hLBgN/iwRWHuHzB79c5LV9kNy5fKtdxBVYnYXBsC9BIGJzQpGQSBie2UYmEwSmNnidhcOoowpEwOGNYiklE3MVxjpCtxSUMnIQ0uKSR2CctLnFoP0mLS/6tOMgPj+pDAxFVOjwAAAAASUVORK5CYII=", "es": "iVBORw0KGgoAAAANSUhEUgAAAFAAAAA1CAMAAADh9px2AAAA3lBMVEX6vQCtFRnnkwabMRKZPA30tQH4uwGXKhDuswC+OxmrqKnjqQOuAyOcSQZ6bh+2TQ6bXAjFlwrvrQTSpyHnnQWzpXigIBCqoY5EZHlqbkeKVBK6ZCKHLxKoggWrWl/Sr0qUFBe8jKamiSDTnhKfUzLjsh/OWwo8MHOrcA6sKxiRdAmyXUfSZauEf1KvjHjccwvLhg+1rZixCiCjFB9BWGODIA7Zggeynaf5vwtvf2zJfwarbly2GxyyiwSuREt5G02qMkCjgCmvl4dxRwB7XgClO0cQP5Wpdl68fpO9fp8nzyHlAAABfklEQVRYw+3Wx26DQBAG4MVb6RhMM8Vg494r7o5byvu/UC5RTrktUpSI/7aXTzPSzGqAUHBACZZgCf4PsFJwwF9OtVBtyyxNbm+L4nDLauFIlq2WXFC300BfXBUxmFZJIWBPWTiC03ccRS+maxktIUWUOmjPj5m6iIFsDAbGQDNmANT2JifY6+HKxkAhzXpXyyKzqMUHsijCupKslaEkTdwbO0W8A2nbRFfu92T4no5SlzXsNp9H5jbRk8djPcxHo9xlDYkT3JxfxL6iackwl0apKwh9EXMtyTF+24jrgZZ0L+lH6naCuN/hqlC8HTr6Mgy7q1Us5W5NlPgqBDhWpnVKw+7q1TFUVFs8+caGiOcJqUMIl90LRQiyRnyscYmduU3qEEIEVUNTEWtIAeYemy9QrSNkco+N3Gwyg0KIMlWAKsKnJuemjH2/aYYUoskTITizfM3nA33PGwM5yMa73SGrgKrnedyfLAEAYGYy/P36zRR+OZTnXAmWYAn+lE9C+ywNWkwjFAAAAABJRU5ErkJggg==", "pt": "iVBORw0KGgoAAAANSUhEUgAAAFAAAAA1CAMAAADh9px2AAAA+VBMVEX/AAAAZgD////8AAABYgDY1wD3AQDf3gD6+vvR0QLpBABbfL7BxgCwvgCZsADZfADueXd5nwJslgCSqQCiuADv7gAAXADIzQDyGQ/zOjfdZVDWvAA4fQDn5wDBYgDvgX/vTkvJUgDeXUHTjwC/hADOggisvN7mOAHdUALXpgDUxQDBrwPMdQDTmgDrXFdzj8eEogDZhwDUZgDZbQDZrwC5iVS5ewDdgldViQDfXwDG0eiVqtXsamX8/ADcIgCii1neeWLRoQDMjlTLwgD//wC3ngDXnHzb4vDst7XrpqPi6PTTqljfxlmmtWbKtFIYbACDfUWaeVTIRABJHBxHAAACP0lEQVRYw+3WV5PaMBAAYIEsyXKv2NjY2Mamdwh3cNxxhevp///HRE6YvGYieEhm2NHo8Zu1tdIuqPwhwN/GGTyDZ/BfBAV8QlCoWJb9uFhL8CSgYKmIUOUhRLS3xseDlwpRp42a1pIkPSTLzrGgHakNgaWptVhycN0ni+NAJ9p9+1DG/f0FiyC4j2ZHgILlqVmcYghxHJd7GgcDGvODNvG0LM/Z4eI8Lz85z4PhgxJDTrCGrvduNpz79Xq9KNjmzxfZ99wbSHygYFEPRWMAmuIhDADGo1mP3HBmqCHkKgkDq9WqLIvVaglKQEI6Z4aeZnpRAg9g9QBCuOxhLvALmlqOl6XdEmy3S7CbBuGdPupLXOAlpaptZqtVs331dsVW21itguEoROiGC5wqdq0mZEXRnEw2sryRJ0ZRBBhLd96KL0OkUGeaQNhsy+JkIsptA8LxsBX2vZTvUIhmaSorG4P9vs2GbVsAti19MUIS5yk7QkUIAEgOZSPWAbjo+XgZYt46rFWEHfQ7L7/K5rXj44/XYYfMOAu7EdkOpfX5UH8Rn5/FV304TwbXe4o6vHdZQZ5jfk3vdJgYRgL0UcoSdPe8d7lSMani2Je73wl1b1sDqrgx/wNru6pC0Oetzx4s6G/f+4g+RI+QHxQcV2uYpvnp6fb26b3QF92eO4NH9RQzUsqeUrNbrInC7pLMj+16DZU45s+u5+tLMro5UV9GSr9PUK+LTzM5CNZUHehrCZ9ytoEnnG3OA+cZPIP/D/gDi5JASRpy9TcAAAAASUVORK5CYII="}
-const origin = 'http://127.0.0.1:4277'
+const port = Number(process.env.STAFF_INVITE_TEST_PORT ?? 4277)
+const origin = 'http://127.0.0.1:' + port
+const selectedEngine = process.env.STAFF_INVITE_TEST_ENGINE
 const site = await mkdtemp(join(tmpdir(), 'mr-brush-staff-fixture-'))
-const screenshots = join(tmpdir(), 'mr-brush-staff-invites-round3')
+const screenshots = join(tmpdir(), 'mr-brush-staff-invites-round4')
 const executablePath = process.argv.find(arg => arg.startsWith('--chromium-executable='))?.split('=')[1]
 execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', site], {
   env: { ...process.env, VITE_SUPABASE_URL: origin, VITE_SUPABASE_ANON_KEY: 'fixture-key', VITE_TURNSTILE_SITE_KEY: 'fixture-site-key' }, stdio: 'inherit',
 })
 let replacementSignup = false
+let legacySave = null
+let failWorkSave = false
+let workSupervisor = null, workFacilities = [], checkedAt = null, smsResult = 'sms_disabled'
 let manager = true, supervisorSignup = false, pending = true, assigned = [], authCalls = 0
 let language = 'en', used = false, resetMode = false, inviteRows = [], password = 'Synthetic-test-pass!', forgotIds = [], resetRequests = 0
 const uid = '00000000-0000-4000-8000-000000000001'
@@ -37,19 +42,49 @@ const server = createServer(async (req,res) => {
     const readBody = async () => { const chunks=[]; for await (const part of req) chunks.push(part); return JSON.parse(Buffer.concat(chunks)) }
     const owner = req.headers.authorization?.includes(encode({sub:boss, exp:2000000000})) ? supervisor : profile
     if (url.pathname.endsWith('/staff_invite_permissions')) return json({can_shared:manager,can_reset_supervisors:manager})
+    if (url.pathname.endsWith('/manager_cleaner_setup')) {
+      const args=await readBody()
+      assert.equal(manager,true)
+      return json({contract_type:args.p_profile_id===linkedContact?'replacement':'contracted',supervisor_id:workSupervisor,right_to_work_checked_at:checkedAt,
+        supervisors:[supervisor],facilities:[{id:facilityId,name:'Fixture Site',assigned:workFacilities.length>0,expected_hours:workFacilities[0]?.expected_hours??null}]})
+    }
+    if (url.pathname.endsWith('/manager_set_cleaner_setup')) {
+      const args=await readBody();assert.equal(args.p_profile_id,uid);assert.equal(manager,true)
+      if(failWorkSave) return json({message:'Fixture save failure',code:'P0001'},400)
+      workSupervisor=args.p_supervisor_id;workFacilities=args.p_facilities;return json(null)
+    }
+    if (url.pathname.endsWith('/manager_set_right_to_work')) {
+      const args=await readBody();assert.equal(args.p_profile_id,uid);assert.equal(manager,true)
+      checkedAt=args.p_checked?'2026-12-23T12:00:00Z':null;return json(null)
+    }
+    if (url.pathname.endsWith('/send_install_link')) {await readBody();return json(smsResult)}
+    if (url.pathname.endsWith('/supervisor_delete_staff_invite')) {
+      const args=await readBody();const row=inviteRows.find(item=>item.id===args.p_invite_id)
+      assert.ok(row && ['cancelled','expired'].includes(row.state) && !row.signups.length)
+      inviteRows=inviteRows.filter(item=>item.id!==args.p_invite_id);return json(null)
+    }
+    if (url.pathname.endsWith('/supervisor_clear_staff_invites')) {
+      const before=inviteRows.length
+      inviteRows=inviteRows.filter(row=>!(['cancelled','expired'].includes(row.state)&&!row.signups.length))
+      return json(before-inviteRows.length)
+    }
     if (url.pathname.endsWith('/manager_pending_supervisors')) return json(pending ? [{profile_id:pendingId,display_id:'S9001',full_name:'Pending Supervisor',created_at:'2026-12-22'}] : [])
     if (url.pathname.endsWith('/manager_activate_supervisor')) { assert.equal((await readBody()).p_profile_id,pendingId); pending=false; return json(null) }
     if (url.pathname.endsWith('/manager_supervisor_facilities')) return json({assigned,facilities:[{id:facilityId,name:'Fixture Site',display_id:'F001'}]})
     if (url.pathname.endsWith('/manager_set_supervisor_facilities')) { assigned=(await readBody()).p_facility_ids; return json(null) }
     if (url.pathname.endsWith('/supervisor_list_staff_invites')) return json(inviteRows)
-    if (url.pathname.endsWith('/supervisor_unassigned_new_staff')) return json([{profile_id:uid,display_id:'C9000',full_name:'Fixture Cleaner',right_to_work_recorded:false,english_level:3,english_level_source:'self'}])
+    if (url.pathname.endsWith('/supervisor_unassigned_new_staff')) return json([...(workFacilities.length ? [] : [{profile_id:uid,display_id:'C9000',full_name:'Fixture Cleaner',contract_type:'contracted',right_to_work_recorded:!!checkedAt,english_level:3,english_level_source:'self'}]),{profile_id:linkedContact,display_id:'R900',full_name:'Fixture Cover',contract_type:'replacement',right_to_work_recorded:false}])
     if (url.pathname.endsWith('/supervisor_cover_contacts')) {
-      assert.equal((await readBody()).p_pool,true)
+      const args=await readBody()
+      if (!args.p_pool) return json([{id:uid,profile_id:uid,full_name:'Fixture Cleaner',active:true,phone_masked:null,
+        right_to_work_checked_at:checkedAt,preferred_sms_language:'en',availability_days:null,available_from:null,available_to:null,availability_note:null,
+        nearest_station_id:null,area_label:null,area_latitude:null,area_longitude:null,english_level:null}])
       return json([
         {id:inactiveContact,profile_id:null,full_name:'Inactive cover contact',active:false},
         {id:linkedContact,profile_id:uid,full_name:'Already linked contact',active:true},
       ])
     }
+    if (url.pathname.endsWith('/supervisor_set_worker_details')) { const args=await readBody();legacySave=args.p_data.right_to_work_checked;return json(null) }
     if (url.pathname.endsWith('/supervisor_create_staff_invite')) {
       const args=await readBody(); assert.equal(args.p_kind,'personal')
       if (args.p_staff_type === 'supervisor') { assert.equal(args.p_pool_id,null); assert.equal(args.p_expires_hours,24) }
@@ -83,7 +118,7 @@ const server = createServer(async (req,res) => {
         {...profile, id:inactiveContact, display_id:'C9001', full_name:'Fixture Inactive', is_active:false, contract_type:'contracted'},
         ...(manager ? [{...supervisor,is_active:true}, ...(pending ? [{...supervisor,id:pendingId,display_id:'S9001',full_name:'Pending Supervisor',is_active:false}] : [])] : [])
       ]);
- const target=url.searchParams.get('id')==='eq.'+uid?profile:owner; return json(req.headers.accept?.includes('object') ? target : [profile]) }
+ const target=url.searchParams.get('id')==='eq.'+linkedContact?{...profile,id:linkedContact,display_id:'R900',full_name:'Fixture Cover'}:url.searchParams.get('id')==='eq.'+uid?profile:owner; return json(req.headers.accept?.includes('object') ? target : [profile]) }
     if(url.pathname.endsWith('/get_my_contact')) return json({setup_complete:true})
     if(url.pathname.endsWith('/get_my_profile_photo')) return json(null)
     if(url.pathname === '/rest/v1/worker_details') return json([{profile_id:uid,photo_path:'fixture/portrait.svg'}])
@@ -98,12 +133,12 @@ const server = createServer(async (req,res) => {
     res.end(await readFile(site+file))
   } catch { if(!res.headersSent) res.writeHead(500); res.end() }
 })
-await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(4277,'127.0.0.1',resolve)})
+await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve)})
 await mkdir(screenshots,{recursive:true})
 async function context(browser,device,lang,auth) {
   const ctx=await browser.newContext(device)
   await ctx.routeWebSocket(/.*/, route=>route.close())
-  await ctx.route(/^(?!http:\/\/127\.0\.0\.1:4277(?:\/|$))https?:\/\//,route=>route.abort())
+  await ctx.route(url => ['http:', 'https:'].includes(url.protocol) && url.origin !== origin,route=>route.abort())
   await ctx.route('https://flagcdn.com/w80/*.png', route=>route.fulfill({contentType:'image/png',body:Buffer.from(fixtureFlags[route.request().url().split('/').at(-1).slice(0,2)],'base64')}))
   await ctx.addInitScript(({lang,auth})=>{
     localStorage.setItem('mr_brush_lang',lang)
@@ -116,7 +151,7 @@ async function context(browser,device,lang,auth) {
   return ctx
 }
 async function supervisorFlow(browser,device,name,lang) {
-  inviteRows=[]; pending=true; assigned=[]
+  inviteRows=[]; pending=true; assigned=[]; workSupervisor=null; workFacilities=[]; checkedAt=null
   const t=strings[lang], ctx=await context(browser,device,lang,bossSession)
   const page=await ctx.newPage()
   page.setDefaultTimeout(10000)
@@ -125,12 +160,12 @@ async function supervisorFlow(browser,device,name,lang) {
   try {
     await page.goto(origin+'/supervisor/workers')
     await page.getByText(t.invite_rtw,{exact:true}).waitFor()
-    await page.getByText(t.worker_cover,{exact:true}).waitFor()
+    await page.getByText(t.worker_cover,{exact:true}).first().waitFor()
     await page.getByText(t.worker_inactive,{exact:true}).waitFor()
     const cleanerRow=page.locator('a[href="/supervisor/workers/'+uid+'"]').last()
     await cleanerRow.locator('img').waitFor()
     assert.equal(await cleanerRow.locator('img').evaluate(image=>image.complete && image.naturalWidth>0),true)
-    const coverRow=page.locator('a[href="/supervisor/workers/'+linkedContact+'"]')
+    const coverRow=page.locator('a[href="/supervisor/workers/'+linkedContact+'"]').last()
     assert.equal(await coverRow.locator('img').count(),0)
     await coverRow.scrollIntoViewIfNeeded()
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-worker-rows.png')})
@@ -144,7 +179,7 @@ async function supervisorFlow(browser,device,name,lang) {
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-workers-expanded.png'),fullPage:true})
     await page.getByLabel(t.invite_reset_choose).selectOption(uid)
     await button('invite_create_reset').click()
-    await button('invite_copy').click()
+    await button('invite_copy_link').click()
     await button('invite_copied').waitFor()
     await disclosure('invite_reset').getByText(t.invite_link_count,{exact:true}).waitFor()
     await disclosure('invite_reset').click()
@@ -167,14 +202,14 @@ async function supervisorFlow(browser,device,name,lang) {
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-needs-site.png'),fullPage:true})
     await button('invite_title').click()
     const staffType=page.locator('[name=staff_type]')
-    const kindSelect=page.locator('section').filter({has:page.getByRole('heading',{name:t.invite_title,exact:true})}).locator('select').first()
+    const kindSelect=page.locator('[name=invite_kind]')
     await kindSelect.selectOption('shared')
     await staffType.selectOption('supervisor')
     assert.equal(await kindSelect.inputValue(),'personal')
     await page.getByText(t.invite_pending_note,{exact:true}).waitFor()
     assert.equal(await page.locator('[name=pool_id]').count(),0)
     await button('invite_create').click()
-    await button('invite_copy').waitFor()
+    await button('invite_copy_link').waitFor()
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-supervisor-invite.png'),fullPage:true})
     await button('invite_close').click()
     await button('invite_title').click()
@@ -191,7 +226,7 @@ async function supervisorFlow(browser,device,name,lang) {
     await button('invite_close').click()
     await button('invite_title').click()
     assert.equal(await help.getAttribute('open'),null)
-    const kind = page.locator('section').filter({has:page.getByRole('heading',{name:t.invite_title,exact:true})}).locator('select').first()
+    const kind = page.locator('[name=invite_kind]')
     await kind.selectOption('shared')
     await help.locator('summary').click()
     await help.getByText(t.invite_how_shared,{exact:true}).waitFor()
@@ -208,13 +243,20 @@ async function supervisorFlow(browser,device,name,lang) {
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-inactive-cover-contact.png'),fullPage:true})
     await page.locator('[name=label]').fill('Fixture invitation')
     await button('invite_create').click()
-    await button('invite_copy').click()
+    await button('invite_copy_link').click()
     await button('invite_copied').waitFor()
     assert.equal(await page.evaluate(()=>window.fixtureClipboard),'https://app.mrbrushandco.co.uk/join/abcdefghijklmnopqrstuv')
     await button('invite_close').click()
     await page.getByText('Fixture invitation',{exact:true}).waitFor()
     await button('invite_cancel').click()
     await page.getByText(t.invite_cancelled,{exact:true}).waitFor()
+    await button('invite_delete').click()
+    await page.getByText(t.invite_delete_confirm,{exact:true}).waitFor()
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-delete-confirm.png'),fullPage:true})
+    await button('invite_delete').click()
+    await page.getByText(t.invite_deleted,{exact:true}).waitFor()
+    assert.equal(inviteRows.some(row=>row.id===uid),false)
+
     await page.locator('a[href="/supervisor/workers/'+uid+'"]').filter({hasText:'Fixture Cleaner'}).first().click()
     await page.waitForURL('**/supervisor/workers/'+uid)
     const reset=page.locator('section').filter({has:page.locator('button[aria-controls]').filter({has:page.getByText(t.invite_reset,{exact:true})})})
@@ -224,7 +266,7 @@ async function supervisorFlow(browser,device,name,lang) {
     await page.reload()
     await reset.getByText(t.invite_how_for,{exact:true}).waitFor()
     await reset.getByRole('button',{name:t.invite_create_reset,exact:true}).click()
-    await reset.getByRole('button',{name:t.invite_copy,exact:true}).click()
+    await reset.getByRole('button',{name:t.invite_copy_link,exact:true}).click()
     await reset.getByRole('button',{name:t.invite_copied,exact:true}).waitFor()
     assert.equal(await page.evaluate(()=>window.fixtureClipboard),'https://app.mrbrushandco.co.uk/join/zzzzzzzzzzzzzzzzzzzzzz')
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-reset-link.png'),fullPage:true})
@@ -349,7 +391,7 @@ async function desktopWorkers(browser,name,lang) {
     await page.goto(origin+'/supervisor/workers')
     const invite=page.locator('button[aria-controls]').filter({has:page.getByText(t.invite_list,{exact:true})})
     const reset=page.locator('button[aria-controls]').filter({has:page.getByText(t.invite_reset,{exact:true})})
-    await page.getByText(t.worker_cover,{exact:true}).waitFor()
+    await page.getByText(t.worker_cover,{exact:true}).first().waitFor()
     assert.equal(await invite.getAttribute('aria-expanded'),'false')
     assert.equal(await reset.getAttribute('aria-expanded'),'false')
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-desktop-collapsed.png'),fullPage:true})
@@ -361,16 +403,133 @@ async function desktopWorkers(browser,name,lang) {
   } finally {await ctx.close()}
 }
 
+
+async function round4Flow(browser,device,name,lang) {
+  const t=strings[lang], ctx=await context(browser,device,lang,bossSession)
+  const page=await ctx.newPage()
+  page.setDefaultTimeout(10000)
+  workSupervisor=null;workFacilities=[];checkedAt=null;failWorkSave=false;smsResult='sms_disabled'
+  inviteRows=[
+    {id:'expired-fixture',kind:'personal',state:'expired',label:'Expired fixture',uses:0,max_uses:1,expires_at:'2026-01-01',signups:[]},
+    {id:'record-fixture',kind:'personal',state:'cancelled',label:'Record fixture',uses:1,max_uses:1,expires_at:'2026-01-01',signups:['C9000']},
+  ]
+  const button=key=>page.getByRole('button',{name:t[key],exact:true})
+  try {
+    await page.goto(origin+'/supervisor/workers')
+    await page.locator('button[aria-controls]').filter({has:page.getByText(t.invite_list,{exact:true})}).click()
+    await page.getByText(t.invite_kept_record,{exact:true}).waitFor()
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-spent-list.png'),fullPage:true})
+    await button('invite_clear_spent').click()
+    await page.getByText(t.invite_clear_confirm.replace('{count}','1'),{exact:true}).waitFor()
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-clear-confirm.png'),fullPage:true})
+    await button('invite_clear_spent').click()
+    await page.getByText(t.invite_cleared.replace('{count}','1'),{exact:true}).waitFor()
+    assert.equal(inviteRows.length,1)
+    await button('invite_title').click()
+    await page.getByRole('dialog').waitFor()
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-invite-before.png')})
+    await page.locator('[name=pool_id]').selectOption(inactiveContact)
+    await button('invite_create').click()
+    await button('invite_copy_link').waitFor()
+    assert.match(await page.getByRole('link',{name:'WhatsApp',exact:true}).getAttribute('href'),/^https:\/\/wa\.me\//)
+    assert.match(await page.getByRole('link',{name:t.invite_share_sms,exact:true}).getAttribute('href'),/^sms:/)
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-invite-after.png')})
+    await button('invite_close').click()
+    await page.goto(origin+'/supervisor/workers/'+uid)
+    await page.getByRole('heading',{name:t.work_setup_title,exact:true}).waitFor()
+    await page.locator('[name=work_supervisor]').selectOption(boss)
+    await page.getByRole('checkbox',{name:'Fixture Site',exact:true}).check()
+    const hours=page.getByLabel(t.work_setup_hours+' · Fixture Site')
+    assert.equal(await hours.inputValue(),'8')
+    await hours.fill('13')
+    assert.equal(await button('work_setup_save').isDisabled(),true)
+    await hours.fill('6.5')
+    failWorkSave=true
+    await button('work_setup_save').click()
+    await page.getByText(t.work_setup_error,{exact:true}).waitFor()
+    assert.deepEqual(workFacilities,[])
+    failWorkSave=false
+    await button('work_setup_save').click()
+    await page.getByText(t.work_setup_saved,{exact:true}).waitFor()
+    assert.equal(workSupervisor,boss)
+    assert.deepEqual(workFacilities,[{facility_id:facilityId,expected_hours:6.5}])
+    await page.getByRole('heading',{name:t.work_setup_title,exact:true}).scrollIntoViewIfNeeded()
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-work-setup.png')})
+    await page.reload()
+    await page.getByText(t.work_setup_ready,{exact:true}).waitFor()
+    assert.equal(await page.getByLabel(t.work_setup_hours+' · Fixture Site').inputValue(),'6.5')
+    await page.getByRole('checkbox',{name:'Fixture Site',exact:true}).uncheck()
+    await button('work_setup_save').click()
+    await page.getByText(t.work_setup_saved,{exact:true}).waitFor()
+    assert.deepEqual(workFacilities,[])
+    await page.getByRole('checkbox',{name:'Fixture Site',exact:true}).check()
+    await button('work_setup_save').click()
+    await page.getByText(t.work_setup_ready,{exact:true}).waitFor()
+    await page.goto(origin+'/supervisor/workers')
+    await page.getByText(t.invite_waiting,{exact:true}).waitFor()
+    const unassigned=page.locator('section').filter({has:page.getByRole('heading',{name:t.invite_waiting,exact:true})})
+    assert.equal(await unassigned.getByText('Fixture Cleaner',{exact:true}).count(),0)
+    await page.goto(origin+'/supervisor/workers/'+uid)
+
+    await button('work_rtw_mark').click()
+    await button('work_rtw_undo').waitFor()
+    assert.ok(checkedAt)
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-right-to-work.png')})
+    await button('work_rtw_undo').click()
+    await button('work_rtw_mark').waitFor()
+    assert.equal(checkedAt,null)
+    await button('sms_install_button').click()
+    await button('sms_install_confirm').click()
+    await page.getByText(t.sms_install_disabled,{exact:true}).waitFor()
+    assert.equal(await page.getByRole('link',{name:t.invite_share_sms,exact:true}).count(),0)
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-sms-refusal.png')})
+    for(const [code,key] of [['test_mode','sms_install_test_mode'],['already_sent_today','sms_install_already'],['daily_cap','sms_install_daily_cap'],['no_phone','sms_install_no_phone'],['not_allowed','sms_install_not_allowed'],['queued','sms_install_queued']]) {
+      smsResult=code
+      await button('sms_install_button').click()
+      await button('sms_install_confirm').click()
+      await page.getByText(t[key],{exact:true}).waitFor()
+    }
+    await page.goto(origin+'/supervisor/workers/'+linkedContact)
+    await page.locator('[name=work_supervisor]').waitFor()
+    assert.equal(await page.getByRole('heading',{name:t.work_rtw_title,exact:true}).count(),0)
+    await page.locator('[name=work_supervisor]').scrollIntoViewIfNeeded()
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-cover-work-setup.png')})
+    manager=false
+    await page.reload()
+    await button('sms_install_button').waitFor()
+    assert.equal(await page.getByRole('heading',{name:t.work_setup_title,exact:true}).count(),0)
+    await page.goto(origin+'/supervisor/cover-pool')
+    await button('cover_existing_cleaners').click()
+    await page.locator('button[aria-controls]').filter({has:page.getByText('Fixture Cleaner',{exact:true})}).click()
+    await page.getByRole('button',{name:t.cover_edit+' Fixture Cleaner',exact:true}).click()
+    assert.equal(await page.getByText(t.cover_rtw_checked,{exact:true}).count(),0)
+    // Simulate the manager checking right to work after this legacy editor was opened.
+    checkedAt='2026-12-23T12:00:00Z';legacySave=null
+    const savedCover=page.waitForResponse(response=>response.url().endsWith('/supervisor_set_worker_details'))
+    await button('cover_save').click()
+    assert.equal((await savedCover).status(),200)
+    assert.equal(legacySave,true)
+  } finally {manager=true;await ctx.close()}
+  const own=await context(browser,device,lang,session)
+  try {
+    const page=await own.newPage()
+    await page.goto(origin+'/cleaner/profile')
+    await page.getByText(t.staff_photo_guidance,{exact:true}).waitFor()
+    await page.getByText(t.staff_photo_guidance,{exact:true}).scrollIntoViewIfNeeded()
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-own-photo-guidance.png'),fullPage:true})
+  } finally {await own.close()}
+}
+
 const headings={en:'Create your staff account',es:'Crea tu cuenta de personal',pt:'Cria a tua conta de colaborador'}
 try {
-  for(const [name,engine,device] of [['chromium',chromium,devices['Pixel 7']],['webkit',webkit,devices['iPhone 13']]]) {
+  for(const [name,engine,device] of [['chromium',chromium,devices['Pixel 7']],['webkit',webkit,devices['iPhone 13']]].filter(([name]) => !selectedEngine || name === selectedEngine)) {
     const browser=await engine.launch(name==='chromium' && executablePath ? {executablePath} : {})
     try {
       for(language of ['en','es','pt']) {
         used=false
         const ctx=await browser.newContext(device)
   await ctx.routeWebSocket(/.*/, route=>route.close())
-        await ctx.route(/^(?!http:\/\/127\.0\.0\.1:4277(?:\/|$))https?:\/\//,route=>route.abort())
+        await ctx.route(url => ['http:', 'https:'].includes(url.protocol) && url.origin !== origin,route=>route.abort())
         await ctx.route('https://flagcdn.com/w80/*.png', route=>route.fulfill({contentType:'image/png',body:Buffer.from(fixtureFlags[route.request().url().split('/').at(-1).slice(0,2)],'base64')}))
         const page=await ctx.newPage()
         await page.goto(origin+'/join/abcdefghijklmnopqrstuv')
@@ -416,6 +575,8 @@ try {
         await page.getByText('C9000',{exact:true}).waitFor()
         await page.screenshot({path:join(screenshots,name+'-'+language+'-success.png'),fullPage:true})
         await page.getByText(strings[language].profile_add_photo,{exact:true}).waitFor()
+        await page.getByText(strings[language].staff_photo_guidance,{exact:true}).waitFor()
+        await page.screenshot({path:join(screenshots,name+'-'+language+'-photo-guidance.png'),fullPage:true})
         await page.getByRole('link',{name:strings[language].invite_continue,exact:true}).click()
         await page.waitForURL('**/cleaner/home')
         await page.getByText(strings[language].invite_site_soon,{exact:true}).waitFor()
@@ -428,6 +589,8 @@ try {
         await round2SupervisorFlow(browser,device,name,language)
         await replacementFlow(browser,device,name,language)
         await desktopWorkers(browser,name,language)
+        await round4Flow(browser,device,name+'-phone',language)
+        await round4Flow(browser,{viewport:{width:1440,height:900}},name+'-desktop',language)
         console.log(name,language,'passed')
       }
     } finally { await browser.close() }

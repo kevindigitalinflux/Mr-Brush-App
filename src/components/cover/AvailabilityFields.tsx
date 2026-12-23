@@ -49,11 +49,6 @@ export function AvailabilityFields({ value, onChange }: {
         <textarea className={coverInput} rows={2} value={value.availability_note ?? ''}
           onChange={(event) => onChange({ availability_note: event.target.value || null })} />
       </label>
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" checked={value.right_to_work_checked} className="h-4 w-4 accent-[#2F4A3D]"
-          onChange={(event) => onChange({ right_to_work_checked: event.target.checked })} />
-        {t('cover_rtw_checked')}
-      </label>
     </fieldset>
   )
 }

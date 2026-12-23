@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext'
 import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { sendInstallLink } from '../../lib/smsInstallApi'
 import { useTranslation } from '../../lib/useTranslation'
+import { LinkShareActions } from '../invites/LinkShareActions'
 import { setupButton, setupPrimary } from './styles'
 
 /** Requires the supervisor to review the cleaner's message before queuing it. */
@@ -50,6 +51,7 @@ export function TextInstallLink({ cleanerId, displayId, language }: {
     </> : <button type="button" className={setupButton} disabled={!isOnline} onClick={() => { setMessage(undefined); setReviewing(true) }}>
       {t('sms_install_button')}
     </button>}
-    {message && <p role="status" className="text-sm">{t(message)}</p>}
+    {message && <p role={message === 'sms_install_queued' ? 'status' : 'alert'} className={message === 'sms_install_queued' ? 'rounded-lg bg-[#E4EAE3] p-3 text-sm text-[#2F4A3D]' : 'rounded-lg bg-[#F4F4EE] p-3 text-sm text-[#434B4D]'}>{t(message)}</p>}
+    <LinkShareActions includeSms={false} url="https://app.mrbrushandco.co.uk/install" message={renderSms('install_link', { display_id: displayId }, language)} />
   </section>
 }

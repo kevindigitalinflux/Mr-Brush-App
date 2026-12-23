@@ -13,7 +13,7 @@ export async function staffAction<T>(body: Record<string, unknown>): Promise<T> 
 
 export async function inviteRpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase.rpc(name, args)
-  if (error) throw new Error('staff_request_failed')
+  if (error) throw new Error('staff_request_failed', { cause: error.code })
   return data as T
 }
 

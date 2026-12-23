@@ -46,7 +46,7 @@ export function WorkersInvites({ workers, photos, onActivated }: { workers: Work
       {data && <>
         <button className={invitePrimary} type="button" onClick={() => setOpen(true)}>{t('invite_title')}</button>
         {open && <InviteSheet shared={data.shared} close={() => setOpen(false)} onCreated={reload} />}
-        <InviteList rows={invites} shared={data.shared} onChanged={reload} />
+        <InviteList rows={invites} allRows={data.invites} shared={data.shared} onChanged={reload} />
       </>}
     </InviteDisclosure>
     <InviteDisclosure title={t('invite_reset')} description={t('invite_reset_description')} storageKey={'workers-reset:' + user?.id} reset
@@ -69,7 +69,7 @@ export function WorkersInvites({ workers, photos, onActivated }: { workers: Work
       {data.staff.map(person => <WorkerRow key={person.profile_id} photo={photos[person.profile_id]} worker={workers.find(worker => worker.id === person.profile_id) ?? {
         id: person.profile_id, display_id: person.display_id, full_name: person.full_name, role: 'cleaner', is_active: true,
         contract_type: person.contract_type ?? null, pending: false, current_zone: null, avg_rating: null }}>
-        {!person.right_to_work_recorded && <span className="mt-1 inline-block rounded-full bg-[#B8A77A] px-2 py-1 text-xs text-[#1A1C19]">{t('invite_rtw')}</span>}
+        {person.contract_type === 'contracted' && !person.right_to_work_recorded && <span className="mt-1 inline-block rounded-full bg-[#B8A77A] px-2 py-1 text-xs text-[#1A1C19]">{t('invite_rtw')}</span>}
         {person.english_level && person.english_level_source === 'self' && <p className="text-sm">{t('invite_self')} · {person.english_level}/5</p>}
       </WorkerRow>)}
     </section>}

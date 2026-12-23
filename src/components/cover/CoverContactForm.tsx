@@ -1,6 +1,6 @@
 import { useAppUpdateWork } from '../../hooks/useAppUpdateWork'
 import { useState, type FormEvent } from 'react'
-import { logCoverError, normalizeCoverPhone, saveCoverContact, type Contact, type ContactInput, type Station } from '../../lib/cover'
+import { loadCoverContacts, logCoverError, normalizeCoverPhone, saveCoverContact, type Contact, type ContactInput, type Station } from '../../lib/cover'
 import { useTranslation } from '../../lib/useTranslation'
 import { AvailabilityFields } from './AvailabilityFields'
 import { CoverLocationFields } from './CoverLocationFields'
@@ -58,7 +58,13 @@ export function CoverContactForm({ contact, pool, workers, stations, onClose, on
     setSaving(true)
     setError(null)
     try {
-      await saveCoverContact(pool, contact?.id ?? null, { ...value, phone_input: phone })
+      // The legacy RPC needs the current check flag even when changing unrelated cover details.
+      // Re-read it before saving so an open form does not revert a manager's recent check.
+      const current = contact ? (await loadCoverContacts(pool)).find(row => row.id === contact.id) : null
+      if (contact && !current) throw new Error('Contact no longer available')
+      await saveCoverContact(pool, contact?.id ?? null, {
+        ...value, phone_input: phone, right_to_work_checked: !!current?.right_to_work_checked_at,
+      })
       onSaved()
     } catch (err) {
       logCoverError('save cover contact', err)

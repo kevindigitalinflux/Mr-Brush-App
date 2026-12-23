@@ -7,6 +7,7 @@ export function CoverCandidateCard({ candidate, facilityHasStation, disabled, on
   candidate: Candidate; facilityHasStation: boolean; disabled: boolean; onChange: (included: boolean) => void
 }) {
   const t = useTranslation()
+  const flags = candidate.flags.filter(flag => flag !== 'right_to_work_unchecked')
   const days = candidate.availability_days
   const schedule = days === null ? t('cover_not_recorded') : days.length
     ? days.map((day) => t(`cover_day_${day}`)).join(', ')
@@ -57,8 +58,8 @@ export function CoverCandidateCard({ candidate, facilityHasStation, disabled, on
         {from && to && <p>{from} – {to}{overnight && ` · ${t('cover_overnight')}`}</p>}
         {candidate.availability_note && <p className="break-words text-[#434B4D]">{candidate.availability_note}</p>}
       </div>
-      {candidate.flags.length > 0 && <ul className="flex flex-wrap gap-2">
-        {candidate.flags.map((flag) => (
+      {flags.length > 0 && <ul className="flex flex-wrap gap-2">
+        {flags.map((flag) => (
           <li key={flag} className="rounded-full bg-[#F4F4EE] px-2.5 py-1 text-xs font-semibold text-[#434B4D]">
             {t(`cover_flag_${flag}`)}
             {flag === 'already_on_site' && ` · ${candidate.on_site_dates.join(', ')}`}

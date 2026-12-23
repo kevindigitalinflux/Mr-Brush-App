@@ -114,6 +114,7 @@ export function StaffPhotoEditor({ companyId, profileId, name, roleLabel, superv
           {saved && <p role="status" className="text-sm text-[#2F4A3D]">{t('staff_photo_saved')}</p>}
         </div>
       </div>
+      {!editingCleaner && <div className="space-y-2 text-sm text-[#434B4D]"><p>{t('staff_photo_guidance')}</p><p className="font-semibold">{t('staff_photo_example')}</p></div>}
       <div className="flex flex-wrap gap-2">
         <label className={choiceClass}>{t('staff_take_photo')}
           <input className="sr-only" type="file" accept="image/*" capture={editingCleaner ? 'environment' : 'user'}

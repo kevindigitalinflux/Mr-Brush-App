@@ -38,3 +38,9 @@ test('signup email is required and format checked for every staff type', () => {
   assert.match(privacyText, /a contact email\./)
   assert.doesNotMatch(privacyText, /optional for cleaners/)
 })
+
+test('new cleaner signup bell opens their worker profile for work setup', () => {
+  const profile_id = '00000000-0000-4000-8000-000000000001'
+  assert.equal(notificationLink({ type: 'staff_signup', profile_id }, 'supervisor'), '/supervisor/workers/' + profile_id)
+  assert.equal(notificationLink({ type: 'staff_signup', profile_id }, 'cleaner'), null)
+})

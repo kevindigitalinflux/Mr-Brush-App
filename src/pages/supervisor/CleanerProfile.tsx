@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useApp } from '../../context/AppContext'
 import { useTranslation } from '../../lib/useTranslation'
+import { CleanerWorkSetup } from '../../components/invites/CleanerWorkSetup'
 import { SupervisorFacilityAccess } from '../../components/invites/SupervisorFacilities'
 import { ResetLink } from '../../components/invites/ResetLink'
 import { TextInstallLink } from '../../components/notifications/TextInstallLink'
@@ -667,6 +668,7 @@ function DesktopCleanerDetails({ cleaner, user, initials, submitted, ratings, on
         </button>
       </div>
 
+      {user.role === 'supervisor' && cleaner.role === 'cleaner' && <CleanerWorkSetup key={cleaner.id} profileId={cleaner.id} />}
       {user.role === 'supervisor' && <CleanerGuideReadiness cleaner={cleaner} />}
       {user.role === 'supervisor' && <div className="profile-section">
         <TeamContactCard key={`contact/${cleaner.id}`} cleanerId={cleaner.id} />
@@ -737,6 +739,7 @@ function MobileCleanerDetails({ cleaner, user, initials, submitted, ratings, onR
         </div>
       </div>
 
+      {user.role === 'supervisor' && cleaner.role === 'cleaner' && <CleanerWorkSetup key={cleaner.id} profileId={cleaner.id} />}
       {user.role === 'supervisor' && <CleanerGuideReadiness cleaner={cleaner} />}
       {user.role === 'supervisor' && <div className="profile-section">
         <TeamContactCard key={`contact/${cleaner.id}`} cleanerId={cleaner.id} />
