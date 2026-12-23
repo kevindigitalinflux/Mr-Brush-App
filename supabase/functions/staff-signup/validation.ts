@@ -15,6 +15,11 @@ export function validPassword(value: unknown, name = '', phone = '') {
     && !['password123', 'password1234', '1234567890', 'qwerty12345', 'welcome123', 'letmein123', '123456789012'].includes(normalized)
 }
 
+export function validContactEmail(value: unknown) {
+  const email = text(value)
+  return email.length > 0 && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+}
+
 function hasControl(value: string) {
   return Array.from(value).some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
 }
@@ -32,12 +37,11 @@ export function signupFields(body: Record<string, unknown>, staffType: unknown) 
     || !phone || !validPassword(body.password, fullName, phone)
     || !['en', 'es', 'pt'].includes(text(body.language)) || (!supervisor && (!Number.isInteger(level) || Number(level) < 1 || Number(level) > 5))
     || body.consent !== true || body.privacy_ack !== true || body.privacy_version !== "2026-12-22"
-    || area.length > 80 || (!supervisor && !area && !station) || (supervisor && !email)
-    || hasControl(area) || (station && !/^[A-Z0-9]{1,32}$/.test(station))
-    || (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) return null
+    || area.length > 80 || (!supervisor && !area && !station) || !validContactEmail(email)
+    || hasControl(area) || (station && !/^[A-Z0-9]{1,32}$/.test(station))) return null
   return {
     p_full_name: fullName, p_phone: phone, p_language: text(body.language),
-    p_contact_email: email || null, p_area_label: area || null, p_station_id: supervisor ? null : station || null,
+    p_contact_email: email, p_area_label: area || null, p_station_id: supervisor ? null : station || null,
     p_area_latitude: null, p_area_longitude: null, p_english_level: supervisor ? null : Number(level), p_consent: true, p_privacy_ack: true, p_privacy_version: "2026-12-22",
   }
 }

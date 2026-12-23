@@ -1,3 +1,4 @@
+import { signupFields, validContactEmail } from '../../../supabase/functions/staff-signup/validation'
 import { useRef, useState, type FormEvent } from 'react'
 import { PrivacyDialog } from './PrivacyDialog'
 import { InviteStationSearch } from './InviteStationSearch'
@@ -20,6 +21,8 @@ export function JoinForm({ token, invite, onSuccess }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [dirty, setDirty] = useState(false)
+  const [fields, setFields] = useState<Record<string, FormDataEntryValue>>({ english_level: '1' })
+  const [emailTouched, setEmailTouched] = useState(false)
   useAppUpdateWork(busy || dirty)
   const reset = invite.kind === 'reset'
   const supervisor = invite.staff_type === 'supervisor'
@@ -27,9 +30,13 @@ export function JoinForm({ token, invite, onSuccess }: {
   const [privacyAck, setPrivacyAck] = useState(false)
   const privacyButton = useRef<HTMLButtonElement>(null)
   const [privacyOpen, setPrivacyOpen] = useState(false)
+  const signupBody = { ...fields, language, station_id: station, english_level: Number(fields.english_level),
+    consent, privacy_ack: privacyAck, privacy_version: '2026-12-22' }
+  const validSignup = Boolean(signupFields(signupBody, invite.staff_type ?? 'permanent')) && fields.password === fields.confirm
+  const emailError = emailTouched && !validContactEmail(fields.contact_email)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!reset && (!consent || !privacyAck)) return
+    if (!reset && !validSignup) return
     const values = Object.fromEntries(new FormData(event.currentTarget))
     const password = String(values.password ?? '')
     if (password !== values.confirm) { setError('invite_mismatch'); return }
@@ -48,12 +55,14 @@ export function JoinForm({ token, invite, onSuccess }: {
       setChallenge(''); setWidgetKey(key => key + 1)
     } finally { setBusy(false) }
   }
-  return <form className="space-y-4" onSubmit={submit} onChange={() => setDirty(true)}>
+  return <form className="space-y-4" onSubmit={submit} onChange={event => { setDirty(true); setFields(Object.fromEntries(new FormData(event.currentTarget))) }}>
     {!reset && <>
       <p className="text-sm text-[#434B4D]">{t('invite_info')}</p>
       <label className={inviteField}>{t('invite_name')}<input className={inviteInput} name="full_name" autoComplete="name" minLength={2} maxLength={80} required /></label>
       <label className={inviteField}>{t('invite_phone')}<input className={inviteInput} name="phone" type="tel" autoComplete="tel" required /></label>
-      <label className={inviteField}>{t(supervisor ? 'invite_email_required' : 'invite_email')}<input className={inviteInput} name="contact_email" type="email" autoComplete="email" maxLength={254} required={supervisor} /></label>
+      <label className={inviteField}>{t('invite_email_required')}<input className={inviteInput} name="contact_email" type="email" autoComplete="email" maxLength={254} required
+        onBlur={() => setEmailTouched(true)} aria-invalid={emailError} aria-describedby={emailError ? 'join-email-error' : undefined} /></label>
+      {emailError && <p id="join-email-error" role="alert" className="text-sm text-[#BA1A1A]">{t(fields.contact_email ? 'invite_email_invalid' : 'invite_email_missing')}</p>}
       {!supervisor && <>
       <label className={inviteField}>{t('invite_area')}<input className={inviteInput} name="area" maxLength={80} /></label>
       <p className="text-sm">{t('invite_area_help')}</p>
@@ -75,7 +84,8 @@ export function JoinForm({ token, invite, onSuccess }: {
     </>}
     {privacyOpen && <PrivacyDialog returnFocus={privacyButton} close={() => setPrivacyOpen(false)} />}
     {invite.kind === 'shared' && <TurnstileCheck key={widgetKey} onToken={setChallenge} />}
+    {!reset && fields.confirm && fields.password !== fields.confirm && <p role="alert" className="text-sm text-[#BA1A1A]">{t('invite_mismatch')}</p>}
     {error && <p role="alert" className="text-sm text-[#BA1A1A]">{t(error)}</p>}
-    <button className={invitePrimary} disabled={busy || (!reset && (!consent || !privacyAck)) || (invite.kind === 'shared' && !challenge)}>{t(reset ? 'invite_reset_title' : 'invite_submit')}</button>
+    <button className={invitePrimary} disabled={busy || (!reset && !validSignup) || (invite.kind === 'shared' && !challenge)}>{t(reset ? 'invite_reset_title' : 'invite_submit')}</button>
   </form>
 }

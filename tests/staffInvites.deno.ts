@@ -3,7 +3,7 @@ import { handleStaffRequest, type StaffAdmin } from '../supabase/functions/staff
 
 const token = 'abcdefghijklmnopqrstuv'
 const password = 'Synthetic-test-pass!'
-const body = { action: 'create', token, full_name: 'Test Person', phone: '07700900123', password, language: 'en', area: 'London', english_level: 3, consent: true, privacy_ack: true, privacy_version: '2026-12-22' }
+const body = { action: 'create', token, full_name: 'Test Person', phone: '07700900123', contact_email: 'fixture@example.test', password, language: 'en', area: 'London', english_level: 3, consent: true, privacy_ack: true, privacy_version: '2026-12-22' }
 function fake() {
   let sequence = 0, peeks = 0
   const counts = new Map<string, number>()
@@ -182,7 +182,7 @@ Deno.test('supervisor signup requires email and returns pending without area or 
     }
     return rpc(name, args)
   }
-  const supervisor = { ...body, area: undefined, english_level: undefined }
+  const supervisor = { ...body, contact_email: undefined, area: undefined, english_level: undefined }
   assert.equal((await handleStaffRequest(request(supervisor), admin)).status, 400)
   const result = await handleStaffRequest(request({ ...supervisor, contact_email: 'test@example.test' }), admin)
   assert.deepEqual(await result.json(), { display_id: 'S0004', pending: true })
@@ -203,4 +203,24 @@ Deno.test('both signup consents and the privacy version are mandatory before res
     assert.deepEqual(await result.json(), { ok: false, error: 'invalid_request' })
   }
   assert.equal(reservations, 0)
+})
+
+
+Deno.test('all staff types reject blank or malformed email before reservation', async () => {
+  for (const staffType of ['permanent', 'replacement', 'supervisor']) {
+    const { admin } = fake()
+    const rpc = admin.rpc
+    let reservations = 0
+    admin.rpc = async (name, args) => {
+      if (name === 'staff_invite_peek') return { ok: true, kind: 'personal', staff_type: staffType, language: 'en' }
+      if (name === 'staff_signup_reserve') reservations++
+      return rpc(name, args)
+    }
+    for (const contact_email of [undefined, '', 'invalid', 'fixture@example']) {
+      const result = await handleStaffRequest(request({ ...body, contact_email }), admin)
+      assert.equal(result.status, 400)
+      assert.deepEqual(await result.json(), { ok: false, error: 'invalid_request' })
+    }
+    assert.equal(reservations, 0)
+  }
 })

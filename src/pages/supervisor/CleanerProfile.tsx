@@ -672,7 +672,7 @@ function DesktopCleanerDetails({ cleaner, user, initials, submitted, ratings, on
         <TeamContactCard key={`contact/${cleaner.id}`} cleanerId={cleaner.id} />
         {cleaner.role === 'cleaner' && <TextInstallLink key={cleaner.id} cleanerId={cleaner.id}
           displayId={cleaner.display_id} language={cleaner.language_preference} />}
-        <ResetLink key={'reset/' + cleaner.id} profileId={cleaner.id} role={cleaner.role} />
+        <ResetLink key={'reset/' + cleaner.id} profileId={cleaner.id} role={cleaner.role} displayId={cleaner.display_id} />
         {cleaner.role === 'supervisor' && <SupervisorFacilityAccess profileId={cleaner.id} />}
         <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
           name={cleaner.full_name} supervisor />
@@ -742,7 +742,7 @@ function MobileCleanerDetails({ cleaner, user, initials, submitted, ratings, onR
         <TeamContactCard key={`contact/${cleaner.id}`} cleanerId={cleaner.id} />
         {cleaner.role === 'cleaner' && <TextInstallLink key={cleaner.id} cleanerId={cleaner.id}
           displayId={cleaner.display_id} language={cleaner.language_preference} />}
-        <ResetLink key={'reset/' + cleaner.id} profileId={cleaner.id} role={cleaner.role} />
+        <ResetLink key={'reset/' + cleaner.id} profileId={cleaner.id} role={cleaner.role} displayId={cleaner.display_id} />
         {cleaner.role === 'supervisor' && <SupervisorFacilityAccess profileId={cleaner.id} />}
         <StaffPhotoEditor key={cleaner.id} companyId={user.company_id} profileId={cleaner.id}
           name={cleaner.full_name} supervisor />

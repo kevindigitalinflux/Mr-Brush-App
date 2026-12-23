@@ -15,6 +15,7 @@ export function InviteSheet({ shared, close, onCreated }: { shared: boolean; clo
   const [staffType, setStaffType] = useState('permanent')
   const [language, setLanguage] = useState<Language>('en')
   const [contacts, setContacts] = useState<Awaited<ReturnType<typeof loadCoverContacts>>>([])
+  const [contactsLoading, setContactsLoading] = useState(true)
   const [link, setLink] = useState<InviteLink>()
   const [label, setLabel] = useState('')
   const [busy, setBusy] = useState(false)
@@ -22,12 +23,12 @@ export function InviteSheet({ shared, close, onCreated }: { shared: boolean; clo
   useAppUpdateWork(true)
   useEffect(() => {
     let active = true
-    void loadCoverContacts(true).then(rows => { if (active) setContacts(rows) }).catch(() => { if (active) setError(true) })
+    void loadCoverContacts(true).then(rows => { if (active) setContacts(rows) }).catch(() => { if (active) setError(true) }).finally(() => { if (active) setContactsLoading(false) })
     return () => { active = false }
   }, [])
   return <section className={inviteCard} aria-label={t('invite_title')}>
     <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-bold">{t('invite_title')}</h2>
-      <button type="button" className="min-h-12 underline" onClick={close}>{t('invite_close')}</button></div>
+      <button type="button" className="min-h-12 rounded-xl border border-[#D0CFCA] px-3 font-semibold" onClick={close}>{t('invite_close')}</button></div>
     {link ? <InviteConfirmation link={link} language={language} label={label || t(kind === 'shared' ? 'invite_shared' : 'invite_personal')} /> :
       <form className="space-y-4" onSubmit={event => {
         event.preventDefault()
@@ -56,10 +57,10 @@ export function InviteSheet({ shared, close, onCreated }: { shared: boolean; clo
           <option value="en">English</option><option value="es">Español</option><option value="pt">Português</option>
         </select></label>
         <label className={inviteField}>{t('invite_label')}<input name="label" maxLength={60} className={inviteInput} /></label>
-        {kind === 'personal' && staffType !== 'supervisor' && <label className={inviteField}>{t('invite_pool')}<select name="pool_id" className={inviteInput}>
+        {kind === 'personal' && staffType !== 'supervisor' && <label className={inviteField}>{t('invite_pool')}<select name="pool_id" className={inviteInput} disabled={contactsLoading}>
           <option value="">—</option>{contacts.filter(contact => !contact.profile_id).map(contact =>
             <option key={contact.id} value={contact.id!}>{contact.full_name}</option>)}
-        </select></label>}
+        </select>{contactsLoading ? <span role="status">{t('invite_loading')}</span> : !contacts.some(contact => !contact.profile_id) && <span className="font-normal">{t('invite_pool_empty')}</span>}</label>}
         {kind === 'shared' && <>
           <label className={inviteField}>{t('invite_expires')}<input className={inviteInput} name="hours" type="number" min={1} max={168} defaultValue={24} required /></label>
           <label className={inviteField}>{t('invite_uses')}<input className={inviteInput} name="uses" type="number" min={1} max={10} defaultValue={10} required /></label>

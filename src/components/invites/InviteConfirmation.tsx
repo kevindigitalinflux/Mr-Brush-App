@@ -19,8 +19,8 @@ export function InviteConfirmation({ link, language, label, reset = false }: {
   }
   return <div className="space-y-3 rounded-xl border border-[#B8A77A] p-3">
     <p className="font-bold">{label}</p>
-    <p className="text-sm">{new Date(link.expires_at).toLocaleString()}</p>
-    <input className={inviteInput} aria-label={t('invite_copy')} readOnly value={url} onFocus={event => event.currentTarget.select()} />
+    <p className="text-sm">{t('invite_expiry_label')} {new Date(link.expires_at).toLocaleString()}</p>
+    <label className="block text-sm font-semibold">{t('invite_link_label')}<input className={inviteInput} aria-label={t('invite_link_label')} readOnly value={url} onFocus={event => event.currentTarget.select()} /></label>
     <button type="button" className={invitePrimary} onClick={() => void copy(url,'url')}>{t(copied === 'url' ? 'invite_copied' : 'invite_copy')}</button>
     <textarea className={inviteInput} rows={4} readOnly value={message} aria-label={t('invite_message')} onFocus={event => event.currentTarget.select()} />
     <button className="min-h-12 w-full rounded-lg border border-[#D0CFCA]" type="button" onClick={() => void copy(message,'message')}>{t(copied === 'message' ? 'invite_copied' : 'invite_copy')} · WhatsApp / SMS</button>

@@ -10,11 +10,12 @@ import { strings } from '../src/lib/i18n/index.ts'
 const fixtureFlags = {"gb": "iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAMAAABevo0zAAAAM1BMVEX///+6w9fzytGrtc3WTWM3UInxxMvIEC4BIWnAyNqqtc22wNT0ztTs7vT109n88fPO1OI8OV3ZAAABE0lEQVRIx+3XtxaDMAwF0AfBlFD//2tDDbasYnIYMvAGBpd7WJAEihJbWlezeQHVHuDNn3EZumI5MWvrQyNt0Oe2wyppgSEHlIVB6qBrkYdCRhcoqYEcV7smWnRpoItepnE1lg2VlECWq1dQJ3lQ4A5QIzlQ5E5QJmNQ4XxQIimociHIkyFocBTkyN4He4ObwYZm6jEO5Zxh3C95IMKdfoquIyUeeE8ugdXNecAH/AX8/y+FKw5b9hLBgN/iwRWHuHzB79c5LV9kNy5fKtdxBVYnYXBsC9BIGJzQpGQSBie2UYmEwSmNnidhcOoowpEwOGNYiklE3MVxjpCtxSUMnIQ0uKSR2CctLnFoP0mLS/6tOMgPj+pDAxFVOjwAAAAASUVORK5CYII=", "es": "iVBORw0KGgoAAAANSUhEUgAAAFAAAAA1CAMAAADh9px2AAAA3lBMVEX6vQCtFRnnkwabMRKZPA30tQH4uwGXKhDuswC+OxmrqKnjqQOuAyOcSQZ6bh+2TQ6bXAjFlwrvrQTSpyHnnQWzpXigIBCqoY5EZHlqbkeKVBK6ZCKHLxKoggWrWl/Sr0qUFBe8jKamiSDTnhKfUzLjsh/OWwo8MHOrcA6sKxiRdAmyXUfSZauEf1KvjHjccwvLhg+1rZixCiCjFB9BWGODIA7Zggeynaf5vwtvf2zJfwarbly2GxyyiwSuREt5G02qMkCjgCmvl4dxRwB7XgClO0cQP5Wpdl68fpO9fp8nzyHlAAABfklEQVRYw+3Wx26DQBAG4MVb6RhMM8Vg494r7o5byvu/UC5RTrktUpSI/7aXTzPSzGqAUHBACZZgCf4PsFJwwF9OtVBtyyxNbm+L4nDLauFIlq2WXFC300BfXBUxmFZJIWBPWTiC03ccRS+maxktIUWUOmjPj5m6iIFsDAbGQDNmANT2JifY6+HKxkAhzXpXyyKzqMUHsijCupKslaEkTdwbO0W8A2nbRFfu92T4no5SlzXsNp9H5jbRk8djPcxHo9xlDYkT3JxfxL6iackwl0apKwh9EXMtyTF+24jrgZZ0L+lH6naCuN/hqlC8HTr6Mgy7q1Us5W5NlPgqBDhWpnVKw+7q1TFUVFs8+caGiOcJqUMIl90LRQiyRnyscYmduU3qEEIEVUNTEWtIAeYemy9QrSNkco+N3Gwyg0KIMlWAKsKnJuemjH2/aYYUoskTITizfM3nA33PGwM5yMa73SGrgKrnedyfLAEAYGYy/P36zRR+OZTnXAmWYAn+lE9C+ywNWkwjFAAAAABJRU5ErkJggg==", "pt": "iVBORw0KGgoAAAANSUhEUgAAAFAAAAA1CAMAAADh9px2AAAA+VBMVEX/AAAAZgD////8AAABYgDY1wD3AQDf3gD6+vvR0QLpBABbfL7BxgCwvgCZsADZfADueXd5nwJslgCSqQCiuADv7gAAXADIzQDyGQ/zOjfdZVDWvAA4fQDn5wDBYgDvgX/vTkvJUgDeXUHTjwC/hADOggisvN7mOAHdUALXpgDUxQDBrwPMdQDTmgDrXFdzj8eEogDZhwDUZgDZbQDZrwC5iVS5ewDdgldViQDfXwDG0eiVqtXsamX8/ADcIgCii1neeWLRoQDMjlTLwgD//wC3ngDXnHzb4vDst7XrpqPi6PTTqljfxlmmtWbKtFIYbACDfUWaeVTIRABJHBxHAAACP0lEQVRYw+3WV5PaMBAAYIEsyXKv2NjY2Mamdwh3cNxxhevp///HRE6YvGYieEhm2NHo8Zu1tdIuqPwhwN/GGTyDZ/BfBAV8QlCoWJb9uFhL8CSgYKmIUOUhRLS3xseDlwpRp42a1pIkPSTLzrGgHakNgaWptVhycN0ni+NAJ9p9+1DG/f0FiyC4j2ZHgILlqVmcYghxHJd7GgcDGvODNvG0LM/Z4eI8Lz85z4PhgxJDTrCGrvduNpz79Xq9KNjmzxfZ99wbSHygYFEPRWMAmuIhDADGo1mP3HBmqCHkKgkDq9WqLIvVaglKQEI6Z4aeZnpRAg9g9QBCuOxhLvALmlqOl6XdEmy3S7CbBuGdPupLXOAlpaptZqtVs331dsVW21itguEoROiGC5wqdq0mZEXRnEw2sryRJ0ZRBBhLd96KL0OkUGeaQNhsy+JkIsptA8LxsBX2vZTvUIhmaSorG4P9vs2GbVsAti19MUIS5yk7QkUIAEgOZSPWAbjo+XgZYt46rFWEHfQ7L7/K5rXj44/XYYfMOAu7EdkOpfX5UH8Rn5/FV304TwbXe4o6vHdZQZ5jfk3vdJgYRgL0UcoSdPe8d7lSMani2Je73wl1b1sDqrgx/wNru6pC0Oetzx4s6G/f+4g+RI+QHxQcV2uYpvnp6fb26b3QF92eO4NH9RQzUsqeUrNbrInC7pLMj+16DZU45s+u5+tLMro5UV9GSr9PUK+LTzM5CNZUHehrCZ9ytoEnnG3OA+cZPIP/D/gDi5JASRpy9TcAAAAASUVORK5CYII="}
 const origin = 'http://127.0.0.1:4277'
 const site = await mkdtemp(join(tmpdir(), 'mr-brush-staff-fixture-'))
-const screenshots = join(tmpdir(), 'mr-brush-staff-invites-round2')
+const screenshots = join(tmpdir(), 'mr-brush-staff-invites-round3')
 const executablePath = process.argv.find(arg => arg.startsWith('--chromium-executable='))?.split('=')[1]
 execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', site], {
   env: { ...process.env, VITE_SUPABASE_URL: origin, VITE_SUPABASE_ANON_KEY: 'fixture-key', VITE_TURNSTILE_SITE_KEY: 'fixture-site-key' }, stdio: 'inherit',
 })
+let replacementSignup = false
 let manager = true, supervisorSignup = false, pending = true, assigned = [], authCalls = 0
 let language = 'en', used = false, resetMode = false, inviteRows = [], password = 'Synthetic-test-pass!', forgotIds = [], resetRequests = 0
 const uid = '00000000-0000-4000-8000-000000000001'
@@ -61,6 +62,7 @@ const server = createServer(async (req,res) => {
     }
     if (url.pathname.endsWith('/supervisor_create_reset_link')) {
       assert.equal((await readBody()).p_profile_id,uid); resetRequests++
+      inviteRows.push({id:'reset-fixture',kind:'reset',state:'active',label:'Fixture Cleaner',target_display_id:'C9000',uses:0,max_uses:1,expires_at:'2027-01-01',signups:[]})
       return json({id:uid,token:'zzzzzzzzzzzzzzzzzzzzzz',expires_at:'2027-01-01',language,display_id:'C9000',full_name:'Fixture Cleaner'})
     }
     if (url.pathname === '/functions/v1/staff-signup') {
@@ -68,15 +70,27 @@ const server = createServer(async (req,res) => {
       const body = JSON.parse(Buffer.concat(chunks))
       if(body.action === 'forgot') { forgotIds.push(body.display_id); return json({ok:true}) }
       if(used) return json({ok:false,error:'invalid_request'},400)
-      if(body.action === 'check') return json({ok:true,kind:resetMode?'reset':'personal',language,staff_type:supervisorSignup?'supervisor':'permanent',display_id:'C9000'})
-      if(body.action === 'create') { assert.equal(body.privacy_ack,true); assert.equal(body.consent,true); assert.equal(body.privacy_version,'2026-12-22'); used=true; password=body.password; return json(supervisorSignup?{display_id:'S9001',pending:true}:{display_id:'C9000',pending:false}) }
+      if(body.action === 'check') return json({ok:true,kind:resetMode?'reset':'personal',language,staff_type:supervisorSignup?'supervisor':replacementSignup?'replacement':'permanent',display_id:'C9000'})
+      if(body.action === 'create') { assert.match(body.contact_email,/^[^\s@]+@[^\s@]+\.[^\s@]+$/); assert.equal(body.privacy_ack,true); assert.equal(body.consent,true); assert.equal(body.privacy_version,'2026-12-22'); used=true; password=body.password; return json(supervisorSignup?{display_id:'S9001',pending:true}:{display_id:'C9000',pending:false}) }
       if(body.action === 'reset') { used=true; password=body.password; return json({ok:true}) }
     }
     if(url.pathname === '/auth/v1/token') { authCalls++; const args=await readBody(); if(args.password!==password) return json({message:'Invalid credentials'},400); return json(session) }
     if(url.pathname === '/auth/v1/user') { if(req.method==='PUT') password=(await readBody()).password; return json(owner===supervisor?bossSession.user:session.user) }
-    if(url.pathname === '/rest/v1/profiles') { if(url.searchParams.get('role')==='eq.supervisor') return json([supervisor]); const target=url.searchParams.get('id')==='eq.'+uid?profile:owner; return json(req.headers.accept?.includes('object') ? target : [profile]) }
+    if(url.pathname === '/rest/v1/profiles') { if(url.searchParams.get('role')==='eq.supervisor') return json([supervisor]);
+      if(url.searchParams.get('role')?.startsWith('in.')) return json([
+        {...profile, is_active:true, contract_type:'contracted'},
+        {...profile, id:linkedContact, display_id:'R900', full_name:'Fixture Cover', is_active:true, contract_type:'replacement'},
+        {...profile, id:inactiveContact, display_id:'C9001', full_name:'Fixture Inactive', is_active:false, contract_type:'contracted'},
+        ...(manager ? [{...supervisor,is_active:true}, ...(pending ? [{...supervisor,id:pendingId,display_id:'S9001',full_name:'Pending Supervisor',is_active:false}] : [])] : [])
+      ]);
+ const target=url.searchParams.get('id')==='eq.'+uid?profile:owner; return json(req.headers.accept?.includes('object') ? target : [profile]) }
     if(url.pathname.endsWith('/get_my_contact')) return json({setup_complete:true})
     if(url.pathname.endsWith('/get_my_profile_photo')) return json(null)
+    if(url.pathname === '/rest/v1/worker_details') return json([{profile_id:uid,photo_path:'fixture/portrait.svg'}])
+    if(url.pathname.startsWith('/storage/v1/object/') && url.pathname.endsWith('/fixture/portrait.svg')) {
+      res.writeHead(200,{'Content-Type':'image/svg+xml'})
+      return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" fill="#E4EAE3"/><circle cx="48" cy="32" r="19" fill="#B8A77A"/><path d="M12 96a36 36 0 0172 0" fill="#2F4A3D"/></svg>')
+    }
     if(url.pathname.startsWith('/rest/')) return json([])
     const file = url.pathname.split('/').at(-1).includes('.') ? url.pathname : '/index.html'
     const types = {html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',svg:'image/svg+xml',json:'application/json'}
@@ -107,9 +121,37 @@ async function supervisorFlow(browser,device,name,lang) {
   const page=await ctx.newPage()
   page.setDefaultTimeout(10000)
   const button=key=>page.getByRole('button',{name:t[key],exact:true})
+  const disclosure=key=>page.locator('button[aria-controls]').filter({has:page.getByText(t[key],{exact:true})})
   try {
     await page.goto(origin+'/supervisor/workers')
     await page.getByText(t.invite_rtw,{exact:true}).waitFor()
+    await page.getByText(t.worker_cover,{exact:true}).waitFor()
+    await page.getByText(t.worker_inactive,{exact:true}).waitFor()
+    const cleanerRow=page.locator('a[href="/supervisor/workers/'+uid+'"]').last()
+    await cleanerRow.locator('img').waitFor()
+    assert.equal(await cleanerRow.locator('img').evaluate(image=>image.complete && image.naturalWidth>0),true)
+    const coverRow=page.locator('a[href="/supervisor/workers/'+linkedContact+'"]')
+    assert.equal(await coverRow.locator('img').count(),0)
+    await coverRow.scrollIntoViewIfNeeded()
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-worker-rows.png')})
+    await page.locator('main').evaluate(element=>element.closest('.fixed')?.scrollTo(0,0))
+
+    assert.equal(await disclosure('invite_list').getAttribute('aria-expanded'),'false')
+    assert.equal(await disclosure('invite_reset').getAttribute('aria-expanded'),'false')
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-workers-collapsed.png'),fullPage:true})
+    await disclosure('invite_list').click()
+    await disclosure('invite_reset').click()
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-workers-expanded.png'),fullPage:true})
+    await page.getByLabel(t.invite_reset_choose).selectOption(uid)
+    await button('invite_create_reset').click()
+    await button('invite_copy').click()
+    await button('invite_copied').waitFor()
+    await disclosure('invite_reset').getByText(t.invite_link_count,{exact:true}).waitFor()
+    await disclosure('invite_reset').click()
+    await disclosure('invite_reset').click()
+    await button('invite_copied').waitFor()
+    await disclosure('invite_reset').click()
+
     await page.getByText(t.invite_pending_supervisors,{exact:true}).waitFor()
     await page.getByRole('button',{name:t.invite_facilities,exact:true}).click()
     await page.getByText('Fixture Site (F001)',{exact:true}).waitFor()
@@ -136,13 +178,13 @@ async function supervisorFlow(browser,device,name,lang) {
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-supervisor-invite.png'),fullPage:true})
     await button('invite_close').click()
     await button('invite_title').click()
-    let help=page.locator('details').filter({has:page.getByText(t.invite_how,{exact:true})})
+    let help=page.locator('details:visible').filter({has:page.getByText(t.invite_how,{exact:true})})
     assert.equal(await help.getAttribute('open'),null)
     await help.locator('summary').click()
     await help.getByText(t.invite_how_for,{exact:true}).waitFor()
     await button('invite_close').click()
     await button('invite_title').click()
-    help=page.locator('details').filter({has:page.getByText(t.invite_how,{exact:true})})
+    help=page.locator('details:visible').filter({has:page.getByText(t.invite_how,{exact:true})})
     await help.getByText(t.invite_how_for,{exact:true}).waitFor()
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-invite-help.png'),fullPage:true})
     await help.locator('summary').click()
@@ -170,15 +212,13 @@ async function supervisorFlow(browser,device,name,lang) {
     await button('invite_copied').waitFor()
     assert.equal(await page.evaluate(()=>window.fixtureClipboard),'https://app.mrbrushandco.co.uk/join/abcdefghijklmnopqrstuv')
     await button('invite_close').click()
-    await button('invite_list').click()
     await page.getByText('Fixture invitation',{exact:true}).waitFor()
     await button('invite_cancel').click()
     await page.getByText(t.invite_cancelled,{exact:true}).waitFor()
     await page.locator('a[href="/supervisor/workers/'+uid+'"]').filter({hasText:'Fixture Cleaner'}).first().click()
     await page.waitForURL('**/supervisor/workers/'+uid)
-    const reset=page.locator('section').filter({has:page.getByRole('heading',{name:t.invite_reset,exact:true})})
-    await reset.getByRole('heading',{name:t.invite_reset,exact:true}).waitFor()
-    await reset.getByRole('button',{name:t.invite_reset,exact:true}).click()
+    const reset=page.locator('section').filter({has:page.locator('button[aria-controls]').filter({has:page.getByText(t.invite_reset,{exact:true})})})
+    await reset.locator('button[aria-controls]').click()
     await reset.getByText(t.invite_how,{exact:true}).click()
     await reset.getByText(t.invite_how_for,{exact:true}).waitFor()
     await page.reload()
@@ -245,11 +285,12 @@ async function round2SupervisorFlow(browser,device,name,lang) {
     assert.equal(await page.locator('[name=contact_email]').getAttribute('required'),'')
     await page.locator('[name=full_name]').fill('Fixture Supervisor')
     await page.locator('[name=phone]').fill('07700900123')
-    await page.locator('[name=contact_email]').fill('fixture@example.test')
+
     await page.locator('[name=password]').fill('Supervisor-test-pass!')
     await page.locator('[name=confirm]').fill('Supervisor-test-pass!')
     await page.locator('[name=consent]').check()
     await page.locator('[name=privacy_ack]').check()
+    await emailChecks(page,t,name+'-'+lang+'-supervisor')
     await page.screenshot({path:join(screenshots,name+'-'+lang+'-supervisor-join.png'),fullPage:true})
     await page.getByRole('button',{name:t.invite_submit,exact:true}).click()
     await page.getByText(t.invite_pending_done,{exact:true}).waitFor()
@@ -261,10 +302,63 @@ async function round2SupervisorFlow(browser,device,name,lang) {
   try {
     const page=await regular.newPage()
     await page.goto(origin+'/supervisor/workers')
+    await page.locator('button[aria-controls]').filter({has:page.getByText(t.invite_list,{exact:true})}).click()
     await page.getByRole('button',{name:t.invite_title,exact:true}).click()
     assert.equal(await page.locator('[name=staff_type] option[value=supervisor]').count(),0)
     assert.equal(await page.getByText(t.invite_pending_supervisors,{exact:true}).count(),0)
   } finally {manager=true;await regular.close()}
+}
+
+
+async function emailChecks(page,t,prefix) {
+  const submit=page.getByRole('button',{name:t.invite_submit,exact:true})
+  const email=page.locator('[name=contact_email]')
+  await email.focus()
+  await email.blur()
+  await page.getByText(t.invite_email_missing,{exact:true}).waitFor()
+  assert.equal(await submit.isDisabled(),true)
+  await email.fill('invalid')
+  await email.blur()
+  await page.getByText(t.invite_email_invalid,{exact:true}).waitFor()
+  assert.equal(await submit.isDisabled(),true)
+  await page.screenshot({path:join(screenshots,prefix+'-email-error.png'),fullPage:true})
+  await email.fill('fixture@example.test')
+  assert.equal(await submit.isEnabled(),true)
+}
+async function replacementFlow(browser,device,name,lang) {
+  const ctx=await context(browser,device,lang)
+  replacementSignup=true;used=false
+  try {
+    const page=await ctx.newPage()
+    await page.goto(origin+'/join/abcdefghijklmnopqrstuv')
+    await page.locator('[name=full_name]').fill('Fixture Cover')
+    await page.locator('[name=phone]').fill('07700900123')
+    await page.locator('[name=area]').fill('London')
+    await page.locator('[name=password]').fill('Synthetic-test-pass!')
+    await page.locator('[name=confirm]').fill('Synthetic-test-pass!')
+    await page.locator('[name=consent]').check()
+    await page.locator('[name=privacy_ack]').check()
+    await emailChecks(page,strings[lang],name+'-'+lang+'-cover')
+  } finally {replacementSignup=false;await ctx.close()}
+}
+async function desktopWorkers(browser,name,lang) {
+  const ctx=await context(browser,{viewport:{width:1440,height:900}},lang,bossSession)
+  try {
+    const page=await ctx.newPage()
+    const t=strings[lang]
+    await page.goto(origin+'/supervisor/workers')
+    const invite=page.locator('button[aria-controls]').filter({has:page.getByText(t.invite_list,{exact:true})})
+    const reset=page.locator('button[aria-controls]').filter({has:page.getByText(t.invite_reset,{exact:true})})
+    await page.getByText(t.worker_cover,{exact:true}).waitFor()
+    assert.equal(await invite.getAttribute('aria-expanded'),'false')
+    assert.equal(await reset.getAttribute('aria-expanded'),'false')
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-desktop-collapsed.png'),fullPage:true})
+    await invite.click();await reset.click()
+    await page.screenshot({path:join(screenshots,name+'-'+lang+'-desktop-expanded.png'),fullPage:true})
+    await page.reload()
+    assert.equal(await invite.getAttribute('aria-expanded'),'true')
+    assert.equal(await reset.getAttribute('aria-expanded'),'true')
+  } finally {await ctx.close()}
 }
 
 const headings={en:'Create your staff account',es:'Crea tu cuenta de personal',pt:'Cria a tua conta de colaborador'}
@@ -293,7 +387,7 @@ try {
         const privacy=page.getByRole('button',{name:strings[language].invite_privacy,exact:true})
         await privacy.click()
         await page.getByRole('dialog').waitFor()
-        await page.getByRole('dialog').getByText('a contact email (optional for cleaners, required for supervisors)',{exact:false}).waitFor()
+        await page.getByRole('dialog').getByText('a contact email.',{exact:false}).waitFor()
         await page.screenshot({path:join(screenshots,name+'-'+language+'-privacy.png'),fullPage:true})
         await page.getByRole('dialog').getByRole('button',{name:strings[language].invite_close,exact:true}).click()
         assert.equal(await page.locator('[name=full_name]').inputValue(),'Fixture Cleaner')
@@ -311,13 +405,13 @@ try {
         await page.locator('[name=consent]').check()
         assert.equal(await submit.isDisabled(),true)
         await page.locator('[name=privacy_ack]').check()
-        assert.equal(await submit.isEnabled(),true)
+        assert.equal(await submit.isDisabled(),true)
         assert.equal(await page.locator('button[aria-pressed] img').count(),3)
         await page.waitForFunction(()=>[...document.querySelectorAll('button[aria-pressed] img')].every(image=>image.naturalWidth>0))
-        await submit.click()
         await page.getByText(strings[language].invite_mismatch,{exact:true}).waitFor()
         assert.equal(used,false)
         await page.locator('[name=confirm]').fill('Synthetic-test-pass!')
+        await emailChecks(page,strings[language],name+'-'+language+'-permanent')
         await submit.click()
         await page.getByText('C9000',{exact:true}).waitFor()
         await page.screenshot({path:join(screenshots,name+'-'+language+'-success.png'),fullPage:true})
@@ -332,6 +426,8 @@ try {
         await supervisorFlow(browser,device,name,language)
         await passwordFlow(browser,device,name,language)
         await round2SupervisorFlow(browser,device,name,language)
+        await replacementFlow(browser,device,name,language)
+        await desktopWorkers(browser,name,language)
         console.log(name,language,'passed')
       }
     } finally { await browser.close() }
